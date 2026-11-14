@@ -19,6 +19,8 @@ from dashboard.analytics.spotify import (
     get_artist_by_id,
     hours_to_hm,
     count_artist_tracks_strict,
+    _cache_get,
+    _cache_set,
 )
 
 SPOTIFY_API_BASE = "https://api.spotify.com/v1"
@@ -137,9 +139,19 @@ def get_total_tracks_by_artist_id(artist_id: str, token: str | None = None) -> i
     aid = _norm_id(artist_id)
     if not aid:
         return 0
+
+    # Cache mémoire
     cache_key = f"id:{aid}"
     if cache_key in _total_tracks_value_id:
         return _total_tracks_value_id[cache_key]
+
+    # Cache Supabase — évite le scan complet de discographie (30-70 appels)
+    sb = _cache_get(aid, "artist")
+    if sb and sb["metadata"].get("total_tracks") is not None:
+        total = int(sb["metadata"]["total_tracks"])
+        _total_tracks_value_id[cache_key] = total
+        return total
+
     albums = _get_albums(aid, tok)
     album_ids = [a["id"] for a in albums if a.get("id")]
     track_ids: list[str] = []
@@ -162,6 +174,17 @@ def get_total_tracks_by_artist_id(artist_id: str, token: str | None = None) -> i
     _catalogue_isrcs_cache[aid] = unique_keys
     total = len(unique_keys)
     _total_tracks_value_id[cache_key] = total
+
+    # Persiste total_tracks dans le cache Supabase artiste
+    try:
+        existing = _cache_get(aid, "artist")
+        meta = dict((existing or {}).get("metadata") or {})
+        meta["total_tracks"] = total
+        cover = (existing or {}).get("cover_url")
+        _cache_set(aid, "artist", cover, meta)
+    except Exception:
+        pass
+
     return total
 
 

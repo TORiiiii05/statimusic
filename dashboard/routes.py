@@ -3,6 +3,7 @@ from flask_login import login_required, current_user
 import os
 import json
 from io import BytesIO
+from datetime import datetime, timezone, timedelta
 
 import pandas as pd
 
@@ -12,6 +13,7 @@ from dashboard.analytics.loaders_spotify import load_spotify_history
 from dashboard.analytics.spotify import (
     get_spotify_token, search_track_by_isrc, image_getter,
     get_album_by_id, get_artist_by_id, resolve_spotify_isrcs,
+    search_artist, search_album, _cache_get_batch, _norm as _sp_norm,
 )
 from dashboard.analytics.track import get_track_kpis, track_monthly_listening_chart_html
 from dashboard.analytics.album import get_album_kpis_by_id, get_album_top_titles_by_listen_time_by_id, album_monthly_listening_chart_html_by_id
@@ -119,6 +121,14 @@ def upload():
                 pass
 
             flash("Ton historique a bien été importé !", "success")
+
+            # Purge des entrées Spotify cache expirées (> 30 jours)
+            try:
+                cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+                supabase.table("spotify_cache").delete().lt("updated_at", cutoff).execute()
+            except Exception:
+                pass
+
             return redirect(url_for("dashboard.home"))
 
         except Exception as e:
@@ -267,10 +277,267 @@ def search():
     return jsonify(results)
 
 
+@dashboard_bp.route("/top/artists")
+@login_required
+def top_artists():
+    try:
+        df = _load_df_from_supabase(current_user.id)
+    except Exception as e:
+        return render_template("dashboard/upload.html", error=f"Erreur chargement données : {e}")
+
+    df_exp = df[["artiste", "temps_écoute", "date_écoute"]].copy()
+    df_exp["temps_écoute"] = pd.to_numeric(df_exp["temps_écoute"], errors="coerce").fillna(0)
+    df_exp["date_écoute"] = pd.to_datetime(df_exp["date_écoute"], errors="coerce")
+    df_exp = df_exp[df_exp["temps_écoute"] > 0].dropna(subset=["date_écoute"])
+    df_exp["artiste"] = df_exp["artiste"].astype(str).str.split(",")
+    df_exp = df_exp.explode("artiste")
+    df_exp["artiste"] = df_exp["artiste"].str.strip()
+    df_exp = df_exp[df_exp["artiste"] != ""]
+    df_exp["date_day"] = df_exp["date_écoute"].dt.strftime("%Y-%m-%d")
+
+    totals = (
+        df_exp.groupby("artiste")["temps_écoute"].sum()
+        .reset_index().rename(columns={"temps_écoute": "total"})
+        .sort_values("total", ascending=False).head(300).reset_index(drop=True)
+    )
+    top_set = set(totals["artiste"])
+    daily = (
+        df_exp[df_exp["artiste"].isin(top_set)]
+        .groupby(["artiste", "date_day"])["temps_écoute"].sum()
+        .reset_index().rename(columns={"temps_écoute": "time_s"})
+    )
+    daily_map: dict = {}
+    for row in daily.itertuples():
+        daily_map.setdefault(row.artiste, []).append([row.date_day, float(row.time_s)])
+
+    date_min = df_exp["date_écoute"].min().strftime("%Y-%m-%d")
+    date_max = df_exp["date_écoute"].max().strftime("%Y-%m-%d")
+
+    tok = get_spotify_token()
+    entries = []
+    for rank_i, (_, row) in enumerate(totals.iterrows()):
+        artist_id, cover_url = "", None
+        if tok and rank_i < 50:
+            a = search_artist(row["artiste"], token=tok, market=MARKET)
+            if a:
+                artist_id = a.get("id", "")
+                cover_url = a.get("image_url")
+        entries.append({
+            "name": row["artiste"],
+            "cover_url": cover_url,
+            "url": url_for("dashboard.artist", artist_id=artist_id) if artist_id else "#",
+            "daily": daily_map.get(row["artiste"], []),
+        })
+
+    return render_template("dashboard/top_artists.html",
+        entries=entries, date_min=date_min, date_max=date_max)
+
+
+@dashboard_bp.route("/top/tracks")
+@login_required
+def top_tracks():
+    try:
+        df = _load_df_from_supabase(current_user.id)
+    except Exception as e:
+        return render_template("dashboard/upload.html", error=f"Erreur chargement données : {e}")
+
+    df2 = df[["titre", "artiste", "ISRC", "temps_écoute", "date_écoute"]].copy()
+    df2["temps_écoute"] = pd.to_numeric(df2["temps_écoute"], errors="coerce").fillna(0)
+    df2["date_écoute"] = pd.to_datetime(df2["date_écoute"], errors="coerce")
+    df2 = df2[df2["temps_écoute"] > 0].dropna(subset=["date_écoute"])
+    df2["ISRC"] = df2["ISRC"].astype(str).str.strip()
+    df2 = df2[df2["ISRC"] != ""]
+    df2["date_day"] = df2["date_écoute"].dt.strftime("%Y-%m-%d")
+
+    totals = (
+        df2.groupby(["ISRC", "titre", "artiste"])["temps_écoute"].sum()
+        .reset_index().rename(columns={"temps_écoute": "total"})
+        .sort_values("total", ascending=False).head(300).reset_index(drop=True)
+    )
+    top_isrcs = set(totals["ISRC"])
+    daily = (
+        df2[df2["ISRC"].isin(top_isrcs)]
+        .groupby(["ISRC", "date_day"])["temps_écoute"].sum()
+        .reset_index().rename(columns={"temps_écoute": "time_s"})
+    )
+    daily_map: dict = {}
+    for row in daily.itertuples():
+        daily_map.setdefault(row.ISRC, []).append([row.date_day, float(row.time_s)])
+
+    date_min = df2["date_écoute"].min().strftime("%Y-%m-%d")
+    date_max = df2["date_écoute"].max().strftime("%Y-%m-%d")
+
+    tok = get_spotify_token()
+
+    # Batch Supabase sur TOUS les ISRCs (1 requête SQL, rangs 1-300)
+    # → les ISRCs déjà connus retournent leur cover sans appel Spotify ni JS fetch
+    all_isrcs = totals["ISRC"].tolist()
+    sb_cache = _cache_get_batch(all_isrcs, "track") if all_isrcs else {}
+
+    entries = []
+    for rank_i, (_, row) in enumerate(totals.iterrows()):
+        cover_url = None
+        isrc = row["ISRC"]
+        if isrc in sb_cache:
+            # Cache Supabase : valable pour n'importe quel rang
+            cover_url = sb_cache[isrc].get("cover_url")
+        elif tok and rank_i < 50:
+            # Appel Spotify uniquement pour le top 50 non encore caché
+            sp = search_track_by_isrc(isrc, token=tok)
+            if sp:
+                cover_url = sp.get("image_url")
+        entries.append({
+            "name":      row["titre"],
+            "sub":       row["artiste"],
+            "isrc":      isrc,
+            "cover_url": cover_url,
+            "url":       url_for("dashboard.track", isrc=isrc),
+            "daily":     daily_map.get(isrc, []),
+        })
+
+    return render_template("dashboard/top_tracks.html",
+        entries=entries, date_min=date_min, date_max=date_max)
+
+
+@dashboard_bp.route("/top/albums")
+@login_required
+def top_albums():
+    try:
+        df = _load_df_from_supabase(current_user.id)
+    except Exception as e:
+        return render_template("dashboard/upload.html", error=f"Erreur chargement données : {e}")
+
+    df2 = df[["album", "artiste", "temps_écoute", "date_écoute"]].copy()
+    df2["temps_écoute"] = pd.to_numeric(df2["temps_écoute"], errors="coerce").fillna(0)
+    df2["date_écoute"] = pd.to_datetime(df2["date_écoute"], errors="coerce")
+    df2 = df2[df2["temps_écoute"] > 0].dropna(subset=["date_écoute"])
+    df2["album"] = df2["album"].astype(str).str.strip()
+    df2 = df2[df2["album"] != ""]
+    df2["date_day"] = df2["date_écoute"].dt.strftime("%Y-%m-%d")
+
+    totals = (
+        df2.groupby(["album", "artiste"])["temps_écoute"].sum()
+        .reset_index().rename(columns={"temps_écoute": "total"})
+        .sort_values("total", ascending=False).head(300).reset_index(drop=True)
+    )
+    daily = (
+        df2.groupby(["album", "artiste", "date_day"])["temps_écoute"].sum()
+        .reset_index().rename(columns={"temps_écoute": "time_s"})
+    )
+    daily_map: dict = {}
+    for row in daily.itertuples():
+        daily_map.setdefault(f"{row.album}|||{row.artiste}", []).append([row.date_day, float(row.time_s)])
+
+    date_min = df2["date_écoute"].min().strftime("%Y-%m-%d")
+    date_max = df2["date_écoute"].max().strftime("%Y-%m-%d")
+
+    tok = get_spotify_token()
+    entries = []
+    for rank_i, (_, row) in enumerate(totals.iterrows()):
+        album_id, cover_url = "", None
+        if tok and rank_i < 50:
+            al = search_album(row["album"], row["artiste"], token=tok, market=MARKET)
+            if al:
+                album_id = al.get("id", "")
+                cover_url = al.get("image_url")
+        entries.append({
+            "name": row["album"],
+            "sub": row["artiste"],
+            "cover_url": cover_url,
+            "url": url_for("dashboard.album", album_id=album_id) if album_id else "#",
+            "daily": daily_map.get(f"{row['album']}|||{row['artiste']}", []),
+        })
+
+    return render_template("dashboard/top_albums.html",
+        entries=entries, date_min=date_min, date_max=date_max)
+
+
+@dashboard_bp.route("/api/cover/artist")
+@login_required
+def api_cover_artist():
+    name = request.args.get("name", "").strip()
+    if not name:
+        return jsonify({"url": None})
+    tok = get_spotify_token()
+    a = search_artist(name, token=tok, market=MARKET) if tok else None
+    return jsonify({"url": a.get("image_url") if a else None})
+
+
+@dashboard_bp.route("/api/cover/track")
+@login_required
+def api_cover_track():
+    isrc = request.args.get("isrc", "").strip()
+    if not isrc:
+        return jsonify({"url": None})
+    tok = get_spotify_token()
+    sp = search_track_by_isrc(isrc, token=tok) if tok else None
+    return jsonify({"url": sp.get("image_url") if sp else None})
+
+
+@dashboard_bp.route("/api/cover/album")
+@login_required
+def api_cover_album():
+    album = request.args.get("album", "").strip()
+    artist = request.args.get("artist", "").strip()
+    if not album:
+        return jsonify({"url": None})
+    tok = get_spotify_token()
+    al = search_album(album, artist, token=tok, market=MARKET) if tok else None
+    return jsonify({"url": al.get("image_url") if al else None})
+
+
+@dashboard_bp.route("/api/covers/batch/tracks", methods=["POST"])
+@login_required
+def api_covers_batch_tracks():
+    data = request.get_json(silent=True) or {}
+    isrcs = [str(i).strip() for i in (data.get("isrcs") or []) if str(i).strip()]
+    if not isrcs:
+        return jsonify({})
+    hits = _cache_get_batch(isrcs, "track")
+    return jsonify({k: v.get("cover_url") for k, v in hits.items()})
+
+
+@dashboard_bp.route("/api/covers/batch/artists", methods=["POST"])
+@login_required
+def api_covers_batch_artists():
+    data = request.get_json(silent=True) or {}
+    names = [str(n).strip() for n in (data.get("names") or []) if str(n).strip()]
+    if not names:
+        return jsonify({})
+    keys = ["~" + _sp_norm(n) for n in names]
+    hits = _cache_get_batch(keys, "artist")
+    return jsonify({
+        name: hits[key]["cover_url"]
+        for name, key in zip(names, keys)
+        if key in hits and hits[key].get("cover_url")
+    })
+
+
+@dashboard_bp.route("/api/covers/batch/albums", methods=["POST"])
+@login_required
+def api_covers_batch_albums():
+    data = request.get_json(silent=True) or {}
+    # ckeys = ["Album|||Artist", ...]  (format du coverCache JS)
+    ckeys = [str(k).strip() for k in (data.get("keys") or []) if str(k).strip()]
+    if not ckeys:
+        return jsonify({})
+    sb_keys = []
+    for ck in ckeys:
+        parts = ck.split("|||", 1)
+        album_n  = _sp_norm(parts[0]) if parts else ""
+        artist_n = _sp_norm(parts[1]) if len(parts) > 1 else ""
+        sb_keys.append("~" + album_n + "||" + artist_n)
+    hits = _cache_get_batch(sb_keys, "album")
+    return jsonify({
+        orig: hits[sb_key]["cover_url"]
+        for orig, sb_key in zip(ckeys, sb_keys)
+        if sb_key in hits and hits[sb_key].get("cover_url")
+    })
+
+
 @dashboard_bp.route("/search/resolve/artist")
 @login_required
 def resolve_artist():
-    from dashboard.analytics.spotify import search_artist
     name = request.args.get("name", "").strip()
     if not name:
         return redirect(url_for("dashboard.home"))
@@ -285,7 +552,6 @@ def resolve_artist():
 @dashboard_bp.route("/search/resolve/album")
 @login_required
 def resolve_album():
-    from dashboard.analytics.spotify import search_album
     album = request.args.get("album", "").strip()
     artist = request.args.get("artist", "").strip()
     if not album:

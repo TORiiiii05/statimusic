@@ -11,6 +11,8 @@ import numpy as np
 import pandas as pd
 import requests
 from PIL import Image, ImageDraw, ImageOps
+from datetime import datetime, timezone, timedelta
+from db import supabase
 
 
 # ============================================================
@@ -38,6 +40,93 @@ _CACHE_ISRC: Dict[Tuple[str, str], dict] = {}    # (isrc, market) -> track objec
 
 def _norm(s: str) -> str:
     return " ".join((s or "").strip().lower().split())
+
+
+# ============================================================
+# Supabase cache persistant
+# ============================================================
+
+CACHE_TTL = {
+    "artist": 14,
+    "album":  30,
+    "track":  30,
+}
+
+
+def _cache_get(spotify_id: str, entity_type: str) -> Optional[dict]:
+    """Retourne {cover_url, metadata} depuis Supabase si l'entrée existe et n'est pas expirée."""
+    if not spotify_id:
+        return None
+    try:
+        res = (
+            supabase.table("spotify_cache")
+            .select("cover_url, metadata, updated_at")
+            .eq("spotify_id", spotify_id)
+            .eq("entity_type", entity_type)
+            .limit(1)
+            .execute()
+        )
+        if not res.data:
+            return None
+        row = res.data[0]
+        updated_at = datetime.fromisoformat(
+            row["updated_at"].replace("Z", "+00:00")
+        )
+        ttl = CACHE_TTL.get(entity_type, 14)
+        if datetime.now(timezone.utc) - updated_at > timedelta(days=ttl):
+            return None
+        return {
+            "cover_url": row.get("cover_url"),
+            "metadata":  row.get("metadata") or {},
+        }
+    except Exception:
+        return None
+
+
+def _cache_set(spotify_id: str, entity_type: str,
+               cover_url: Optional[str], metadata: dict) -> None:
+    """Insère ou met à jour une entrée dans spotify_cache. Silencieux en cas d'erreur."""
+    if not spotify_id:
+        return
+    try:
+        supabase.table("spotify_cache").upsert({
+            "spotify_id":  spotify_id,
+            "entity_type": entity_type,
+            "cover_url":   cover_url,
+            "metadata":    metadata,
+            "updated_at":  datetime.now(timezone.utc).isoformat(),
+        }).execute()
+    except Exception:
+        pass
+
+
+def _cache_get_batch(spotify_ids: list, entity_type: str) -> dict:
+    """
+    Récupère en une seule requête SQL toutes les entrées valides pour une liste d'IDs.
+    Retourne {spotify_id: {cover_url, metadata}}.
+    """
+    if not spotify_ids:
+        return {}
+    try:
+        ttl = CACHE_TTL.get(entity_type, 14)
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=ttl)).isoformat()
+        res = (
+            supabase.table("spotify_cache")
+            .select("spotify_id, cover_url, metadata")
+            .eq("entity_type", entity_type)
+            .in_("spotify_id", spotify_ids)
+            .gte("updated_at", cutoff)
+            .execute()
+        )
+        return {
+            row["spotify_id"]: {
+                "cover_url": row.get("cover_url"),
+                "metadata":  row.get("metadata") or {},
+            }
+            for row in (res.data or [])
+        }
+    except Exception:
+        return {}
 
 
 # ============================================================
@@ -166,6 +255,23 @@ def get_artist_by_id(artist_id: str, token: Optional[str] = None) -> Optional[di
     if artist_id in _CACHE_ARTIST_ID:
         return _CACHE_ARTIST_ID[artist_id]
 
+    # Cache Supabase persistant
+    sb = _cache_get(artist_id, "artist")
+    if sb:
+        obj = {
+            "id":        artist_id,
+            "name":      sb["metadata"].get("name", ""),
+            "image_url": sb["cover_url"],
+            "url":       None,
+            "raw": {
+                "name":      sb["metadata"].get("name", ""),
+                "genres":    sb["metadata"].get("genres", []),
+                "followers": sb["metadata"].get("followers", {"total": 0}),
+            },
+        }
+        _CACHE_ARTIST_ID[artist_id] = obj
+        return obj
+
     tok = token or get_spotify_token()
     if not tok:
         return None
@@ -175,14 +281,20 @@ def get_artist_by_id(artist_id: str, token: Optional[str] = None) -> Optional[di
         return None
 
     images = raw.get("images") or []
+    image_url = images[0].get("url") if images else None
     obj = {
-        "id": raw.get("id"),
-        "name": raw.get("name"),
-        "image_url": images[0].get("url") if images else None,
-        "url": (raw.get("external_urls") or {}).get("spotify"),
-        "raw": raw,
+        "id":        raw.get("id"),
+        "name":      raw.get("name"),
+        "image_url": image_url,
+        "url":       (raw.get("external_urls") or {}).get("spotify"),
+        "raw":       raw,
     }
     _CACHE_ARTIST_ID[artist_id] = obj
+    _cache_set(artist_id, "artist", image_url, {
+        "name":      raw.get("name", ""),
+        "genres":    raw.get("genres", []),
+        "followers": {"total": (raw.get("followers") or {}).get("total", 0)},
+    })
     return obj
 
 
@@ -193,6 +305,24 @@ def get_album_by_id(album_id: str, token: Optional[str] = None, market: str = "F
     if album_id in _CACHE_ALBUM_ID:
         return _CACHE_ALBUM_ID[album_id]
 
+    # Cache Supabase persistant
+    sb = _cache_get(album_id, "album")
+    if sb:
+        obj = {
+            "id":        album_id,
+            "name":      sb["metadata"].get("name", ""),
+            "image_url": sb["cover_url"],
+            "url":       None,
+            "raw": {
+                "name":         sb["metadata"].get("name", ""),
+                "artists":      sb["metadata"].get("artists", []),
+                "release_date": sb["metadata"].get("release_date"),
+                "total_tracks": sb["metadata"].get("total_tracks"),
+            },
+        }
+        _CACHE_ALBUM_ID[album_id] = obj
+        return obj
+
     tok = token or get_spotify_token()
     if not tok:
         return None
@@ -202,14 +332,21 @@ def get_album_by_id(album_id: str, token: Optional[str] = None, market: str = "F
         return None
 
     images = raw.get("images") or []
+    image_url = images[0].get("url") if images else None
     obj = {
-        "id": raw.get("id"),
-        "name": raw.get("name"),
-        "image_url": images[0].get("url") if images else None,
-        "url": (raw.get("external_urls") or {}).get("spotify"),
-        "raw": raw,
+        "id":        raw.get("id"),
+        "name":      raw.get("name"),
+        "image_url": image_url,
+        "url":       (raw.get("external_urls") or {}).get("spotify"),
+        "raw":       raw,
     }
     _CACHE_ALBUM_ID[album_id] = obj
+    _cache_set(album_id, "album", image_url, {
+        "name":         raw.get("name", ""),
+        "artists":      [{"name": a.get("name", "")} for a in (raw.get("artists") or [])],
+        "release_date": raw.get("release_date"),
+        "total_tracks": raw.get("total_tracks"),
+    })
     return obj
 
 
@@ -255,6 +392,19 @@ def search_artist(artist_name: str, token: Optional[str] = None, market: str = "
     if key in _CACHE_ARTIST:
         return _CACHE_ARTIST[key]
 
+    # Cache Supabase par nom normalisé (clé "~" + norm → batch par nom possible)
+    sb = _cache_get("~" + key, "artist")
+    if sb:
+        obj = {
+            "id":        sb["metadata"].get("artist_id"),
+            "name":      sb["metadata"].get("name", ""),
+            "image_url": sb["cover_url"],
+            "url":       None,
+            "raw":       {"name": sb["metadata"].get("name", ""), "genres": [], "followers": {}},
+        }
+        _CACHE_ARTIST[key] = obj
+        return obj
+
     tok = token or get_spotify_token()
     if not tok:
         return None
@@ -286,14 +436,27 @@ def search_artist(artist_name: str, token: Optional[str] = None, market: str = "
         return None
 
     images = best.get("images") or []
+    image_url = images[0].get("url") if images else None
     obj = {
-        "id": best.get("id"),
-        "name": best.get("name"),
-        "image_url": images[0].get("url") if images else None,
-        "url": (best.get("external_urls") or {}).get("spotify"),
-        "raw": best,
+        "id":        best.get("id"),
+        "name":      best.get("name"),
+        "image_url": image_url,
+        "url":       (best.get("external_urls") or {}).get("spotify"),
+        "raw":       best,
     }
     _CACHE_ARTIST[key] = obj
+    artist_id = best.get("id")
+    if artist_id:
+        _cache_set(artist_id, "artist", image_url, {
+            "name":      best.get("name", ""),
+            "genres":    best.get("genres", []),
+            "followers": {"total": (best.get("followers") or {}).get("total", 0)},
+        })
+        # Entrée secondaire par nom normalisé → permet batch Supabase par nom artiste
+        _cache_set("~" + key, "artist", image_url, {
+            "artist_id": artist_id,
+            "name":      best.get("name", ""),
+        })
     return obj
 
 
@@ -301,6 +464,27 @@ def search_album(album_name: str, artist_name: str, token: Optional[str] = None,
     key = (_norm(album_name), _norm(artist_name))
     if key in _CACHE_ALBUM:
         return _CACHE_ALBUM[key]
+
+    # Cache Supabase par nom normalisé (clé "~" + album_norm + "||" + artist_norm)
+    sb_name_key = "~" + key[0] + "||" + key[1]
+    sb = _cache_get(sb_name_key, "album")
+    if sb:
+        meta = sb["metadata"]
+        obj = {
+            "id":        meta.get("album_id"),
+            "name":      meta.get("name", ""),
+            "image_url": sb["cover_url"],
+            "url":       None,
+            "raw": {
+                "id":           meta.get("album_id"),
+                "name":         meta.get("name", ""),
+                "artists":      meta.get("artists", []),
+                "release_date": meta.get("release_date"),
+                "total_tracks": meta.get("total_tracks"),
+            },
+        }
+        _CACHE_ALBUM[key] = obj
+        return obj
 
     tok = token or get_spotify_token()
     if not tok:
@@ -342,14 +526,26 @@ def search_album(album_name: str, artist_name: str, token: Optional[str] = None,
 
     al = best
     images = al.get("images") or []
+    image_url = images[0].get("url") if images else None
     obj = {
-        "id": al.get("id"),
-        "name": al.get("name"),
-        "image_url": images[0].get("url") if images else None,
-        "url": (al.get("external_urls") or {}).get("spotify"),
-        "raw": al,
+        "id":        al.get("id"),
+        "name":      al.get("name"),
+        "image_url": image_url,
+        "url":       (al.get("external_urls") or {}).get("spotify"),
+        "raw":       al,
     }
     _CACHE_ALBUM[key] = obj
+    album_id = al.get("id")
+    if album_id:
+        album_meta = {
+            "name":         al.get("name", ""),
+            "artists":      [{"name": a.get("name", "")} for a in (al.get("artists") or [])],
+            "release_date": al.get("release_date"),
+            "total_tracks": al.get("total_tracks"),
+        }
+        _cache_set(album_id, "album", image_url, album_meta)
+        # Entrée secondaire par nom normalisé → permet batch Supabase par nom album
+        _cache_set(sb_name_key, "album", image_url, {**album_meta, "album_id": album_id})
     return obj
 
 
@@ -408,6 +604,26 @@ def search_track_by_isrc(isrc: str, token: str, market: str = "FR") -> Optional[
     if cache_key in _CACHE_ISRC:
         return _CACHE_ISRC[cache_key]
 
+    # Cache Supabase persistant (clé = ISRC)
+    sb = _cache_get(isrc, "track")
+    if sb:
+        out = {
+            "id":           sb["metadata"].get("track_id"),
+            "name":         sb["metadata"].get("name", ""),
+            "duration_ms":  sb["metadata"].get("duration_ms"),
+            "artists":      [],
+            "artist_names": sb["metadata"].get("artist_names", []),
+            "artist_ids":   sb["metadata"].get("artist_ids", []),
+            "album":        {},
+            "album_id":     sb["metadata"].get("album_id"),
+            "album_name":   sb["metadata"].get("album_name", ""),
+            "image_url":    sb["cover_url"],
+            "release_date": sb["metadata"].get("release_date"),
+            "raw":          {},
+        }
+        _CACHE_ISRC[cache_key] = out
+        return out
+
     params = {"q": f"isrc:{isrc}", "type": "track", "limit": 1, "market": market}
     data = _spotify_get("/search", token=token, params=params)
     if not data:
@@ -417,29 +633,38 @@ def search_track_by_isrc(isrc: str, token: str, market: str = "FR") -> Optional[
     if not items:
         return None
 
-    raw = items[0]  # <- track complet Spotify (avec album dict, artists dicts)
+    raw = items[0]
 
     album = raw.get("album") or {}
     images = album.get("images") or []
     image_url = images[0].get("url") if images and isinstance(images[0], dict) else None
 
     out = {
-        "id": raw.get("id"),
-        "name": raw.get("name"),
-        "duration_ms": raw.get("duration_ms"),
-        # on garde les deux formats, comme ça ton app survit
-        "artists": raw.get("artists") or [],  # <- dicts (id, name)
+        "id":           raw.get("id"),
+        "name":         raw.get("name"),
+        "duration_ms":  raw.get("duration_ms"),
+        "artists":      raw.get("artists") or [],
         "artist_names": [a.get("name") for a in (raw.get("artists") or []) if isinstance(a, dict) and a.get("name")],
-        "artist_ids": [a.get("id") for a in (raw.get("artists") or []) if isinstance(a, dict) and a.get("id")],
-        "album": album,                        # <- dict (id, images, release_date)
-        "album_id": album.get("id"),
-        "album_name": album.get("name"),
-        "image_url": image_url,
+        "artist_ids":   [a.get("id") for a in (raw.get("artists") or []) if isinstance(a, dict) and a.get("id")],
+        "album":        album,
+        "album_id":     album.get("id"),
+        "album_name":   album.get("name"),
+        "image_url":    image_url,
         "release_date": album.get("release_date"),
-        "raw": raw,
+        "raw":          raw,
     }
 
     _CACHE_ISRC[cache_key] = out
+    _cache_set(isrc, "track", image_url, {
+        "track_id":     raw.get("id"),
+        "name":         raw.get("name", ""),
+        "duration_ms":  raw.get("duration_ms"),
+        "release_date": album.get("release_date"),
+        "album_id":     album.get("id"),
+        "album_name":   album.get("name", ""),
+        "artist_ids":   [a.get("id") for a in (raw.get("artists") or []) if isinstance(a, dict) and a.get("id")],
+        "artist_names": [a.get("name") for a in (raw.get("artists") or []) if isinstance(a, dict) and a.get("name")],
+    })
     return out
 
 

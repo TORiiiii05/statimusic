@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 
 import pandas as pd
-from PIL import Image
+from PIL import Image, ImageOps
 
 # Spotify helpers
 from dashboard.analytics.spotify import (
@@ -120,7 +120,7 @@ def get_top_artists_by_listen_time_circle(
         )
         if pil:
             try:
-                pil = pil.resize((img_size, img_size), Image.LANCZOS)
+                pil = ImageOps.fit(pil, (img_size, img_size), method=Image.LANCZOS, centering=(0.5, 0.5))
             except Exception:
                 pass
         covers.append(pil)

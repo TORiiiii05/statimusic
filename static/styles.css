@@ -315,6 +315,16 @@ main { flex: 1; }
 .podium-rank { font-size: 1.2rem; font-weight: 700; color: #F0F0F0; letter-spacing: -0.01em; }
 .podium-rank.rank-gold { color: #F2CC0D; }
 
+.podium-row { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.podium-arrow {
+    display: flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; border-radius: 50%;
+    background: #1e1e1e; border: 0.5px solid #333;
+    color: #888; font-size: 22px; text-decoration: none;
+    flex-shrink: 0; transition: border-color 0.15s, color 0.15s;
+}
+.podium-arrow:hover { border-color: #666; color: #f2f2f2; }
+
 /* ============================================================
    DETAIL PAGES
    ============================================================ */
@@ -618,10 +628,79 @@ a.detail-sub { transition: color 0.2s; }
     gap: 8px;
 }
 
-.tuto-screenshot { margin-top: 4px; }
+.tuto-screenshot { margin-top: 4px; margin-bottom: 10px; }
 .tuto-caption { font-size: 11px; color: #444; text-align: center; margin-top: 6px; font-style: italic; }
 
 .hidden { display: none !important; }
+
+/* ============================================================
+   TOP PAGES (artistes / titres / albums)
+   ============================================================ */
+.top-page { max-width: 900px; margin: 0 auto; padding: 32px 24px; }
+
+.back-btn { display: inline-flex; align-items: center; gap: 6px; color: #888; font-size: 13px; text-decoration: none; margin-bottom: 24px; }
+.back-btn:hover { color: #f2f2f2; }
+
+.top-title { color: #f2f2f2; font-size: 22px; font-weight: 500; margin-bottom: 24px; }
+
+.period-bar { background: #1e1e1e; border: 0.5px solid #2a2a2a; border-radius: 12px; padding: 16px 20px 32px; margin-bottom: 32px; }
+.period-label { font-size: 12px; color: #666; margin-bottom: 18px; }
+
+.slider-wrap { position: relative; height: 36px; }
+.slider-track { position: absolute; top: 50%; transform: translateY(-50%); left: 0; right: 0; height: 4px; background: #2a2a2a; border-radius: 2px; }
+.slider-fill { position: absolute; top: 0; height: 100%; background: #F2CC0D; border-radius: 2px; }
+
+input[type=range].dual {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  left: 0; width: 100%; margin: 0;
+  appearance: none; -webkit-appearance: none;
+  background: transparent; pointer-events: none; height: 4px;
+}
+input[type=range].dual::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #F2CC0D; border: 2px solid #191919;
+  cursor: pointer; pointer-events: all; box-shadow: 0 0 0 1px #F2CC0D;
+}
+input[type=range].dual::-moz-range-thumb {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #F2CC0D; border: 2px solid #191919;
+  cursor: pointer; pointer-events: all;
+}
+
+.date-labels { position: relative; height: 20px; margin-top: 6px; }
+.date-label {
+  position: absolute; font-size: 11px; color: #f2f2f2; font-weight: 500;
+  transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+}
+
+.top-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+
+.top-card { background: #1e1e1e; border-radius: 10px; overflow: hidden; position: relative; cursor: pointer; border: 0.5px solid #2a2a2a; text-decoration: none; display: block; }
+.top-card:hover { border-color: #444; }
+
+.top-card-cover { width: 100%; aspect-ratio: 1; background: #2a2a2a; display: flex; align-items: center; justify-content: center; }
+.top-card-cover img { width: 100%; height: 100%; object-fit: cover; }
+.top-card-cover.circle { border-radius: 50%; margin: 10px auto; width: calc(100% - 20px); overflow: hidden; }
+
+.rank-badge { position: absolute; top: 6px; left: 6px; font-size: 10px; font-weight: 500; padding: 2px 6px; border-radius: 4px; }
+.rank-badge.rank-gold   { background: rgba(242,204,13,0.9);  color: #191919; }
+.rank-badge.rank-silver { background: rgba(200,200,200,0.85); color: #191919; }
+.rank-badge.rank-bronze { background: rgba(180,120,40,0.85);  color: #fff; }
+.rank-badge.rank-std    { background: rgba(0,0,0,0.6);         color: #ccc; }
+
+.top-card-body { padding: 8px; }
+.top-card-name { font-size: 11px; font-weight: 500; color: #f2f2f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-card-sub  { font-size: 10px; color: #555; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-card-time { font-size: 10px; color: #555; margin-top: 2px; }
+
+.voir-plus-btn { width: 100%; margin-top: 20px; background: #1e1e1e; border: 0.5px solid #2a2a2a; border-radius: 10px; color: #888; font-size: 13px; padding: 12px; cursor: pointer; }
+.voir-plus-btn:hover { border-color: #444; color: #f2f2f2; }
+
+.no-results { text-align: center; color: #555; font-size: 14px; padding: 48px 0; grid-column: 1 / -1; }
+
+.see-all-link { font-size: 13px; color: #666; text-decoration: none; display: inline-block; margin-top: 12px; }
+.see-all-link:hover { color: #F2CC0D; }
 
 /* ============================================================
    LANDING PAGE
@@ -846,3 +925,4 @@ a.detail-sub { transition: color 0.2s; }
     .landing-about { padding: 60px 16px; }
     .landing-footer { padding: 20px 16px; }
 }
+

@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="top-page">
+
+    <a href="{{ url_for('dashboard.home') }}" class="back-btn">← Accueil</a>
+    <h1 class="top-title">Top Albums</h1>
+
+    <div class="period-bar">
+        <p class="period-label">Filtrer par période</p>
+        <div class="slider-wrap">
+            <div class="slider-track"><div class="slider-fill" id="fill"></div></div>
+            <input type="range" class="dual" id="slider-start" min="0" value="0">
+            <input type="range" class="dual" id="slider-end" min="0">
+        </div>
+        <div class="date-labels">
+            <span class="date-label" id="lbl-start"></span>
+            <span class="date-label" id="lbl-end"></span>
+        </div>
+    </div>
+
+    <div class="top-grid" id="top-grid"></div>
+    <button class="voir-plus-btn hidden" id="more-btn">Voir 50 de plus</button>
+
+</div>
+<script>
+const RAW_DATA = {{ entries | tojson }};
+const DATE_MIN = new Date("{{ date_min }}");
+const DATE_MAX = new Date("{{ date_max }}");
+const TOTAL_DAYS = Math.round((DATE_MAX - DATE_MIN) / 86400000);
+
+const sliderStart = document.getElementById('slider-start');
+const sliderEnd   = document.getElementById('slider-end');
+const fill        = document.getElementById('fill');
+const lblStart    = document.getElementById('lbl-start');
+const lblEnd      = document.getElementById('lbl-end');
+const grid        = document.getElementById('top-grid');
+const moreBtn     = document.getElementById('more-btn');
+
+const PAGE = 50;
+let showing = PAGE;
+let currentFiltered = [];
+
+// Cover cache keyed by "album|||artist"
+const coverCache = {};
+RAW_DATA.forEach(e => {
+    const key = `${e.name}|||${e.sub}`;
+    if (e.cover_url) coverCache[key] = e.cover_url;
+});
+
+sliderStart.max = TOTAL_DAYS;
+sliderEnd.max   = TOTAL_DAYS;
+sliderStart.value = 0;
+sliderEnd.value   = TOTAL_DAYS;
+
+function dateToStr(d) {
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+function addDays(base, n) { return new Date(base.getTime() + n * 86400000); }
+function fmtDate(d) {
+    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+function fmtTime(s) {
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (h > 0) return m > 0 ? `${h}h ${m}min` : `${h}h`;
+    return `${m} min`;
+}
+function clampLabel(pct) { return Math.min(95, Math.max(5, pct)); }
+function esc(s) { return String(s).replace(/"/g, '&quot;'); }
+
+function aggregateData(dStart, dEnd) {
+    const s = dateToStr(dStart);
+    const e = dateToStr(dEnd);
+    return RAW_DATA
+        .map(entry => {
+            const t = entry.daily
+                .filter(([d]) => d >= s && d <= e)
+                .reduce((acc, [, sec]) => acc + sec, 0);
+            return { ...entry, time_seconds: t };
+        })
+        .filter(entry => entry.time_seconds > 0)
+        .sort((a, b) => b.time_seconds - a.time_seconds);
+}
+
+function updateFill() {
+    const s = parseInt(sliderStart.value);
+    const e = parseInt(sliderEnd.value);
+    const pctS = (s / TOTAL_DAYS) * 100;
+    const pctE = (e / TOTAL_DAYS) * 100;
+    fill.style.left  = pctS + '%';
+    fill.style.width = (pctE - pctS) + '%';
+    lblStart.textContent = fmtDate(addDays(DATE_MIN, s));
+    lblStart.style.left  = clampLabel(pctS) + '%';
+    lblEnd.textContent   = fmtDate(addDays(DATE_MIN, e));
+    lblEnd.style.left    = clampLabel(pctE) + '%';
+}
+
+function renderGrid() {
+    const s = parseInt(sliderStart.value);
+    const e = parseInt(sliderEnd.value);
+    currentFiltered = aggregateData(addDays(DATE_MIN, s), addDays(DATE_MIN, e));
+    const slice = currentFiltered.slice(0, showing);
+
+    if (slice.length === 0) {
+        grid.innerHTML = '<p class="no-results">Aucun résultat pour cette période.</p>';
+        moreBtn.classList.add('hidden');
+        return;
+    }
+
+    grid.innerHTML = slice.map((d, i) => {
+        const rank = i + 1;
+        const bc = rank === 1 ? 'rank-gold' : rank === 2 ? 'rank-silver' : rank === 3 ? 'rank-bronze' : 'rank-std';
+        const cacheKey = `${d.name}|||${d.sub}`;
+        const cached = coverCache[cacheKey];
+        const url = d.cover_url || (cached || '');
+        const coverHtml = url
+            ? `<img src="${url}" alt="" loading="lazy">`
+            : `<span style="color:#444;font-size:22px;">♪</span>`;
+        const needFetch = !url;
+        const dataAttrs = needFetch
+            ? ` data-cover-key="${esc(cacheKey)}" data-cover-album="${esc(d.name)}" data-cover-artist="${esc(d.sub)}"`
+            : '';
+        return `<a class="top-card" href="${d.url}"${dataAttrs}>
+            <div class="top-card-cover">${coverHtml}</div>
+            <span class="rank-badge ${bc}">#${rank}</span>
+            <div class="top-card-body">
+                <p class="top-card-name">${d.name}</p>
+                <p class="top-card-sub">${d.sub || ''}</p>
+                <p class="top-card-time">${fmtTime(d.time_seconds)}</p>
+            </div>
+        </a>`;
+    }).join('');
+
+    moreBtn.classList.toggle('hidden', currentFiltered.length <= showing);
+    scheduleCovers();
+}
+
+sliderStart.addEventListener('input', () => {
+    if (parseInt(sliderStart.value) >= parseInt(sliderEnd.value))
+        sliderStart.value = parseInt(sliderEnd.value) - 1;
+    showing = PAGE;
+    updateFill();
+    renderGrid();
+});
+sliderEnd.addEventListener('input', () => {
+    if (parseInt(sliderEnd.value) <= parseInt(sliderStart.value))
+        sliderEnd.value = parseInt(sliderStart.value) + 1;
+    showing = PAGE;
+    updateFill();
+    renderGrid();
+});
+moreBtn.addEventListener('click', () => {
+    showing += PAGE;
+    renderGrid();
+});
+
+// ── Lazy cover loading ──────────────────────────────────────────
+let coverTimer = null;
+function scheduleCovers() {
+    clearTimeout(coverTimer);
+    coverTimer = setTimeout(lazyLoadCovers, 80);
+}
+async function lazyLoadCovers() {
+    const cards = [...document.querySelectorAll('.top-card[data-cover-key]')];
+    if (!cards.length) return;
+
+    const toFetch = [];
+    for (const card of cards) {
+        const key = card.dataset.coverKey;
+        if (key in coverCache) {
+            if (coverCache[key]) applyCover(card, coverCache[key]);
+            card.removeAttribute('data-cover-key');
+        } else {
+            toFetch.push({ card, key });
+        }
+    }
+    if (!toFetch.length) return;
+
+    // Phase 1 : 1 requête batch Supabase → toutes les covers connues en même temps
+    let batchHits = {};
+    try {
+        const r = await fetch('/api/covers/batch/albums', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ keys: toFetch.map(x => x.key) }),
+        });
+        batchHits = await r.json();
+    } catch {}
+
+    const missed = [];
+    for (const { card, key } of toFetch) {
+        card.removeAttribute('data-cover-key');
+        const album  = card.dataset.coverAlbum  || '';
+        const artist = card.dataset.coverArtist || '';
+        card.removeAttribute('data-cover-album');
+        card.removeAttribute('data-cover-artist');
+        if (batchHits[key]) {
+            coverCache[key] = batchHits[key];
+            applyCover(card, batchHits[key]);
+        } else {
+            coverCache[key] = false;
+            missed.push({ card, key, album, artist });
+        }
+    }
+
+    // Phase 2 : appels Spotify séquentiels uniquement pour les manquants
+    for (const { card, key, album, artist } of missed) {
+        try {
+            const r = await fetch(`/api/cover/album?album=${encodeURIComponent(album)}&artist=${encodeURIComponent(artist)}`);
+            const data = await r.json();
+            if (data.url) { coverCache[key] = data.url; applyCover(card, data.url); }
+        } catch {}
+    }
+}
+function applyCover(card, url) {
+    const wrap = card.querySelector('.top-card-cover');
+    if (wrap) wrap.innerHTML = `<img src="${url}" alt="" loading="lazy">`;
+}
+
+updateFill();
+renderGrid();
+</script>
+{% endblock %}
