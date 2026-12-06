@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121212">
+  <title>{% block titre %}Statimusic{% endblock %}</title>
+  <link rel="stylesheet" href="{{ static_v('css/variables.css') }}">
+  <link rel="stylesheet" href="{{ static_v('css/base.css') }}">
+  <script src="{{ static_v('js/logo.js') }}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="header">
+    <a class="header__marque" href="{{ url_for('pages.accueil') }}">
+      {% with classe_logo = 'header__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
+      <span class="header__nom">Statimusic</span>
+    </a>
+    {% block header_droite %}{% endblock %}
+  </header>
+
+  <main class="contenu">
+    {% block contenu %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,219 +1,110 @@
-# statimusic — contexte pour Claude
+# CLAUDE.md — Statimusic V2
 
-## Projet
-Application web Flask d'analyse d'historique d'écoute Deezer (et bientôt Spotify/Apple Music).
-Déployée sur Render (free plan) à **statimusic.fr**. Repo GitHub : `TORiiiii05/statimusic`.
+Ce fichier est lu au début de chaque session. Il donne le contexte du projet, les règles à respecter et la façon de travailler avec Jules.
 
-Développée par Jules Del Frate (Monstre), étudiant en 3ème année BUT Science des Données parcours EAMS.
-Le projet a été construit de A à Z avec Claude (Anthropic) comme assistant de développement principal —
-pas pour générer du code à l'aveugle, mais pour apprendre, déboguer et prendre des décisions d'architecture.
+## Le projet
 
----
+Statimusic transforme l'historique d'écoute (Deezer, Spotify, YouTube, YouTube Music) en statistiques et en jeux entre amis (son roulette). La V2 repart de zéro. Site en français, tutoiement, mobile first, installable en PWA.
 
-## Stack
+Les décisions sont dans `docs/`. C'est la seule référence : ne rien inventer qui les contredise. Si une information manque ou si deux documents se contredisent, demander à Jules.
 
-| Couche | Technologie |
+| Fichier | Quand le lire |
 |---|---|
-| Backend | Flask, Flask-Login, Flask-Bcrypt, gunicorn |
-| Données | pandas, PyArrow/Parquet, openpyxl |
-| Base de données | Supabase (PostgreSQL) |
-| Stockage fichiers | Supabase Storage (bucket `user-data`) |
-| API externe | Spotify (client credentials flow) |
-| Visualisations | Plotly (graphiques mensuels), Chart.js |
-| Frontend | Jinja2, HTML, CSS vanilla, JavaScript |
-| Design | Figma (maquettes), Inter font, dark mode |
-| Déploiement | Render (free plan), OVHcloud (domaine) |
+| `docs/developpement_v2.md` | Toujours : liste des lots, lot en cours, critères de fin |
+| `docs/architecture_v2.md` | Hébergement, schéma de données, import, précalcul, cache |
+| `docs/design_v2.md` | Toute interface : couleurs, typos, espacements, composants, variables CSS. Seule source pour le style |
+| `docs/wireframes_v2.md` | Structure et textes de chaque page |
+| `docs/arborescence_v2.md` | Liste des pages et navigation |
+| `docs/cadrage_v2.md` | Périmètre, plateformes, règles de calcul |
+| `docs/jeux_temps_reel_v2.md` | Jeux et temps réel (option D, sans serveur de jeu) |
+| `docs/plateforme_marque_v2.md` | Ton des textes |
 
----
+Lire seulement les documents utiles au lot en cours. Si `docs/wireframes_v2.md` et `docs/design_v2.md` se contredisent, `design_v2.md` gagne : il est plus récent (section « Maquettes »).
 
-## Architecture
+## Pile technique
 
-```
-statimusic/
-├── app.py                          # Point d'entrée Flask, blueprints, route /
-├── config.py                       # Variables d'environnement centralisées
-├── db.py                           # Clients Supabase : supabase (publishable) + supabase_admin (secret)
-├── models.py                       # Classe User (Flask-Login, UserMixin)
-├── gunicorn.conf.py                # timeout=300, workers=1
-├── make_dev_excel.py               # Script génération Excel dev 10k lignes
-├── auth/
-│   ├── __init__.py
-│   └── routes.py                   # /login, /register, /logout, /landing
-├── dashboard/
-│   ├── __init__.py
-│   ├── routes.py                   # /home, /upload, /track/<isrc>, /album/<id>, /artist/<id>
-│   │                               # /api/search, /search/resolve/artist, /search/resolve/album
-│   ├── processor.py                # Traitement Excel, upload/download Parquet, index recherche
-│   └── analytics/
-│       ├── loaders.py              # Lecture Excel Deezer → DataFrame (6 colonnes utiles)
-│       ├── home.py                 # KPIs et tops page Home (top 10 artistes, top 3 tracks/albums)
-│       ├── artist.py               # KPIs page Artiste (rank, listen time, top titres, top albums)
-│       ├── album.py                # KPIs page Album (rank, top titres, graphique mensuel)
-│       ├── track.py                # KPIs page Titre (rank, graphique mensuel, meta Spotify)
-│       └── spotify.py              # Helpers API Spotify (search, covers, get_by_id, token)
-├── templates/
-│   ├── base.html                   # Navbar (logo, search, Se déconnecter) + footer
-│   ├── landing.html                # Page d'accueil publique (hero animé, features, about)
-│   ├── auth/
-│   │   ├── login.html
-│   │   └── register.html
-│   └── dashboard/
-│       ├── home.html               # Podium 2-1-3 artistes/tracks/albums + KPIs
-│       ├── upload.html             # Instructions 3 étapes + drag & drop
-│       ├── artist.html             # Header cover + rank + pills + KPIs 2x2 + table + top albums
-│       ├── album.html              # Header cover + rank + pills + KPIs 2x2 + table + graphique
-│       └── track.html              # Header cover + rank + pills + KPIs 2x2 + graphique
-└── static/
-    ├── styles.css                  # Design system complet
-    └── logo_blanc.png
-```
+- Python, Flask, Jinja, HTML/CSS, JavaScript léger. Pas de React ni de framework front.
+- pandas et pyarrow pour l'historique (.parquet).
+- Supabase : base PostgreSQL, Supabase Auth, stockage de fichiers, temps réel. Projet neuf pour la V2, région européenne.
+- Hébergement : Heroku Basic avec gunicorn. Développement d'abord en local.
+- Tests : pytest, lancés par GitHub Actions.
+- Poste de Jules : Windows, PowerShell, VS Code. Donner les commandes pour PowerShell.
 
----
+## Contraintes d'hébergement (dans tout le code)
 
-## Supabase
+- 512 Mo de mémoire : import par morceaux, seulement les colonnes utiles, .parquet écrit au fur et à mesure.
+- Une requête répond en 30 secondes au plus : tout ce qui est long tourne en arrière-plan.
+- Le serveur redémarre au moins une fois par jour et ses fichiers sont alors effacés : tout ce qui doit durer va dans Supabase. Un import coupé reprend à l'étape où il en était.
+- Rapidité : moins d'1 seconde pour la vue par défaut et pour un filtre déjà utilisé ; quelques secondes au plus pour un nouveau filtre, avec un indicateur de chargement.
 
-**Projet ID** : `rszmydghmulmxgjbnjoi`
+## Règles de données (ne pas y déroger)
 
-**Table `users`** :
-| Colonne | Type | Usage |
-|---|---|---|
-| `id` | uuid | Clé primaire |
-| `email` | text | Email utilisateur |
-| `password_hash` | text | Mot de passe hashé (bcrypt) |
-| `created_at` | timestamptz | Date création |
-| `stats_json` | text | JSON stats home (KPIs + top artistes/tracks/albums avec covers b64) |
-| `df_path` | text | Chemin fichier Parquet dans Storage (`{user_id}/df_tracks.parquet`) |
+- Chaque son a un identifiant interne. L'ISRC et les identifiants Deezer, Spotify et YouTube sont rattachés au son ; aucun n'est la clé.
+- Le champ artiste peut contenir plusieurs artistes : toujours les séparer avant de compter ou de filtrer.
+- Les durées d'écoute sont stockées en secondes.
+- Le dédoublonnage ne compare que des écoutes d'une même plateforme (plateforme + date et heure + titre).
+- La période couverte d'un import sert seulement à l'affichage, jamais aux calculs.
+- Les indicateurs ont été audités en V1 (branche `archive-v1`) : reprendre leur logique et les tester contre des valeurs attendues.
 
-**Bucket `user-data`** :
-- `{user_id}/df_tracks.parquet` — historique complet (8 colonnes : titre, artiste, album, ISRC, temps_écoute, date_écoute, source, spotify_uri — compression brotli)
-- `{user_id}/search_index.json` — index de recherche pré-calculé
+## Sécurité et données personnelles
 
-**Clients** :
-- `supabase` — clé publishable, pour les opérations sur la table `users`
-- `supabase_admin` — clé secret, pour toutes les opérations Storage
+Jules n'est pas développeur et n'a pas de formation en sécurité. Signale de toi-même tout point de sécurité ou légal (RGPD, cookies, mentions légales), expliqué simplement, sans attendre qu'il pose la question.
 
----
+- Ne jamais lire, afficher ni modifier `.env`. Les noms des variables attendues vont dans `.env.example`, sans valeurs ; Jules remplit `.env` lui-même.
+- Ne jamais commiter `.env`, `*.xlsx`, `data.json`, `venv/` ni un vrai fichier d'historique. Vérifier `.gitignore` avant chaque commit.
+- Règles d'accès Supabase (RLS) activées sur chaque table dès sa création, avec leurs règles dans le même changement. Aucune table sans RLS.
+- La clé secrète (service) de Supabase reste sur le serveur. Le navigateur n'a que la clé publique.
+- Stockage des historiques privé. Envoi depuis le navigateur avec une autorisation valable quelques minutes pour ce seul fichier.
+- Aucune donnée personnelle dans les adresses (URL) ni dans les journaux (logs).
+- Suppression d'un compte : effacer tout ce que liste `docs/architecture_v2.md`.
+- Les tests automatiques n'utilisent ni vraies données personnelles ni la base de production.
 
-## Données
+## Git
 
-**Source** : fichier Excel exporté depuis Deezer (feuille `10_listeningHistory`)
+- `main` = la V2. La V1 est dans `archive-v1`, qui sert d'archive et de référence : ne jamais la modifier.
+- Rien n'est en ligne avant l'étape 12 : ne rien déployer.
+- Une branche par lot : `lot-01-fondations`, `lot-02-import-deezer`…
+- Commit après chaque étape qui marche, **seulement après l'accord explicite de Jules**. Mettre à jour `CHANGELOG.md` avant chaque commit.
+- Fusion dans `main` par une demande de fusion (pull request) sur GitHub, une fois les tests passés et la relecture faite.
+- Messages de commit courts, en français.
 
-**Colonnes lues** (après `usecols`) :
-| Colonne Excel | Colonne DataFrame | Type |
-|---|---|---|
-| Song Title | titre | str |
-| Artist | artiste | str (peut contenir "Vald, Alkpote") |
-| Album Title | album | str |
-| ISRC | ISRC | str (identifiant universel) |
-| Listening Time | temps_écoute | float (secondes) |
-| Date | date_écoute | datetime |
+## Tests
 
-**Règles données** :
-- `temps_écoute` est **toujours en secondes** dans le DataFrame
-- **ISRC** est l'identifiant universel des titres — ne jamais utiliser les noms pour réconcilier Deezer↔Spotify
-- `artiste` peut contenir plusieurs artistes séparés par virgules → **toujours splitter avant de filtrer ou compter**
+- Pendant un lot : lancer seulement les tests du module modifié. Ne pas relancer toute la suite après chaque changement.
+- La suite complète tourne sur GitHub à chaque demande de fusion.
+- Chaque calcul a un test avec une valeur attendue.
 
----
+## Textes du site
 
-## Flows principaux
+- Les textes validés sont dans `docs/wireframes_v2.md` : les reprendre tels quels.
+- Messages d'erreur et textes d'attente : tu peux les rédiger dans le ton de `docs/plateforme_marque_v2.md` (tutoiement, léger, drôle sans être gênant), puis les montrer à Jules.
+- Pas de point centré (·) comme séparateur : un tiret si besoin.
 
-**Upload** :
-1. Excel uploadé → `load_listening_history` (pandas, usecols) → df_tracks
-2. `process_excel_and_build_stats` → KPIs + top artistes/tracks/albums + covers Spotify → `stats_json`
-3. `upload_df_to_storage` → Parquet brotli → Storage `{user_id}/df_tracks.parquet`
-4. `build_search_index` + `upload_search_index_to_storage` → Storage `{user_id}/search_index.json`
-5. Tout stocké en Supabase / Storage, Excel supprimé immédiatement
+## Travailler avec Jules
 
-**Page détaillée** :
-1. `_load_df_from_supabase` → download Parquet depuis Storage → DataFrame (~40 Mo RAM)
-2. Calcul KPIs depuis le DataFrame
-3. Appels Spotify pour covers/métadonnées
-4. Rendu Jinja2
+Jules ne lit pas le code. Son rôle : valider les plans, tester, faire des retours. Pas d'exercices sur ce projet.
 
-**Recherche** :
-1. `download_search_index_from_storage` → JSON depuis Storage
-2. Filtrage en mémoire sur `search_key` (lowercase)
-3. Résolution artiste/album via `search_artist` / `search_album` Spotify → redirect vers page
+Déroulé de chaque lot :
+1. Lire ce fichier et la fiche du lot dans `docs/developpement_v2.md`.
+2. Proposer un plan en français simple : ce qui sera fait, ce que Jules devra faire lui-même (créer un projet, coller une clé dans `.env`…), le critère de fin. Poser les questions avant de coder.
+3. Coder après validation. Expliquer chaque notion nouvelle en une ou deux phrases, pas chaque ligne.
+4. Finir par une liste « Comment tester » : commandes à lancer, pages à ouvrir, quoi cliquer, résultat attendu.
+5. Après validation de Jules : `CHANGELOG.md`, commit, push, demande de fusion. Mettre à jour le statut du lot dans `docs/developpement_v2.md` et rappeler à Jules de reporter le changement dans le projet claude.ai.
 
----
+Si une décision des documents semble mauvaise ou impossible à tenir, le dire franchement avec 2 ou 3 options, leurs pour et contre, et ton avis. Ne pas trancher à sa place.
 
-## Déploiement
+## Guider Jules dans Claude Code
 
-| Élément | Valeur |
-|---|---|
-| Hébergeur | Render (free plan) |
-| RAM | 512 Mo |
-| CPU | 0.1 |
-| URL Render | statimusic.onrender.com |
-| Domaine | statimusic.fr (OVHcloud) |
-| DNS A | @ → 216.24.57.1 |
-| DNS CNAME | www → statimusic.onrender.com |
-| Start command | `gunicorn app:app --config gunicorn.conf.py` |
-| Timeout | 300s |
+Jules découvre Claude Code dans VS Code : il n'a jamais utilisé les commandes comme `/clear` ni le mode plan. Rappelle-lui la bonne manipulation au moment où elle sert, en une ou deux lignes, en te basant sur l'interface actuelle de l'extension (vérifie-la plutôt que de deviner) :
+- passer en mode plan avant un lot, et en sortir pour coder ;
+- `/clear` entre deux lots ou deux tâches sans lien, pour repartir d'une conversation vide ;
+- accepter ou refuser une modification de fichier proposée ;
+- interrompre (Échap) et revenir en arrière sur des changements ;
+- ouvrir une session neuve pour la relecture avant fusion ;
+- proposer `/compact` ou `/clear` quand la conversation devient longue.
 
-**Variables d'environnement Render** :
-`SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_SECRET_KEY`,
-`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_MARKET`
+Pas de cours : un rappel court au bon moment. Arrêter un rappel quand Jules dit qu'il l'a compris.
 
----
+## Relecture avant fusion
 
-## Règles impératives
-
-- **Ne jamais** lire, afficher ni modifier le fichier `.env`
-- **Ne jamais** committer `.env`, `*.xlsx`, `data.json`, `venv/`
-- **Toujours** mettre à jour `CHANGELOG.md` **AVANT** de committer
-- **Commits seulement** après validation explicite de Jules
-- Environnement : **Windows PowerShell, VS Code**
-- Le paiement Lemon Squeezy doit rester **désactivé** jusqu'à la validation complète de la session 16
-
----
-
-## Roadmap — sessions de développement
-
-Le projet suit un plan structuré en sessions. Chaque session a un périmètre défini.
-**Session en cours : Session 11.**
-
-| Session | Contenu | Durée estimée | Statut |
-|---------|---------|---------------|--------|
-| 1–6 | Auth, upload, stats, design, optimisations prod, landing | — | ✅ Terminées |
-| **7** | Correction des indicateurs faux/suspects (`home.py`, `artist.py`) | ~8h | ✅ Terminée |
-| 8 | Mot de passe oublié (Brevo + tokens Supabase) | ~3h | ✅ Terminée |
-| 9 | Fichier démo Deezer simulé + intégration page upload | ~3h | ✅ Terminée |
-| **10** | Import Spotify + refonte page upload (multi-fichiers, schéma commun, résolution ISRC, tutoriels avec captures) | ~8h | ✅ Terminée |
-| 11 | Cache visualisations + port horloge d'écoute + répartition mensuelle home | ~5h | ⏳ |
-| 12 | Nouvelles visus Artiste / Titre / Album + recommandations | ~5h | ⏳ |
-| 13 | Polish UX : mobile, skeletons, design cards KPI + tests de non-régression | ~3h | ⏳ |
-| 14 | Roue aléatoire (top 1000, filtres, liens Deezer/Spotify/YouTube) | ~8h | ⏳ |
-| 15 | Poster typographique (génération Pillow, paiement Lemon Squeezy — désactivé jusqu'aux tests) | ~12h | ⏳ |
-| 16 | Tests E2E Playwright + audit sécurité + corrections — paiement activé après validation | ~6h | ⏳ |
-
-**Détail session 7 — corrections indicateurs :**
-
-Indicateurs ❌ FAUX à corriger :
-- `total_hours` (`home.py`) : exclure les lignes où `temps_écoute <= 0` avant de sommer
-- `nb_artists` (`home.py`) : splitter les champs multi-artistes par virgule avant `nunique()`
-- `coverage_pill` + `nb_sons_pill` (`artist.py`) : refonte par ISRC (dénominateur = `album+single` uniquement, déduplication par ISRC ; numérateur = intersection ISRCs écoutés)
-
-Indicateurs ⚠️ SUSPECTS à corriger :
-- `get_artist_rank` (`artist.py`) : remplacer le filtre exact par regex word-boundary pour capter les feats
-- `get_total_listen_minutes` (`artist.py`) : même correctif regex
-
-Indicateurs ✅ CORRECTS — ne pas toucher :
-Tous les KPIs album et track, `nb_tracks` home, `avg_minutes_per_day`, `get_first_listen_date`, `get_most_listened_month`.
-
-**Contexte session 10 — import Spotify :**
-
-Format export Spotify : ZIP contenant des fichiers JSON. Structure d'une ligne :
-```json
-{
-  "ts": "2023-06-07T10:03:56Z",
-  "ms_played": 32880,
-  "master_metadata_track_name": "Draps en sang",
-  "master_metadata_album_artist_name": "Alkpote",
-  "master_metadata_album_album_name": "LSDC",
-  "spotify_track_uri": "spotify:track:6dyR9ETg04bjKQb6XRKDJE",
-  "episode_name": null,
-  "skipped": true
-}
-```
-Pas d'ISRC dans l'export Spotify — identifiant interne = `spotify_track_uri`. Filtrer podcasts (`episode_name != null`) et audiobooks (`audiobook_title != null`). Convertir `ms_played` en secondes.
+Avant chaque fusion dans `main`, une session neuve, qui n'a pas écrit le code, relit les changements de la branche : sécurité (RLS, clés, données personnelles), règles de données, tests. Elle donne ses remarques à Jules en français simple.

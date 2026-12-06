@@ -1,0 +1,50 @@
+/* Recopié tel quel de docs/design_v2.md (section « Variables CSS »).
+   Toute nouvelle valeur est d'abord ajoutée dans design_v2.md. */
+:root {
+  --fond: #121212;
+  --texte: #F2EEE6;
+  --texte-doux: #B9B4AB;
+  --rose: #FF4F8B;
+  --bleu: #2F5BEA;
+  --bleu-clair: #7D9BFF;
+  --sur-couleur: #121212;
+  --g1: #FF4F8B;
+  --g2: #7D9BFF;
+  --g3: #F2EEE6;
+  --g4: #FFD23F;
+  --g5: #FF8A3D;
+  --g6: #3DE0E8;
+  --g7: #C7A6FF;
+  --g8: #9BE35A;
+  --g9: #B04CFF;
+  --g10: #2F5BEA;
+  --g11: #F23B3B;
+  --g12: #FFB3D1;
+
+  --police-titre: 'Anton', 'Arial Narrow', sans-serif;
+  --police-texte: 'Archivo', Arial, sans-serif;
+
+  --t-hero: 76px;
+  --t-titre: 38px;
+  --t-section: 26px;
+  --t-chiffre-l: 40px;
+  --t-chiffre: 30px;
+  --t-rang-1: 28px;
+  --t-rang: 18px;
+  --t-intro: 18px;
+  --t-texte: 16px;
+  --t-bouton: 17px;
+  --t-petit: 14px;
+  --t-legende: 13px;
+  --t-axe: 12px;
+
+  --e-1: 4px;
+  --e-2: 8px;
+  --e-3: 14px;
+  --e-4: 20px;
+  --e-5: 28px;
+  --e-6: 76px;
+
+  --bordure: 2px solid var(--texte);
+  --soulignement: 3px solid var(--rose);
+}
