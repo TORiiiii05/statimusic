@@ -31,6 +31,7 @@ search-history.*
 # Faux historiques fabriqués pour les tests : autorisés
 !tests/donnees/
 !tests/donnees/**
+tests/donnees/**/__pycache__/
 
 # Éditeur et système
 .vscode/

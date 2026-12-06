@@ -24,7 +24,7 @@
 
 - **Historique brut** de chaque utilisateur : un fichier .parquet dans le stockage privé de Supabase, lisible seulement par le serveur.
 - **Résultats précalculés** : des tables Supabase, lues par les pages.
-- **Envoi d'un export** : directement du navigateur vers le stockage privé de Supabase, avec une autorisation d'envoi valable quelques minutes pour ce seul fichier. Le fichier ne passe pas par le serveur, ce qui évite la limite des 30 secondes.
+- **Envoi d'un export** : directement du navigateur vers le stockage privé de Supabase, avec une autorisation d'envoi pour ce seul fichier. Supabase fixe sa durée à 2 heures, sans réglage possible (décidé le 06/12/2026 : accepté pour le lot 2, avec un emplacement impossible à deviner, sans écrasement et avec une taille maximale ; au lot 3, envoi avec la connexion de l'utilisateur, limité à son propre dossier). Le fichier ne passe pas par le serveur, ce qui évite la limite des 30 secondes.
 
 ## Précalcul et filtres (décidé le 06/12/2026)
 
