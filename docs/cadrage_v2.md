@@ -85,7 +85,7 @@ Objectif : site utilisable 5 minutes au plus après le dépôt de l'historique (
 - **Temps d'écoute** : temps réellement écouté, pas la durée du titre.
 - **Durée écoutée YouTube** : estimée par le plus petit de : durée de la vidéo (API), temps jusqu'à l'écoute suivante.
 - **Skip** : écoute de moins de 30 s. Le taux de skip ne s'affiche que pour les titres lancés au moins 10 fois.
-- **Ce que comptent les skips** (décidé le 06/12/2026) : leurs secondes comptent dans le temps total et dans les minutes des tops ; ils ne comptent pas dans le nombre d'écoutes ; un artiste n'est compté que s'il a au moins une écoute valide.
+- **Ce que comptent les skips** (décidé le 06/12/2026) : leurs secondes comptent dans le temps total et dans les minutes des tops ; ils ne comptent pas dans le nombre d'écoutes ; un artiste n'est compté que s'il a au moins une écoute valide. De même, un son ou un album n'entre dans les classements qu'avec au moins une écoute valide ; à égalité de temps, le plus d'écoutes passe devant, puis la découverte la plus ancienne (décidé le 06/12/2026). De même, un son ou un album n'entre dans les classements qu'avec au moins une écoute valide ; à égalité de temps, le plus d'écoutes passe devant, puis la découverte la plus ancienne (décidé le 06/12/2026).
 - **Minutes par jour** (décidé le 06/12/2026) : temps total ÷ nombre de jours calendaires, du jour de la première écoute à celui de la dernière, inclus (la V1 divisait par les jours avec écoute).
 - **Mix** : sur YouTube, une vidéo de plus de 10 min est un mix. Comptée dans le temps total, exclue des tops titres, avec ses propres indicateurs. Règle non appliquée à Deezer et Spotify.
 
@@ -113,7 +113,7 @@ Validation à l'étape 9 : Jules étiquette à la main un échantillon de 200 vi
 - **Fuseau horaire** : toutes les dates converties dans le fuseau de l'utilisateur, choisi à l'inscription (Europe/Paris par défaut). Pas d'infobulle sur les visuels horaires (décidé le 02/12/2026) : le fuseau est choisi à l'inscription et modifiable dans Paramètres.
 - **Nuit** : de 21 h à 6 h.
 - **Date de découverte** : première écoute valide dans l'historique, affichée avec la mention « depuis le début de ton historique ».
-- **Affichage des durées** : secondes en dessous d'1 min ; minutes seules sans heure complète ; « 3 h 25 » en dessous de 10 h ; heures seules à partir de 10 h, y compris pour les gros totaux (jamais en jours). Arrondi à l'unité inférieure (42,75 min → « 42 min »), décidé le 06/12/2026.
+- **Affichage des durées** : secondes en dessous d'1 min ; minutes seules sans heure complète ; « 3 h 25 » en dessous de 10 h ; heures seules à partir de 10 h, y compris pour les gros totaux (jamais en jours). Arrondi à l'unité inférieure (42,75 min → « 42 min »), décidé le 06/12/2026. Heure pile : « 3 h » ; minutes sur deux chiffres : « 3 h 05 ». Heure pile : « 3 h » ; minutes sur deux chiffres : « 3 h 05 ».
 - **Unité par défaut** : minutes. Bascule possible vers le nombre d'écoutes.
 - **Période par défaut** : tout l'historique (décidé le 26/11/2026).
 

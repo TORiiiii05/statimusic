@@ -9,6 +9,9 @@
 - Règles de données (`app/historique/regles.py`) : seuil des 30 s, séparation des artistes (avec les noms qui contiennent une virgule), titre nettoyé et regroupement des versions d'un même son.
 - Dédoublonnage plateforme + instant UTC + titre, y compris avec un historique déjà importé ; historique .parquet écrit au fur et à mesure.
 - Faux export : secondes écrites en texte, comme dans le vrai.
+- Calculs de la vue par défaut (`app/stats/vue_defaut.py`) : résumé (temps total, minutes par jour, nombre d'artistes) et classements complets des artistes, sons et albums (rang, temps, écoutes, date de découverte), logique de la V1 corrigée (featurings séparés, son = titre nettoyé + artiste principal).
+- Mise en forme des durées (`app/stats/formats.py`) : « 45 s », « 42 min », « 2 h 22 », « 152 h », arrondi à l'unité inférieure, espaces insécables.
+- Règles précisées : un son ou un album sans écoute valide n'entre pas dans les classements ; égalités départagées par les écoutes puis la découverte.
 
 ## Lot 1 – Fondations (06/12/2026)
 
