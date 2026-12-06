@@ -39,6 +39,7 @@
 - Un import à la fois (file d'attente).
 - Avancement enregistré dans Supabase : un import coupé par un redémarrage reprend à l'étape où il en était.
 - Par morceaux, pour tenir dans 512 Mo : un fichier après l'autre, seulement les colonnes utiles, .parquet écrit au fur et à mesure.
+- Export Deezer : dates en UTC (vérifié le 06/12/2026 sur un vrai export : en semaine, le début d'écoute du matin se décale d'une heure entre l'heure d'été et l'heure d'hiver). L'historique garde les dates en UTC ; la conversion dans le fuseau de l'utilisateur se fait au calcul.
 - Repli possible : un deuxième serveur Heroku réservé aux imports (environ 1 $ par mois de plus) si le site rame pendant les imports.
 
 ## Cache (décidé le 06/12/2026)

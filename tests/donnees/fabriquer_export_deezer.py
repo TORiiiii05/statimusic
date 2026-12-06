@@ -110,9 +110,10 @@ def fabriquer(fichier: Path = FICHIER) -> Path:
         ECOUTES, key=lambda e: e[1], reverse=True
     ):
         plateforme, modele = APPAREILS[numero % len(APPAREILS)]
+        # Comme le vrai export : toutes les cases sont du texte, secondes comprises.
         feuille.append([
             titre, artiste, isrc, album, f"192.0.2.{numero}",
-            secondes, plateforme, modele, date,
+            str(secondes), plateforme, modele, date,
         ])
 
     classeur.save(fichier)

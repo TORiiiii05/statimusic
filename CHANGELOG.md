@@ -5,6 +5,10 @@
 - Faux export Deezer au vrai format (`tests/donnees/export_deezer_test.xlsx`, 50 lignes inventées) et son script de fabrication, avec les cas piégeux : skips, limite des 30 s, featurings, virgule dans un nom d'artiste, doublon, versions d'un même son, changements d'heure.
 - Valeurs attendues calculées à la main (`tests/donnees/deezer_test_attendu.md`), validées par Jules.
 - Règles précisées : les skips comptent dans le temps mais pas comme écoutes ; minutes par jour sur tous les jours calendaires ; durées arrondies à l'unité inférieure.
+- Lecture d'un export Deezer par morceaux (`app/historique/deezer.py`) : seulement 6 colonnes gardées, jamais l'adresse IP ni l'appareil ; dates en UTC (vérifié sur un vrai export).
+- Règles de données (`app/historique/regles.py`) : seuil des 30 s, séparation des artistes (avec les noms qui contiennent une virgule), titre nettoyé et regroupement des versions d'un même son.
+- Dédoublonnage plateforme + instant UTC + titre, y compris avec un historique déjà importé ; historique .parquet écrit au fur et à mesure.
+- Faux export : secondes écrites en texte, comme dans le vrai.
 
 ## Lot 1 – Fondations (06/12/2026)
 

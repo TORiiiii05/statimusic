@@ -1,0 +1,33 @@
+"""Dédoublonnage des écoutes.
+
+Deux écoutes sont des doublons si elles ont la même plateforme, le même instant
+(en UTC) et le même titre. Des plateformes différentes ne se comparent jamais.
+Comparer l'instant UTC, et pas l'heure affichée, garde les deux écoutes de
+la nuit du retour à l'heure d'hiver (02:30 vécu deux fois).
+"""
+
+from collections.abc import Iterable
+
+import pandas as pd
+
+
+def cles(tableau: pd.DataFrame) -> Iterable[tuple]:
+    # Toujours en secondes : un .parquet relu peut rendre des nanosecondes.
+    instants = tableau["date_utc"].dt.as_unit("s").astype("int64")
+    return zip(tableau["plateforme"], instants, tableau["titre"])
+
+
+class Dedoublonneur:
+    def __init__(self, cles_existantes: Iterable[tuple] = ()):
+        self._vues = set(cles_existantes)
+        self.retirees = 0
+
+    def filtrer(self, morceau: pd.DataFrame) -> pd.DataFrame:
+        garder = []
+        for cle in cles(morceau):
+            nouvelle = cle not in self._vues
+            garder.append(nouvelle)
+            if nouvelle:
+                self._vues.add(cle)
+        self.retirees += garder.count(False)
+        return morceau[garder]
