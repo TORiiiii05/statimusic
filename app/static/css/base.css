@@ -1,0 +1,209 @@
+/* Styles communs à tout le site. Valeurs : docs/design_v2.md uniquement. */
+
+/* Polices hébergées sur le site (jamais chargées depuis Google : RGPD). */
+@font-face {
+  font-family: 'Anton';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/anton-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/archivo-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/archivo-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('../fonts/archivo-800.woff2') format('woff2');
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--texte);
+}
+
+body {
+  font-family: var(--police-texte);
+  font-size: var(--t-texte);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+::selection {
+  background: var(--rose);
+  color: var(--sur-couleur);
+}
+
+h1, h2, h3 {
+  font-family: var(--police-titre);
+  font-weight: 400;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+a { color: inherit; }
+
+:focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 2px;
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-3);
+  padding: var(--e-3) var(--e-4);
+  border-bottom: var(--bordure);
+}
+.header__marque {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  text-decoration: none;
+}
+/* Le mélange des deux encres (mix-blend-mode) se fait toujours sur le fond
+   sombre du logo lui-même : même rendu au repos et pendant l'animation. */
+.header__logo {
+  width: 32px;
+  height: 32px;
+  display: block;
+  isolation: isolate;
+  background: var(--fond);
+  border-radius: 50%;
+}
+.header__nom {
+  font-family: var(--police-titre);
+  font-size: 22px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* Logo : tour et retour au survol. La classe est posée par js/logo.js,
+   pour que l'animation aille au bout même si la souris s'en va. */
+@keyframes tour-et-retour {
+  0%       { transform: rotate(0) scale(1); }
+  52.83%   { transform: rotate(360deg) scale(1.22); }
+  81.13%   { transform: rotate(0) scale(1); }
+  100%     { transform: rotate(0) scale(1); }
+}
+.logo--tourne {
+  animation: tour-et-retour 2.12s cubic-bezier(.5, 0, .3, 1);
+}
+
+/* Contenu */
+.contenu {
+  padding: var(--e-5) var(--e-4);
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.titre-hero {
+  font-size: var(--t-hero);
+  line-height: 0.92;
+}
+.titre-hero em { font-style: normal; color: var(--rose); }
+
+.intro {
+  font-size: var(--t-intro);
+  line-height: 1.4;
+  margin: var(--e-3) 0 var(--e-5);
+}
+
+.titre-section {
+  font-size: var(--t-section);
+  line-height: 1;
+  margin: var(--e-5) 0 var(--e-3);
+}
+
+.legende {
+  font-size: var(--t-legende);
+  color: var(--texte-doux);
+}
+
+/* Boutons : même taille, angles droits, bordure comprise dans la hauteur */
+.bouton {
+  display: block;
+  width: 100%;
+  padding: 16px;
+  border: 2px solid var(--texte);
+  border-radius: 0;
+  font-family: var(--police-texte);
+  font-size: var(--t-bouton);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .15s, color .15s, border-color .15s, transform .15s;
+}
+.bouton + .bouton { margin-top: var(--e-3); }
+.bouton:active { transform: translateY(2px); }
+.bouton:disabled, .bouton[aria-disabled="true"] { opacity: .4; }
+
+.bouton--principal {
+  background: var(--texte);
+  color: var(--sur-couleur);
+}
+.bouton--principal:hover {
+  background: var(--rose);
+  border-color: var(--rose);
+}
+
+.bouton--secondaire {
+  background: var(--fond);
+  color: var(--texte);
+}
+.bouton--secondaire:hover {
+  color: var(--rose);
+  border-color: var(--rose);
+}
+
+/* Nuancier de la page provisoire */
+.nuancier {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--e-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.nuancier li {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: flex-end;
+  padding: var(--e-1);
+  font-size: var(--t-axe);
+  color: var(--sur-couleur);
+}
+
+@media (min-width: 900px) {
+  .header { padding: var(--e-3) 28px; }
+  .header__logo { width: 46px; height: 46px; }
+  .header__nom { font-size: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

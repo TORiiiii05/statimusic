@@ -1,0 +1,57 @@
+# Statimusic V2 — Développement par lots
+
+*Étape 10 du plan de refonte, en cours depuis le 06/12/2026. Une copie de ce fichier se trouve dans `docs/` du dépôt : si l'une change, mettre l'autre à jour.*
+
+## Organisation du dépôt
+
+- Dépôt `TORiiiii05/statimusic`. La V1 est gardée dans la branche `archive-v1`, comme archive (référence pour le code).
+- `main` = la V2, repartie de zéro. statimusic.fr reste hors ligne jusqu'à l'étape 12 : service Render suspendu avant le premier envoi de la V2 sur `main`, pour qu'aucune version en cours ne soit mise en ligne.
+- Une branche par lot (`lot-01-fondations`, `lot-02-import-deezer`…). Fusion dans `main` par une demande de fusion (pull request), après les tests automatiques de GitHub et une relecture par une session Claude Code neuve.
+- `CLAUDE.md` à la racine du dépôt : règles et façon de travailler. Les documents de référence sont copiés dans `docs/` (architecture, design, wireframes, arborescence, cadrage, jeux, plateforme de marque, ce fichier).
+
+## Déroulé d'un lot
+
+1. `/clear`, nouvelle branche.
+2. Mode plan : Claude Code lit `CLAUDE.md` et la fiche du lot, propose un plan en français simple avec un critère de fin vérifiable.
+3. Jules valide, Claude Code code.
+4. Claude Code donne une liste « Comment tester ». Jules teste.
+5. Après validation : `CHANGELOG.md`, commit, demande de fusion, relecture par une session neuve, fusion.
+6. Statut du lot mis à jour ici et dans `docs/`.
+
+## Lots
+
+| # | Lot | Contenu | Critère de fin | Statut |
+|---|---|---|---|---|
+| 1 | Fondations | Ancien code retiré de `main` (gardé dans `archive-v1`). Structure Flask, `requirements.txt`, configuration par variables d'environnement, `.env.example`, `.gitignore`. Connexion au projet Supabase V2 (région européenne). Variables CSS de `design_v2.md`, polices, gabarit de base, page provisoire. pytest et un premier test. GitHub Actions lance les tests à chaque demande de fusion. `CHANGELOG.md`, `README.md` | La page provisoire s'affiche en local avec les couleurs et typos du design ; les tests passent sur GitHub | Fait (06/12/2026) |
+| 2 | Tranche verticale Deezer → stats | Envoi d'un export Deezer vers le stockage privé, import en arrière-plan par morceaux avec reprise après coupure, catalogue commun et identifiant interne des sons, historique .parquet, précalcul de la vue par défaut, page Stats générales basique. Utilisateur de test créé à la main dans Supabase (les comptes arrivent au lot 3). Règles d'accès (RLS) sur chaque table créée | Les chiffres du fichier de test égalent les valeurs attendues ; vue par défaut en moins d'1 s ; un historique complet s'importe sans dépasser 512 Mo ; un import coupé reprend | À faire |
+| 3 | Comptes | Supabase Auth : inscription, connexion, mot de passe oublié, Paramètres, Mes imports, suppression du compte et de ses données | Parcours complet testé ; un utilisateur ne peut pas lire les données d'un autre | À faire |
+| 4 | Autres plateformes | Import Spotify, YouTube, YouTube Music ; fusion des historiques ; règle des mix | Un historique multi-plateformes donne les bons totaux ; pas de doublon entre plateformes | À faire |
+| 5 | Stats complètes | Toutes les vues de Stats générales, filtres et cache des filtres, recherche, tops complets, plus skippés, récaps, pages détail | Toutes les maquettes de stats reproduites ; nouveau filtre en quelques secondes au plus, filtre déjà utilisé en moins d'1 s | À faire |
+| 6 | Pages publiques et import | Accueil public, Importer, Comment obtenir mon historique, Traitement (moment DVD), Comment on compte tes écoutes, 404 | Pages conformes aux maquettes, sur téléphone et ordinateur | À faire |
+| 7 | Amis | Invitations, demandes, liste, profil d'un ami, partage | Deux comptes de test deviennent amis et voient ce qui est partagé, rien de plus | À faire |
+| 8 | Son roulette | Profil de jeu, salons, temps réel Supabase, toutes les étapes d'une partie et ses variantes | Partie complète à plusieurs téléphones ; un redémarrage du serveur ne coupe pas la partie | À faire |
+| 9 | Finitions | Compte démo et amis bots, PWA, exports du logo (favicon, icônes), mode hors ligne à décider | Site installable sur téléphone ; compte démo jouable | À faire |
+
+Les mentions légales, la politique de confidentialité et la vérification de la suppression des données relèvent de l'étape 11.
+
+## Points reportés des relectures
+
+| Point | Lot |
+|---|---|
+| Durée de cache d'un an : ne pas l'appliquer aux fichiers propres à un utilisateur (export de données, etc.) | Quand un tel téléchargement arrive |
+| Cookies de connexion protégés (Secure, HttpOnly, SameSite) et en-têtes de sécurité des pages | 3 |
+
+## Mesures reportées de l'étape 9
+
+| Mesure | Lot |
+|---|---|
+| Taille du catalogue préchargé | 2 |
+| Taux de sons trouvés sans appel API | 2 |
+| Conditions de l'API Deezer | 2 |
+| Validation de la détection musique YouTube sur 200 vidéos | 4 |
+| Seuil des pages détail précalculées (top 200 ou autre) | 5 |
+| Calcul des recommandations « À la même période » | 5 |
+| Taille du réservoir du profil de jeu | 8 |
+| Disponibilité des extraits Deezer pour les jeux | 8 |
+
+Chaque résultat de mesure est reporté dans `architecture_v2.md`.

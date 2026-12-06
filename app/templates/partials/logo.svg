@@ -1,0 +1,11 @@
+<svg class="{{ classe_logo|default('') }}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Statimusic">
+<g style="mix-blend-mode: screen">
+<path d="M100,100 L177.94,145.0 A90,90 0 1 1 100.0,10.0 Z" fill="#2F5BEA" transform="translate(-5 4)"></path>
+<path d="M100,100 L100.0,10.0 A90,90 0 0 1 177.94,145.0 Z" fill="#FF4F8B" transform="translate(5 -4)"></path>
+</g>
+<path d="M126.0,54.97 A52,52 0 0 1 152.0,100.0" fill="none" stroke="#121212" stroke-width="8" stroke-linecap="round"></path>
+<path d="M134.0,41.11 A68,68 0 0 1 168.0,100.0" fill="none" stroke="#121212" stroke-width="8" stroke-linecap="round"></path>
+<path d="M74.0,145.03 A52,52 0 0 1 48.0,100.0" fill="none" stroke="#121212" stroke-width="8" stroke-linecap="round"></path>
+<path d="M66.0,158.89 A68,68 0 0 1 32.0,100.0" fill="none" stroke="#121212" stroke-width="8" stroke-linecap="round"></path>
+<circle cx="100" cy="100" r="24" fill="#121212"></circle>
+</svg>

@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+
+{% block contenu %}
+  <h1 class="titre-hero">Ça <em>arrive</em> bientôt</h1>
+  <p class="intro">Statimusic fait peau neuve. Tes stats et tes jeux entre amis reviennent très vite.</p>
+
+  <a class="bouton bouton--principal" href="#">Bouton principal</a>
+  <a class="bouton bouton--secondaire" href="#">Bouton secondaire</a>
+
+  <h2 class="titre-section">Couleurs du site</h2>
+  <ul class="nuancier">
+    {% for couleur in palette %}
+      <li style="background: var({{ couleur }})">{{ loop.index }}</li>
+    {% endfor %}
+  </ul>
+  <p class="legende">Page provisoire – lot 1, fondations</p>
+{% endblock %}
