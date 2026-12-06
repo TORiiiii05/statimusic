@@ -1,6 +1,6 @@
 # Journal des changements
 
-## Lot 2 – Tranche verticale Deezer → stats (en cours)
+## Lot 2 – Tranche verticale Deezer → stats (06/12/2026)
 
 - Faux export Deezer au vrai format (`tests/donnees/export_deezer_test.xlsx`, 50 lignes inventées) et son script de fabrication, avec les cas piégeux : skips, limite des 30 s, featurings, virgule dans un nom d'artiste, doublon, versions d'un même son, changements d'heure.
 - Valeurs attendues calculées à la main (`tests/donnees/deezer_test_attendu.md`), validées par Jules.

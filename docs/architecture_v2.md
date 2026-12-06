@@ -117,7 +117,7 @@ Mesuré le 06/12/2026 sur le vrai historique Deezer de Jules (8 Mo, 142 602 lign
 ### Lot 2 – Mémoire et rapidité (critère de fin du lot)
 
 - Import complet de cet historique : 130 s (lecture 22 s, dédoublonnage 10 s, catalogue 56 s, historique 2 s, précalcul 38 s, nettoyage 2 s).
-- **Mémoire maximale : 415 Mo** (149 Mo au départ, site chargé), sous la limite de 512 Mo. Pic au précalcul. Mesuré sous Windows : Heroku (Linux) compte un peu différemment. La marge (environ 100 Mo) est à revérifier sur Heroku au lot 12, avec un historique plus gros si possible.
+- **Mémoire maximale : 415 Mo** (149 Mo au départ, site chargé), sous la limite de 512 Mo. Pic au précalcul. Mesuré sous Windows : Heroku (Linux) compte un peu différemment. La marge (environ 100 Mo) est à revérifier sur Heroku à l'étape 12 (mise en ligne), avec un historique plus gros si possible.
 - **`/stats` : 0,35 s** en médiane (0,64 s au plus), sous 1 s.
 
 ### Lot 2 – Conditions de l'API Deezer (lues le 06/12/2026)
