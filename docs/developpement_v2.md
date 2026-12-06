@@ -22,7 +22,7 @@
 
 | # | Lot | Contenu | Critère de fin | Statut |
 |---|---|---|---|---|
-| 1 | Fondations | Ancien code retiré de `main` (gardé dans `archive-v1`). Structure Flask, `requirements.txt`, configuration par variables d'environnement, `.env.example`, `.gitignore`. Connexion au projet Supabase V2 (région européenne). Variables CSS de `design_v2.md`, polices, gabarit de base, page provisoire. pytest et un premier test. GitHub Actions lance les tests à chaque demande de fusion. `CHANGELOG.md`, `README.md` | La page provisoire s'affiche en local avec les couleurs et typos du design ; les tests passent sur GitHub | À faire |
+| 1 | Fondations | Ancien code retiré de `main` (gardé dans `archive-v1`). Structure Flask, `requirements.txt`, configuration par variables d'environnement, `.env.example`, `.gitignore`. Connexion au projet Supabase V2 (région européenne). Variables CSS de `design_v2.md`, polices, gabarit de base, page provisoire. pytest et un premier test. GitHub Actions lance les tests à chaque demande de fusion. `CHANGELOG.md`, `README.md` | La page provisoire s'affiche en local avec les couleurs et typos du design ; les tests passent sur GitHub | Fait (06/12/2026) |
 | 2 | Tranche verticale Deezer → stats | Envoi d'un export Deezer vers le stockage privé, import en arrière-plan par morceaux avec reprise après coupure, catalogue commun et identifiant interne des sons, historique .parquet, précalcul de la vue par défaut, page Stats générales basique. Utilisateur de test créé à la main dans Supabase (les comptes arrivent au lot 3). Règles d'accès (RLS) sur chaque table créée | Les chiffres du fichier de test égalent les valeurs attendues ; vue par défaut en moins d'1 s ; un historique complet s'importe sans dépasser 512 Mo ; un import coupé reprend | À faire |
 | 3 | Comptes | Supabase Auth : inscription, connexion, mot de passe oublié, Paramètres, Mes imports, suppression du compte et de ses données | Parcours complet testé ; un utilisateur ne peut pas lire les données d'un autre | À faire |
 | 4 | Autres plateformes | Import Spotify, YouTube, YouTube Music ; fusion des historiques ; règle des mix | Un historique multi-plateformes donne les bons totaux ; pas de doublon entre plateformes | À faire |
@@ -33,6 +33,13 @@
 | 9 | Finitions | Compte démo et amis bots, PWA, exports du logo (favicon, icônes), mode hors ligne à décider | Site installable sur téléphone ; compte démo jouable | À faire |
 
 Les mentions légales, la politique de confidentialité et la vérification de la suppression des données relèvent de l'étape 11.
+
+## Points reportés des relectures
+
+| Point | Lot |
+|---|---|
+| Durée de cache d'un an : ne pas l'appliquer aux fichiers propres à un utilisateur (export de données, etc.) | Quand un tel téléchargement arrive |
+| Cookies de connexion protégés (Secure, HttpOnly, SameSite) et en-têtes de sécurité des pages | 3 |
 
 ## Mesures reportées de l'étape 9
 

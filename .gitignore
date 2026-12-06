@@ -14,10 +14,23 @@ instance/
 *.egg-info/
 
 # Données personnelles : jamais dans le dépôt
+# (vrais historiques Deezer, Spotify, YouTube et leurs archives)
 *.xlsx
-data.json
+*.csv
+*.zip
 *.parquet
+data.json
 historiques/
+Takeout/
+Streaming_History*
+StreamingHistory*
+Userdata*
+my_spotify_data*
+watch-history.*
+search-history.*
+# Faux historiques fabriqués pour les tests : autorisés
+!tests/donnees/
+!tests/donnees/**
 
 # Éditeur et système
 .vscode/

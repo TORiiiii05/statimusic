@@ -65,6 +65,13 @@ def test_couleurs_principales():
     assert "--bleu: #2F5BEA;" in css
 
 
+def test_les_tests_n_utilisent_pas_le_vrai_env():
+    from app.config import Config
+
+    assert not Config.SUPABASE_URL
+    assert not Config.SUPABASE_SECRET_KEY
+
+
 def test_cle_secrete_obligatoire_hors_tests(monkeypatch):
     from app.config import Config
 
