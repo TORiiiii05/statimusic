@@ -39,6 +39,8 @@ Les mentions légales, la politique de confidentialité et la vérification de l
 | Point | Lot |
 |---|---|
 | Durée de cache d'un an : ne pas l'appliquer aux fichiers propres à un utilisateur (export de données, etc.) | Quand un tel téléchargement arrive |
+| Photos et pochettes chargées depuis Deezer : le navigateur du visiteur contacte Deezer, qui voit son adresse IP. Décidé le 06/12/2026 : le dire dans la politique de confidentialité (option B) ; décision définitive en l'écrivant. Écartés pour l'instant : images servies par notre serveur, images affichées après accord | Étape 11 |
+| Poids des classements d'un gros historique (7 Mo pour un utilisateur, voir `architecture_v2.md`, « Résultats des mesures ») : garder seulement le haut des classements dans la base ? | 5 |
 | Cookies de connexion protégés (Secure, HttpOnly, SameSite) et en-têtes de sécurité des pages | 3 |
 
 ## Mesures reportées de l'étape 9

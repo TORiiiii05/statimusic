@@ -37,6 +37,28 @@ def preparer_faux_export(magasin) -> None:
     magasin.creer("artistes", [{"cle": regles.normaliser(nom), "nom": nom} for nom in ARTISTES_FAUX_EXPORT])
 
 
+def vider_utilisateur(client, uid: str) -> None:
+    """Efface tout ce qui appartient à un utilisateur (développement) ; le catalogue commun reste.
+
+    Exports envoyés, historique, fichiers de travail d'un import coupé, imports et résultats.
+    """
+    from app.imports.traitement import ESPACE_HISTORIQUES, chemin_historique
+
+    imports = client.table("imports").select("chemin_export").eq("utilisateur_id", uid).execute().data
+    exports = [i["chemin_export"] for i in imports if i["chemin_export"]]
+    if exports:
+        client.storage.from_(ESPACE_EXPORTS).remove(exports)
+    historiques = client.storage.from_(ESPACE_HISTORIQUES)
+    fichiers = [chemin_historique(uid)]
+    for dossier in historiques.list(f"{uid}/imports", {"limit": 1000}):
+        travail = f"{uid}/imports/{dossier['name']}"
+        fichiers += [f"{travail}/{f['name']}" for f in historiques.list(travail, {"limit": 1000})]
+    for debut in range(0, len(fichiers), 100):
+        historiques.remove(fichiers[debut:debut + 100])
+    for table in ("classements", "resumes", "imports"):
+        client.table(table).delete().eq("utilisateur_id", uid).execute()
+
+
 def _client():
     client = current_app.extensions.get("supabase_dev")
     if client is None:

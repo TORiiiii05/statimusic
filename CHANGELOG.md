@@ -25,6 +25,14 @@
 - Page de développement `/dev/import` (seulement avec `OUTILS_DEV=1`, sinon introuvable) : le navigateur envoie l'export directement dans l'espace privé avec une autorisation pour un seul fichier, au nom impossible à deviner, sans droit d'écraser ; suivi de l'avancement de l'import.
 - Noms d'artistes avec une virgule : liste fixe + ceux déjà dans le catalogue, relevés au début de chaque import et gardés en cas de reprise. Le faux export ajoute « Ciel, Mon Mari » au catalogue avant son import.
 - `tests/test_pages_stats.py` : la page affiche les valeurs attendues du faux export, état vide, page d'envoi introuvable sans `OUTILS_DEV`.
+- `scripts/precharger_catalogue.py` : catalogue rempli depuis l'API publique de Deezer (artistes du classement puis leurs artistes similaires, et leurs sons les plus écoutés), adresses des photos et pochettes seulement, 6 appels par seconde au plus, relançable sans doublon.
+- `scripts/mesurer_import.py` : import complet d'un vrai historique pour l'utilisateur de test, avec durée et mémoire de chaque étape, taux de sons déjà connus et temps d'affichage de `/stats` ; n'affiche que des totaux.
+- `scripts/effacer_donnees_test.py` : efface les données de l'utilisateur de test, les envois abandonnés et tout le catalogue de développement (traces du vrai historique et du faux export comprises).
+- `scripts/importer_test.py --vider` efface aussi les fichiers de travail laissés par un import coupé.
+- Conditions de l'API Deezer et décision de garder le préchargement notées dans `architecture_v2.md`.
+- Mesures sur un vrai historique (142 602 lignes) dans `architecture_v2.md` : import en 130 s, mémoire maximale 415 Mo, `/stats` en 0,35 s ; catalogue d'environ 900 octets par son ; 35 % des sons (39 % du temps) trouvés dans le catalogue préchargé.
+- Points reportés (`developpement_v2.md`) : photos Deezer à signaler dans la politique de confidentialité (étape 11) ; poids des classements d'un gros historique (lot 5).
+- Nouvelles bibliothèques : requests (API Deezer) ; psutil (mesure de la mémoire, développement seulement).
 
 ## Lot 1 – Fondations (06/12/2026)
 

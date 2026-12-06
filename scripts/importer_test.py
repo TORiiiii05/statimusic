@@ -24,12 +24,10 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
 from app.config import Config  # noqa: E402
-from app.dev import preparer_faux_export  # noqa: E402
+from app.dev import preparer_faux_export, vider_utilisateur  # noqa: E402
 from app.historique import deezer  # noqa: E402
 from app.imports.supabase import BaseSupabase, MagasinSupabase, StockageSupabase  # noqa: E402
-from app.imports.traitement import (  # noqa: E402
-    ESPACE_EXPORTS, ESPACE_HISTORIQUES, chemin_historique, traiter_suivants,
-)
+from app.imports.traitement import ESPACE_EXPORTS, traiter_suivants  # noqa: E402
 from app.supabase_client import client_serveur  # noqa: E402
 
 EXPORT = RACINE / "tests" / "donnees" / "export_deezer_test.xlsx"
@@ -48,14 +46,7 @@ def envoyer(client) -> str:
 
 def vider(client) -> None:
     """Efface ce qui appartient à l'utilisateur de test (le catalogue commun reste)."""
-    uid = Config.UTILISATEUR_TEST_ID
-    imports = client.table("imports").select("chemin_export").eq("utilisateur_id", uid).execute().data
-    exports = [i["chemin_export"] for i in imports if i["chemin_export"]]
-    if exports:
-        client.storage.from_(ESPACE_EXPORTS).remove(exports)
-    client.storage.from_(ESPACE_HISTORIQUES).remove([chemin_historique(uid)])
-    for table in ("classements", "resumes", "imports"):
-        client.table(table).delete().eq("utilisateur_id", uid).execute()
+    vider_utilisateur(client, Config.UTILISATEUR_TEST_ID)
     print("Utilisateur de test vidé : historique, imports et résultats effacés.")
 
 
