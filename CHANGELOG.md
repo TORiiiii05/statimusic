@@ -15,6 +15,12 @@
 - Tables Supabase du lot 2 (`supabase/migrations/0001_lot2.sql`) : imports, catalogue commun (sons, identifiants, artistes, albums, liens), résumé et classements ; espaces de stockage privés `exports` et `historiques`. RLS sur chaque table : chacun ne lit que ses lignes, catalogue en lecture pour les connectés, aucune écriture depuis le navigateur ; tout part avec l'utilisateur supprimé.
 - `scripts/verifier_rls.py` : vérifie qu'avec la clé publique seule on ne lit et n'écrit rien ; un test refuse toute table sans RLS.
 - Rattachement des écoutes au catalogue (`app/historique/catalogue.py`) : par ISRC, sinon titre nettoyé + artiste principal, sinon création ; artistes, albums et liens ; taux de sons déjà connus (mesure de l'étape 7).
+- Import en arrière-plan (`app/imports/`) : lecture par morceaux déposés dans le stockage, dédoublonnage avec l'historique existant, catalogue, historique .parquet, précalcul du résumé et des classements, puis effacement de l'export et des fichiers de travail. Étape et avancement notés dans la table imports : un import coupé reprend où il en était. Un import à la fois, dans l'ordre d'arrivée ; une erreur ne bloque pas les suivants et ne note aucun titre ni artiste.
+- Serveur : un seul processus et 4 fils (`gunicorn.conf.py`) ; l'ouvrier des imports tourne dans un fil à part.
+- `tests/test_import_reprise.py` : une coupure avant chaque action donne le même résultat qu'un import d'un coup ; réimporter le même fichier ne change rien (base et stockage simulés).
+- `scripts/importer_test.py` : importe le faux export dans Supabase pour l'utilisateur de test (options `--lent`, `--reprendre`, `--vider`).
+- Fichier qui n'est pas un classeur Excel : message « Ce fichier ne ressemble pas à un export Deezer. ».
+- Clés de comparaison : les lettres de tous les alphabets sont gardées (japonais, coréen, cyrillique…) ; avant, ces titres avaient tous la même clé vide.
 
 ## Lot 1 – Fondations (06/12/2026)
 

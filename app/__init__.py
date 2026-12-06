@@ -35,6 +35,14 @@ def create_app(reglages=None):
 
         return {"static_v": static_v}
 
+    if not app.config.get("TESTING"):
+        from app.imports import ouvrier
+
+        @app.before_request
+        def demarrer_ouvrier():
+            # En local (flask run), l'ouvrier des imports démarre à la première page ouverte.
+            ouvrier.demarrer()
+
     from app.routes import pages
 
     app.register_blueprint(pages)

@@ -9,9 +9,11 @@ Les dates de l'export sont en UTC (vérifié sur un vrai export le 06/12/2026).
 from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
+from zipfile import BadZipFile
 
 import pandas as pd
 from openpyxl import load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
 
 from app.historique.parquet import COLONNES
 from app.historique.regles import est_valide
@@ -61,7 +63,10 @@ def lire_morceaux(source: Path | str, import_id: str, taille: int = TAILLE_MORCE
     Les lignes sans date lisible sont écartées. Le dédoublonnage se fait
     ensuite (voir app.historique.construction).
     """
-    classeur = load_workbook(source, read_only=True, data_only=True)
+    try:
+        classeur = load_workbook(source, read_only=True, data_only=True)
+    except (BadZipFile, InvalidFileException, KeyError) as erreur:
+        raise ExportInvalide("Ce fichier ne ressemble pas à un export Deezer.") from erreur
     try:
         if FEUILLE not in classeur.sheetnames:
             raise ExportInvalide("Ce fichier ne ressemble pas à un export Deezer.")

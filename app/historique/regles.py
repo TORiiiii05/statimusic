@@ -91,10 +91,24 @@ def nettoyer_titre(titre: str) -> str:
     return propre or titre.strip()
 
 
+_FIN_ALPHABET_LATIN = "\u0250"  # au-delà : grec, cyrillique, japonais, coréen…
+
+
 def normaliser(texte: str) -> str:
-    """Forme de comparaison : minuscules, sans accents ni ponctuation."""
-    sans_accents = unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", " ", sans_accents.lower()).strip()
+    """Forme de comparaison : minuscules, sans ponctuation, sans accents sur les lettres latines.
+
+    Les lettres de tous les alphabets sont gardées (japonais, coréen, cyrillique…) :
+    sinon tous les titres écrits dans ces alphabets auraient la même clé, vide.
+    Seuls les accents des lettres latines sont retirés (é → e) ; ailleurs ils
+    changent le mot (が n'est pas か), donc ils restent.
+    """
+    lettres = []
+    for car in unicodedata.normalize("NFKD", texte):
+        if unicodedata.combining(car) and lettres and lettres[-1] < _FIN_ALPHABET_LATIN:
+            continue
+        lettres.append(car)
+    propre = unicodedata.normalize("NFC", "".join(lettres)).casefold()
+    return re.sub(r"[\W_]+", " ", propre).strip()
 
 
 def cle_son(titre: str, champ_artiste: str, exceptions=None) -> str:

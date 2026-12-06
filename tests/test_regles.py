@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.historique.regles import cle_son, est_valide, nettoyer_titre, separer_artistes
+from app.historique.regles import cle_son, est_valide, nettoyer_titre, normaliser, separer_artistes
 
 
 @pytest.mark.parametrize("secondes, attendu", [(0, False), (29, False), (30, True), (240, True)])
@@ -60,3 +60,27 @@ def test_meme_titre_autre_artiste_autre_son():
 
 def test_son_avec_featuring_garde_l_artiste_principal():
     assert cle_son("Feu de camp (feat. Mira Sol)", "Kalo, Mira Sol") == cle_son("Feu de camp", "Kalo")
+
+
+def test_normaliser_lettres_latines_sans_accents_ni_ponctuation():
+    assert normaliser("  Néons — Édition SPÉCIALE !  ") == "neons edition speciale"
+    assert normaliser("Mötley_Crüe") == "motley crue"
+
+
+def test_normaliser_garde_les_autres_alphabets():
+    # Avant : tous ces titres donnaient une clé vide, donc un seul « son ».
+    titres = ["夜に駆ける", "群青", "Кино", "Звезда по имени Солнце", "봄날", "Dynamite"]
+    cles = [normaliser(t) for t in titres]
+    assert all(cles)
+    assert len(set(cles)) == len(titres)
+    assert normaliser("КИНО") == normaliser("кино")
+
+
+def test_normaliser_garde_les_accents_qui_changent_le_mot():
+    assert normaliser("がき") != normaliser("かき")
+    assert normaliser("Й") == "й"
+
+
+def test_sons_en_japonais_pas_confondus():
+    assert cle_son("夜に駆ける", "YOASOBI") != cle_son("群青", "YOASOBI")
+    assert cle_son("봄날", "BTS") != cle_son("Dynamite", "BTS")

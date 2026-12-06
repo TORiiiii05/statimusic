@@ -31,11 +31,16 @@ def vers_table(morceau: pd.DataFrame) -> pa.Table:
     return pa.Table.from_pandas(morceau[COLONNES], schema=SCHEMA, preserve_index=False)
 
 
+def _source(chemin):
+    """Un chemin, ou un fichier en mémoire (io.BytesIO) pour le stockage Supabase."""
+    return str(chemin) if isinstance(chemin, (str, Path)) else chemin
+
+
 class EcrivainHistorique:
     """Écrit un .parquet morceau par morceau, sans tout garder en mémoire."""
 
-    def __init__(self, chemin: Path | str):
-        self._ecrivain = pq.ParquetWriter(str(chemin), SCHEMA, compression="zstd")
+    def __init__(self, chemin):
+        self._ecrivain = pq.ParquetWriter(_source(chemin), SCHEMA, compression="zstd")
 
     def ecrire(self, morceau: pd.DataFrame) -> None:
         if len(morceau):
@@ -51,7 +56,7 @@ class EcrivainHistorique:
         self.fermer()
 
 
-def lire(chemin: Path | str, colonnes: list[str] | None = None) -> pd.DataFrame:
+def lire(chemin, colonnes: list[str] | None = None) -> pd.DataFrame:
     """Relit l'historique ; « colonnes » limite la lecture à ce qui sert."""
-    table = pq.read_table(str(chemin), columns=colonnes)
+    table = pq.read_table(_source(chemin), columns=colonnes)
     return table.to_pandas(types_mapper={pa.int64(): pd.Int64Dtype()}.get)
