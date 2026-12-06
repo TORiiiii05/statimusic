@@ -87,10 +87,12 @@ def _en_octets(tableau: pd.DataFrame) -> bytes:
     return tampon.getvalue()
 
 
-def _depuis_octets(contenu: bytes | None) -> pd.DataFrame:
+def _depuis_octets(contenu: bytes | None, colonnes: list[str] | None = None) -> pd.DataFrame:
+    """Relit un .parquet ; « colonnes » limite la lecture à ce qui sert (mémoire)."""
     if contenu is None:
-        return pd.DataFrame({c: pd.Series(dtype=t) for c, t in _TYPES_VIDES.items()})
-    return parquet.lire(io.BytesIO(contenu))
+        return pd.DataFrame({c: pd.Series(dtype=t) for c, t in _TYPES_VIDES.items()
+                             if colonnes is None or c in colonnes})
+    return parquet.lire(io.BytesIO(contenu), colonnes)
 
 
 _TYPES_VIDES = {
@@ -98,6 +100,10 @@ _TYPES_VIDES = {
     "artiste": object, "album": object, "isrc": object, "secondes": "int32", "valide": bool,
     "skip": bool, "mix": bool, "import_id": object,
 }
+
+# Seules colonnes relues par le dédoublonnage et par le précalcul.
+_COLONNES_DEDOUBLONNAGE = ["plateforme", "date_utc", "titre", "import_id"]
+_COLONNES_PRECALCUL = ["date_utc", "titre", "artiste", "album", "secondes", "valide"]
 
 
 class Import:
@@ -211,16 +217,16 @@ class Import:
 
     # 2. Dédoublonnage -------------------------------------------------------
 
-    def _historique_sans_cet_import(self) -> pd.DataFrame:
+    def _historique_sans_cet_import(self, colonnes: list[str] | None = None) -> pd.DataFrame:
         """Historique actuel, sans les écoutes de cet import s'il a déjà été ajouté
         (coupure entre l'enregistrement de l'historique et la note de l'étape)."""
         historique = _depuis_octets(
-            self.stockage.telecharger(ESPACE_HISTORIQUES, chemin_historique(self.utilisateur_id))
+            self.stockage.telecharger(ESPACE_HISTORIQUES, chemin_historique(self.utilisateur_id)), colonnes
         )
         return historique[historique["import_id"] != self.id]
 
     def dedoublonnage(self) -> None:
-        existant = self._historique_sans_cet_import()
+        existant = self._historique_sans_cet_import(_COLONNES_DEDOUBLONNAGE)
         dedoublonneur = Dedoublonneur(cles(existant))
         del existant
         gardees = []
@@ -267,7 +273,8 @@ class Import:
 
     def precalcul(self) -> None:
         historique = _depuis_octets(
-            self.stockage.telecharger(ESPACE_HISTORIQUES, chemin_historique(self.utilisateur_id)))
+            self.stockage.telecharger(ESPACE_HISTORIQUES, chemin_historique(self.utilisateur_id)),
+            _COLONNES_PRECALCUL)
         vue = vue_defaut.calculer(historique, self.fuseau, self.exceptions)
         del historique
         resume = None
@@ -299,7 +306,8 @@ class Import:
     # 6. Nettoyage -----------------------------------------------------------
 
     def nettoyage(self) -> None:
-        travail = [_chemin_morceau(self.imp, n) for n in range(self.avancement.get("morceaux", 0))]
+        # + 1 : un morceau peut avoir été déposé juste avant une panne, sans être noté.
+        travail = [_chemin_morceau(self.imp, n) for n in range(self.avancement.get("morceaux", 0) + 1)]
         travail += [f"{_dossier_travail(self.imp)}/{nom}" for nom in ("nouvelles.parquet", "rattachees.parquet")]
         self.stockage.effacer(ESPACE_HISTORIQUES, travail)
         if self.imp.get("chemin_export"):
@@ -310,7 +318,8 @@ def traiter_suivants(base: BaseImports, stockage: Stockage, magasin: catalogue.M
                      **reglages) -> int:
     """Traite les imports un par un jusqu'à ce qu'il n'y en ait plus. Renvoie leur nombre.
 
-    Une erreur arrête l'import concerné (statut « erreur ») sans arrêter les suivants.
+    Une erreur arrête l'import concerné (statut « erreur ») sans arrêter les suivants ;
+    son export et ses fichiers de travail sont alors effacés.
     Un arrêt brutal du serveur, lui, laisse l'import « en_cours » : il reprendra.
     """
     traites = 0
@@ -328,4 +337,16 @@ def traiter_suivants(base: BaseImports, stockage: Stockage, magasin: catalogue.M
                           type(erreur).__name__)
             travail.noter(statut="erreur",
                           erreur="Oups, l'import a planté de notre côté. Réessaie un peu plus tard.")
+        else:
+            continue
+        _effacer_apres_erreur(travail)
     return traites
+
+
+def _effacer_apres_erreur(travail: Import) -> None:
+    """Un import en erreur ne reprend pas : son export (qui contient bien plus que les
+    écoutes : adresses IP, infos du compte) et ses fichiers de travail ne servent plus."""
+    try:
+        travail.nettoyage()
+    except Exception as erreur:  # noqa: BLE001
+        journal.error("import %s : effacement après erreur impossible (%s)", travail.id, type(erreur).__name__)

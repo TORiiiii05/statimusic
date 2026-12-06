@@ -32,6 +32,13 @@
 - Conditions de l'API Deezer et décision de garder le préchargement notées dans `architecture_v2.md`.
 - Mesures sur un vrai historique (142 602 lignes) dans `architecture_v2.md` : import en 130 s, mémoire maximale 415 Mo, `/stats` en 0,35 s ; catalogue d'environ 900 octets par son ; 35 % des sons (39 % du temps) trouvés dans le catalogue préchargé.
 - Points reportés (`developpement_v2.md`) : photos Deezer à signaler dans la politique de confidentialité (étape 11) ; poids des classements d'un gros historique (lot 5).
+- Après relecture :
+  - un import en erreur efface aussi l'export envoyé et ses fichiers de travail (y compris un morceau déposé juste avant une panne) ;
+  - le dédoublonnage et le précalcul ne relisent que les colonnes utiles de l'historique (4 et 6 sur 12) ;
+  - `/dev/import/lancer` répond 400 à un contenu mal formé au lieu de planter ;
+  - `.gitignore` n'autorise plus que le faux export de `tests/donnees` par son nom exact, et bloque le dossier `mesure/` ;
+  - phrases en double retirées de `cadrage_v2.md` ;
+  - points reportés : titres personnels dans le catalogue commun à signaler dans la politique de confidentialité (étape 11), ménage des envois abandonnés (lot 3), limite de reprises d'un import (avant l'étape 12), tops sons par identifiant interne (lot 5).
 - Nouvelles bibliothèques : requests (API Deezer) ; psutil (mesure de la mémoire, développement seulement).
 
 ## Lot 1 – Fondations (06/12/2026)

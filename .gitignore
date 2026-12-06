@@ -28,10 +28,9 @@ Userdata*
 my_spotify_data*
 watch-history.*
 search-history.*
-# Faux historiques fabriqués pour les tests : autorisés
-!tests/donnees/
-!tests/donnees/**
-tests/donnees/**/__pycache__/
+# Faux export fabriqué pour les tests : seulement lui, par son nom exact
+# (un vrai export posé dans tests/donnees par erreur reste bloqué)
+!tests/donnees/export_deezer_test.xlsx
 
 # Éditeur et système
 .vscode/
@@ -39,3 +38,6 @@ tests/donnees/**/__pycache__/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Mesure ponctuelle du catalogue MusicBrainz : jamais dans le dépôt
+mesure/

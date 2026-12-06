@@ -41,6 +41,10 @@ Les mentions légales, la politique de confidentialité et la vérification de l
 | Durée de cache d'un an : ne pas l'appliquer aux fichiers propres à un utilisateur (export de données, etc.) | Quand un tel téléchargement arrive |
 | Photos et pochettes chargées depuis Deezer : le navigateur du visiteur contacte Deezer, qui voit son adresse IP. Décidé le 06/12/2026 : le dire dans la politique de confidentialité (option B) ; décision définitive en l'écrivant. Écartés pour l'instant : images servies par notre serveur, images affichées après accord | Étape 11 |
 | Poids des classements d'un gros historique (7 Mo pour un utilisateur, voir `architecture_v2.md`, « Résultats des mesures ») : garder seulement le haut des classements dans la base ? | 5 |
+| Catalogue commun lisible par tous les connectés : les sons inconnus d'un import y entrent, y compris d'éventuels fichiers personnels (MP3 envoyés sur Deezer). Décidé le 06/12/2026 : le dire dans la politique de confidentialité (option A). Écartés : laisser hors du catalogue les sons sans identifiant public, réserver la lecture du catalogue au serveur (relecture du lot 2) | Étape 11 |
+| Envois abandonnés (fichier envoyé, import jamais lancé) : ménage régulier de l'espace `exports` (relecture du lot 2) | 3 |
+| Import qui fait tomber le serveur (mémoire dépassée) : il reprend à chaque redémarrage et bloque les autres. Compter les reprises et le passer en erreur après 3 tentatives (relecture du lot 2) | Avant l'étape 12 |
+| Tops sons regroupés par titre nettoyé + artiste principal, pas par l'identifiant interne du son : deux écoutes au même ISRC mais aux titres un peu différents comptent pour deux sons (relecture du lot 2) | 5 |
 | Cookies de connexion protégés (Secure, HttpOnly, SameSite) et en-têtes de sécurité des pages | 3 |
 
 ## Mesures reportées de l'étape 9

@@ -223,6 +223,15 @@ def test_requetes_d_envoi_en_json_seulement(client_dev):
     assert client.post("/dev/import/lancer", data={"x": "1"}).status_code == 415
 
 
+def test_lancer_avec_un_contenu_mal_forme_repond_400(client_dev):
+    client, faux = client_dev
+    client.post("/dev/import/autorisation", json={})
+    for contenu in ("{pas du json", "[1, 2]", "null"):
+        reponse = client.post("/dev/import/lancer", data=contenu, content_type="application/json")
+        assert reponse.status_code == 400, contenu
+    assert [t for t, _ in faux.ajouts] == []   # aucun import créé
+
+
 def test_suivi_sans_import_lance(client_dev):
     client, _ = client_dev
     assert client.get("/dev/import/suivi").status_code == 404

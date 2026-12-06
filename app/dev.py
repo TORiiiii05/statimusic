@@ -100,6 +100,9 @@ def autorisation():
 def lancer():
     _json_seulement()
     uid = _utilisateur()
+    donnees = request.get_json(silent=True)
+    if not isinstance(donnees, dict):
+        abort(400)
     chemin = session.pop("dev_chemin", None)
     if not chemin:
         abort(400)
@@ -107,7 +110,7 @@ def lancer():
     from app.imports.supabase import MagasinSupabase
 
     client = _client()
-    if request.get_json(silent=True, force=True).get("faux_export"):
+    if donnees.get("faux_export"):
         preparer_faux_export(MagasinSupabase(client))
     imp = client.table("imports").insert({
         "utilisateur_id": uid, "plateforme": deezer.PLATEFORME, "chemin_export": chemin,

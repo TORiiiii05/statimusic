@@ -268,6 +268,8 @@ def test_fichier_invalide_import_en_erreur_et_le_suivant_passe():
     assert site.base.imports[mauvais]["statut"] == "erreur"
     assert site.base.imports[mauvais]["erreur"] == "Ce fichier ne ressemble pas à un export Deezer."
     assert site.base.imports[bon]["statut"] == "termine"
+    # L'export en erreur est effacé lui aussi : seul l'historique reste.
+    assert sorted(site.stockage.fichiers) == [(ESPACE_HISTORIQUES, f"{UTILISATEUR}/historique.parquet")]
 
 
 def test_export_deezer_mal_forme_message_clair(tmp_path):
@@ -297,6 +299,25 @@ def test_erreur_inattendue_sans_detail_personnel(monkeypatch):
     imp = site.base.imports[import_id]
     assert imp["statut"] == "erreur"
     assert "Néons" not in imp["erreur"]
+    # Plantage après la lecture : export et morceaux déjà déposés sont effacés.
+    assert imp["avancement"]["morceaux"] == 5
+    assert site.stockage.fichiers == {}
+
+
+def test_effacement_apres_erreur_meme_d_un_morceau_non_note():
+    site = Site()
+    import_id = site.envoyer()
+    deposer = site.stockage.deposer
+
+    def panne_apres_le_second_morceau(espace, chemin, contenu):
+        deposer(espace, chemin, contenu)
+        if chemin.endswith("morceau_00001.parquet"):
+            raise ValueError("panne")  # morceau déposé, mais pas encore noté
+
+    site.stockage.deposer = panne_apres_le_second_morceau
+    site.tourner()
+    assert site.base.imports[import_id]["avancement"]["morceaux"] == 1
+    assert site.stockage.fichiers == {}
 
 
 def test_plateforme_pas_encore_prise_en_charge():
