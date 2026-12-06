@@ -12,6 +12,9 @@
 - Calculs de la vue par défaut (`app/stats/vue_defaut.py`) : résumé (temps total, minutes par jour, nombre d'artistes) et classements complets des artistes, sons et albums (rang, temps, écoutes, date de découverte), logique de la V1 corrigée (featurings séparés, son = titre nettoyé + artiste principal).
 - Mise en forme des durées (`app/stats/formats.py`) : « 45 s », « 42 min », « 2 h 22 », « 152 h », arrondi à l'unité inférieure, espaces insécables.
 - Règles précisées : un son ou un album sans écoute valide n'entre pas dans les classements ; égalités départagées par les écoutes puis la découverte.
+- Tables Supabase du lot 2 (`supabase/migrations/0001_lot2.sql`) : imports, catalogue commun (sons, identifiants, artistes, albums, liens), résumé et classements ; espaces de stockage privés `exports` et `historiques`. RLS sur chaque table : chacun ne lit que ses lignes, catalogue en lecture pour les connectés, aucune écriture depuis le navigateur ; tout part avec l'utilisateur supprimé.
+- `scripts/verifier_rls.py` : vérifie qu'avec la clé publique seule on ne lit et n'écrit rien ; un test refuse toute table sans RLS.
+- Rattachement des écoutes au catalogue (`app/historique/catalogue.py`) : par ISRC, sinon titre nettoyé + artiste principal, sinon création ; artistes, albums et liens ; taux de sons déjà connus (mesure de l'étape 7).
 
 ## Lot 1 – Fondations (06/12/2026)
 
