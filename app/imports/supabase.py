@@ -124,3 +124,13 @@ class MagasinSupabase:
 
     def lier(self, table: str, lignes: list[dict]) -> None:
         self._ajouter(table, lignes, self.CONFLITS[table])
+
+    def noms_avec_virgule(self) -> set[str]:
+        noms, debut = set(), 0
+        while True:  # par pages : Supabase renvoie 1 000 lignes au plus par requête
+            lignes = (self.client.table("artistes").select("nom").like("nom", "%,%")
+                      .order("id").range(debut, debut + 999).execute().data)
+            noms.update(ligne["nom"] for ligne in lignes)
+            if len(lignes) < 1000:
+                return noms
+            debut += 1000

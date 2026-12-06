@@ -1,0 +1,183 @@
+/* Stats générales (résumé et podiums) et page d'envoi de développement.
+   Valeurs : docs/design_v2.md uniquement. */
+
+.visuellement-cache {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.titre-page {
+  font-size: var(--t-titre);
+  line-height: 1;
+  margin-bottom: var(--e-3);
+}
+
+/* Rappel des filtres */
+.rappel-filtres {
+  font-size: var(--t-legende);
+  color: var(--texte-doux);
+  margin: 0 0 var(--e-3);
+}
+
+/* Résumé en 3 chiffres : grille encadrée, traits verticaux, crème – rose – bleu clair */
+.resume {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: var(--bordure);
+  margin: 0;
+}
+.resume__case {
+  display: flex;
+  flex-direction: column-reverse; /* chiffre au-dessus, légende dessous */
+  justify-content: flex-end;
+  gap: var(--e-1);
+  padding: var(--e-3) var(--e-2);
+  text-align: center;
+}
+.resume__case + .resume__case { border-left: var(--bordure); }
+.resume__chiffre {
+  margin: 0;
+  font-family: var(--police-titre);
+  font-size: var(--t-chiffre);
+  line-height: 1;
+  text-transform: uppercase;
+}
+.resume__case:nth-child(1) .resume__chiffre { color: var(--texte); }
+.resume__case:nth-child(2) .resume__chiffre { color: var(--rose); }
+.resume__case:nth-child(3) .resume__chiffre { color: var(--bleu-clair); }
+.resume__legende {
+  font-size: var(--t-legende);
+  color: var(--texte-doux);
+}
+
+/* Podiums : n°1 au centre (104 px), n°2 à gauche (78 px), n°3 à droite (72 px), alignés en bas */
+.podium__marches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.marche {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+}
+.marche--1 { grid-column: 2; grid-row: 1; }
+.marche--2 { grid-column: 1; grid-row: 1; }
+.marche--3 { grid-column: 3; grid-row: 1; }
+
+.marche__image {
+  display: block;
+  object-fit: cover;
+  margin-bottom: var(--e-2);
+}
+.marche--1 .marche__image { width: 104px; height: 104px; }
+.marche--2 .marche__image { width: 78px; height: 78px; }
+.marche--3 .marche__image { width: 72px; height: 72px; }
+.marche__image--ronde { border-radius: 50%; }
+/* Pas encore d'image dans le catalogue : emplacement gris */
+.marche__image--vide { background: var(--texte-doux); opacity: .25; }
+
+.marche__rang {
+  font-family: var(--police-titre);
+  font-size: var(--t-rang);
+  line-height: 1;
+}
+.marche--1 .marche__rang {
+  font-size: var(--t-rang-1);
+  color: var(--rose);
+}
+.marche__nom {
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  margin-top: var(--e-1);
+}
+.marche__duree {
+  font-size: var(--t-legende);
+  color: var(--texte-doux);
+}
+
+/* État vide */
+.vide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--e-5) 0;
+}
+.vide__logo {
+  width: 104px;
+  height: 104px;
+  opacity: .4;
+  isolation: isolate;
+  background: var(--fond);
+  border-radius: 50%;
+}
+.vide__titre {
+  font-size: var(--t-titre);
+  line-height: 1;
+  margin: var(--e-3) 0 var(--e-2);
+}
+.vide__texte { margin: 0 0 var(--e-5); }
+
+/* Erreurs : texte crème, bordure rose (design_v2.md, États et erreurs) */
+.message-erreur {
+  border: 2px solid var(--rose);
+  padding: var(--e-3);
+  margin: var(--e-3) 0;
+}
+
+/* Page d'envoi (développement) */
+.envoi { margin: var(--e-5) 0; }
+.envoi__champ, .envoi__case {
+  display: flex;
+  gap: var(--e-2);
+  margin-bottom: var(--e-3);
+}
+.envoi__champ {
+  flex-direction: column;
+  font-size: var(--t-petit);
+  font-weight: 600;
+}
+.envoi__case { align-items: center; font-size: var(--t-petit); }
+
+.suivi { margin-top: var(--e-5); }
+.suivi__titre {
+  font-size: var(--t-section);
+  line-height: 1;
+  margin-bottom: var(--e-3);
+}
+.suivi__barre {
+  height: 8px;
+  border: var(--bordure);
+}
+.suivi__rempli {
+  height: 100%;
+  background: var(--rose);
+  transition: width .15s;
+}
+.suivi__texte { margin: var(--e-2) 0 0; }
+
+/* Ordinateur : grille de 1 120 px, trois podiums côte à côte */
+@media (min-width: 900px) {
+  .contenu--large {
+    max-width: calc(1120px + 2 * 32px);
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .podiums {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--e-5);
+  }
+}

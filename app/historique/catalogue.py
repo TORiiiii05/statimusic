@@ -30,6 +30,8 @@ class MagasinCatalogue(Protocol):
         """Ajoute les identifiants pas encore connus (type, valeur, son_id)."""
     def lier(self, table: str, lignes: list[dict]) -> None:
         """Ajoute les liens pas encore connus (sons_artistes ou sons_albums)."""
+    def noms_avec_virgule(self) -> set[str]:
+        """Noms d'artistes du catalogue qui contiennent une virgule (« Tyler, The Creator »)."""
 
 
 @dataclass
@@ -191,3 +193,6 @@ class MagasinMemoire:
         for ligne in lignes:
             cle = tuple(v for k, v in ligne.items() if k != "position")
             self.liens[table].setdefault(cle, ligne)
+
+    def noms_avec_virgule(self):
+        return {ligne["nom"] for ligne in self.tables["artistes"].values() if "," in ligne["nom"]}

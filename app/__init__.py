@@ -46,4 +46,10 @@ def create_app(reglages=None):
     from app.routes import pages
 
     app.register_blueprint(pages)
+
+    if app.config.get("OUTILS_DEV"):
+        # Outils de développement : sans OUTILS_DEV=1, leurs adresses n'existent pas.
+        from app.dev import dev
+
+        app.register_blueprint(dev)
     return app

@@ -324,3 +324,35 @@ def test_historique_vide_aucun_resume(tmp_path):
     assert site.base.classements[UTILISATEUR] == []
     assert site.historique().empty
     assert isinstance(site.historique(), pd.DataFrame)
+
+
+def test_noms_a_virgule_du_catalogue_pas_coupes():
+    """Sans liste donnée : liste fixe + artistes à virgule déjà dans le catalogue (choix b)."""
+    site = Site()
+    site.magasin.creer("artistes", [{"cle": regles.normaliser("Ciel, Mon Mari"), "nom": "Ciel, Mon Mari"}])
+    import_id = site.envoyer()
+    traiter_suivants(site.base, site.stockage, site.magasin, taille_morceau=10)
+    assert site.base.imports[import_id]["avancement"]["exceptions"] == ["Ciel, Mon Mari"]
+    assert site.base.resumes[UTILISATEUR]["nb_artistes"] == 5
+
+
+def test_sans_le_nom_au_catalogue_le_groupe_est_coupe():
+    site = Site()
+    site.envoyer()
+    traiter_suivants(site.base, site.stockage, site.magasin, taille_morceau=10)
+    assert site.base.resumes[UTILISATEUR]["nb_artistes"] == 6  # « Ciel » et « Mon Mari »
+
+
+def test_reprise_garde_les_noms_releves_au_premier_passage():
+    site = Site()
+    site.magasin.creer("artistes", [{"cle": regles.normaliser("Ciel, Mon Mari"), "nom": "Ciel, Mon Mari"}])
+    import_id = site.envoyer()
+    site.pannes.armer(8)
+    with pytest.raises(Coupure):
+        traiter_suivants(site.base, site.stockage, site.magasin, taille_morceau=10)
+    site.pannes.armer(None)
+    # Entre-temps, le catalogue a perdu le nom : la reprise garde la liste du premier passage.
+    del site.magasin.tables["artistes"][regles.normaliser("Ciel, Mon Mari")]
+    traiter_suivants(site.base, site.stockage, site.magasin, taille_morceau=10)
+    assert site.base.imports[import_id]["statut"] == "termine"
+    assert site.base.resumes[UTILISATEUR]["nb_artistes"] == 5

@@ -27,7 +27,7 @@ from typing import Protocol
 
 import pandas as pd
 
-from app.historique import catalogue, deezer, parquet
+from app.historique import catalogue, deezer, parquet, regles
 from app.historique.dedoublonnage import Dedoublonneur, cles
 from app.stats import vue_defaut
 
@@ -111,7 +111,7 @@ class Import:
         self.stockage = stockage
         self.magasin = magasin
         self.fuseau = fuseau
-        self.exceptions = exceptions
+        self.exceptions = exceptions  # None : liste fixe + noms à virgule du catalogue
         self.avancement = dict(imp.get("avancement") or {})
         # Même découpage qu'au premier passage : sinon les morceaux notés ne correspondent plus.
         self.avancement.setdefault("taille_morceau", taille_morceau)
@@ -137,6 +137,8 @@ class Import:
             return
         if self.imp.get("plateforme") != deezer.PLATEFORME:
             raise ErreurImport("Cette plateforme n'est pas encore prise en charge.")
+        if self.exceptions is None:
+            self.exceptions = self._exceptions_du_catalogue()
         etapes: dict[str, Callable[[], None]] = {
             "lecture": self.lecture,
             "dedoublonnage": self.dedoublonnage,
@@ -152,6 +154,16 @@ class Import:
             journal.info("import %s : étape %s", self.id, etape)
             etapes[etape]()
         self.noter(statut="termine")
+
+    def _exceptions_du_catalogue(self) -> set[str]:
+        """Artistes à ne pas couper à la virgule : la liste fixe et ceux du catalogue.
+
+        Relevés au premier passage et gardés dans l'avancement : après une coupure,
+        l'import reprend avec exactement les mêmes, même si le catalogue a changé.
+        """
+        if "exceptions" not in self.avancement:
+            self.avancement["exceptions"] = sorted(self.magasin.noms_avec_virgule())
+        return regles.ARTISTES_AVEC_VIRGULE | set(self.avancement["exceptions"])
 
     # 1. Lecture -------------------------------------------------------------
 

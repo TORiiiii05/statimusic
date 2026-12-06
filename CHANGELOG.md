@@ -21,6 +21,10 @@
 - `scripts/importer_test.py` : importe le faux export dans Supabase pour l'utilisateur de test (options `--lent`, `--reprendre`, `--vider`).
 - Fichier qui n'est pas un classeur Excel : message « Ce fichier ne ressemble pas à un export Deezer. ».
 - Clés de comparaison : les lettres de tous les alphabets sont gardées (japonais, coréen, cyrillique…) ; avant, ces titres avaient tous la même clé vide.
+- Page `/stats` (vue par défaut) : rappel des filtres, résumé en 3 chiffres encadrés, podiums top artistes, sons et albums (n°1 au centre), photos et pochettes du catalogue ou emplacement gris, état vide « Ay caramba ». Affiche l'utilisateur de test jusqu'au lot 3. Trois podiums côte à côte sur ordinateur.
+- Page de développement `/dev/import` (seulement avec `OUTILS_DEV=1`, sinon introuvable) : le navigateur envoie l'export directement dans l'espace privé avec une autorisation pour un seul fichier, au nom impossible à deviner, sans droit d'écraser ; suivi de l'avancement de l'import.
+- Noms d'artistes avec une virgule : liste fixe + ceux déjà dans le catalogue, relevés au début de chaque import et gardés en cas de reprise. Le faux export ajoute « Ciel, Mon Mari » au catalogue avant son import.
+- `tests/test_pages_stats.py` : la page affiche les valeurs attendues du faux export, état vide, page d'envoi introuvable sans `OUTILS_DEV`.
 
 ## Lot 1 – Fondations (06/12/2026)
 

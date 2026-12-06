@@ -24,6 +24,7 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
 from app.config import Config  # noqa: E402
+from app.dev import preparer_faux_export  # noqa: E402
 from app.historique import deezer  # noqa: E402
 from app.imports.supabase import BaseSupabase, MagasinSupabase, StockageSupabase  # noqa: E402
 from app.imports.traitement import (  # noqa: E402
@@ -103,6 +104,7 @@ def main() -> int:
     if options.vider:
         vider(client)
     if not options.reprendre:
+        preparer_faux_export(MagasinSupabase(client))  # « Ciel, Mon Mari » : un seul artiste
         envoyer(client)
         print("Faux export envoyé, import créé.")
 
