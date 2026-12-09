@@ -36,7 +36,8 @@ class Marche:
     rang: str           # « 01 »
     nom: str
     duree: str
-    image: str | None   # adresse de la photo ou de la pochette, sinon emplacement gris
+    image: str | None   # pochette du catalogue ; sinon emplacement gris, rempli par le navigateur
+    element: str | None = None  # « artiste:12 » : le navigateur demande l'image à /images
 
 
 @dataclass
@@ -79,7 +80,8 @@ def lire(source: SourceStats, utilisateur_id: str | None) -> PageStats | None:
         ids = sorted({l["element_id"] for l in haut if l.get("element_id") is not None})
         images = source.images(table, colonne, ids) if ids and colonne else {}
         marches = [
-            Marche(f"{l['rang']:02d}", l["nom"], formats.duree(l["secondes"]), images.get(l.get("element_id")))
+            Marche(f"{l['rang']:02d}", l["nom"], formats.duree(l["secondes"]), images.get(l.get("element_id")),
+                   f"{categorie}:{l['element_id']}" if l.get("element_id") is not None else None)
             for l in haut[:TAILLE_PODIUM]
         ]
         if marches:

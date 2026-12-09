@@ -61,7 +61,7 @@ def podium(html, titre):
     return [
         (rang, nom.strip(), duree)
         for rang, nom, duree in re.findall(
-            r'marche__rang">(\d\d)</span>\s*<span class="marche__nom">([^<]*)</span>\s*'
+            r'marche__rang">(\d\d)</span>\s*<span class="marche__nom"[^>]*>([^<]*)</span>\s*'
             r'<span class="marche__duree">([^<]*)</span>', bloc)
     ]
 
@@ -108,6 +108,15 @@ def test_images_du_catalogue_sinon_emplacement_gris(site_importe):
     assert 'referrerpolicy="no-referrer"' in html
     assert html.count("marche__image--vide") == 8
     assert "marche__image--ronde" in html and "marche__image--carree" in html
+
+
+def test_emplacements_gris_demandes_par_le_navigateur(site_importe):
+    html = creer_client(SourceMemoire(site_importe), IMAGES_DEEZER=True).get("/stats").get_data(as_text=True)
+    elements = re.findall(r'data-image="(\w+):\d+"', html)
+    assert sorted(set(elements)) == ["album", "artiste", "son"] and len(elements) == 9
+    assert "js/images.js" in html and "data-cadre-deezer=" in html
+    sans_deezer = creer_client(SourceMemoire(site_importe), IMAGES_DEEZER=False).get("/stats").get_data(as_text=True)
+    assert "data-cadre-deezer=" not in sans_deezer
 
 
 def test_etat_vide_sans_ecoute():

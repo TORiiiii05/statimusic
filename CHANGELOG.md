@@ -14,6 +14,9 @@
 - `scripts/chercher_son.py` : cherche un son dans MusicBrainz sans rien écrire dans la base.
 - File d'attente du catalogue (`app/catalogue/file.py`) : remplie à chaque import (sans changer le résultat si l'import est repris), traitée en arrière-plan après les imports, sons les plus écoutés d'abord ; durée, date de sortie, pochette, identifiants MusicBrainz, Spotify et Deezer rangés dans le catalogue. Reprend après un redémarrage. 21 tests.
 - `scripts/etat_file.py` : avancement de la file et part du temps d'écoute reconnue (totaux seulement).
+- Images à l'affichage (`app/images/`, `/images`, `static/js/images.js`) : pochettes Cover Art Archive, puis Spotify, puis Deezer ; photos d'artistes Spotify (identifiant MusicBrainz, sinon option A par ISRC), puis Deezer. Cache Spotify de 30 jours, effacé par le fil de fond. Deezer appelé par le navigateur dans une fenêtre isolée (`static/deezer/cadre.html`). Images demandées seulement pour les éléments visibles, apparition en fondu. Réglages `IMAGES_SPOTIFY` et `IMAGES_DEEZER` pour couper chaque source. 20 tests.
+- Réponse de `/images` gardée par le navigateur seulement si toutes les images sont trouvées (sinon redemandée à la page suivante).
+- Podiums : nom sur une seule ligne, coupé par « … » s'il est trop long (nom complet au survol).
 
 ## Lot 2 – Tranche verticale Deezer → stats (06/12/2026)
 

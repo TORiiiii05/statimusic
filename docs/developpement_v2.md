@@ -41,6 +41,7 @@ Les mentions légales, la politique de confidentialité et la vérification de l
 |---|---|
 | Durée de cache d'un an : ne pas l'appliquer aux fichiers propres à un utilisateur (export de données, etc.) | Quand un tel téléchargement arrive |
 | Cookies de connexion protégés (Secure, HttpOnly, SameSite) et en-têtes de sécurité des pages | 3 |
+| Adresse `/images` (lot 2b) réservée aux utilisateurs connectés, comme les pages de stats : sinon n'importe qui pourrait user le quota Spotify de Statimusic. En-têtes de sécurité : autoriser les images de coverartarchive.org, archive.org, i.scdn.co et dzcdn.net, et la fenêtre isolée Deezer | 3 |
 | Images chargées depuis des sites extérieurs (Cover Art Archive, Spotify, Deezer) : le navigateur du visiteur contacte ces sites, qui voient son adresse IP. Décidé le 06/12/2026 pour Deezer, étendu le 07/12/2026 à toutes les sources : le dire dans la politique de confidentialité ; décision définitive en l'écrivant. Écartés pour l'instant : images servies par notre serveur, images affichées après accord | Étape 11 |
 | Poids des classements d'un gros historique (7 Mo pour un utilisateur, voir architecture_v2.md, « Résultats des mesures ») : garder seulement le haut des classements dans la base ? | 5 |
 | Lecteurs intégrés (Deezer, Spotify, YouTube) : cookies tiers, consentement à demander avant de les charger | 8 et étape 11 |
