@@ -97,6 +97,7 @@ Remplace la décision du 06/12/2026 (catalogue préchargé depuis l'API Deezer),
 - albums : titre, artiste, date, pochette (Cover Art Archive), nombre de titres.
 - liens son ↔ artistes (featurings) et son ↔ album.
 - cache Spotify (hors catalogue) : son ou artiste, adresse de la pochette ou de la photo, date ; effacé après 30 jours au plus.
+- file d'attente du catalogue (serveur seulement, rien de personnel) : son à chercher dans MusicBrainz, priorité (secondes d'écoute tous imports confondus), durée de référence et écoute la plus longue, statut, tentatives.
 
 **4. Résultats précalculés de la vue par défaut** (tables, par utilisateur)
 - résumé : temps total, minutes par jour, nombre d'artistes (ou « bientôt disponible »).

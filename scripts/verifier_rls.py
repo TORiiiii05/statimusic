@@ -23,6 +23,7 @@ from app.config import Config  # noqa: E402
 TABLES = [
     "imports", "artistes", "albums", "sons", "sons_identifiants",
     "sons_artistes", "sons_albums", "resumes", "classements",
+    "file_catalogue", "cache_spotify",   # lot 2b
 ]
 ESPACES = ["exports", "historiques"]
 REFUS = {"42501", "PGRST301", "401", "403"}  # droits refusés

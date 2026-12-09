@@ -7,6 +7,9 @@
 - Vérifications : appels groupés Spotify encore permis pour l'application de Jules, pas de refus sur 60 appels à la suite ; Deezer appelable depuis le navigateur au format JSONP ; pochette Deezer de dernier recours par titre et artiste de l'album. Appels Deezer faits dans une fenêtre isolée (option B).
 - `.env.example` : `SPOTIFY_CLIENT_ID` et `SPOTIFY_CLIENT_SECRET`.
 - Points reportés des relectures : 4 lignes du lot 2 remises.
+- `supabase/migrations/0002_lot2b.sql` : plus de photo ni d'identifiant d'album Deezer dans le catalogue ; identifiants MusicBrainz et Spotify ; file d'attente du catalogue et cache Spotify, réservés au serveur (RLS, aucune lecture par le navigateur).
+- `scripts/precharger_catalogue.py` retiré ; `scripts/effacer_donnees_test.py` vide aussi le cache Spotify ; `scripts/verifier_rls.py` vérifie les deux nouvelles tables.
+- Page Stats : photos d'artistes plus lues dans le catalogue (emplacement gris jusqu'à l'étape des images).
 
 ## Lot 2 – Tranche verticale Deezer → stats (06/12/2026)
 

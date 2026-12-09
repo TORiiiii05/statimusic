@@ -2,7 +2,7 @@
 
 Rien n'est calculé à l'affichage : le résumé et les classements ont été rangés
 par l'import (étape « precalcul »). La page lit 3 lignes par classement, puis
-les photos et pochettes du catalogue.
+les pochettes du catalogue (Cover Art Archive).
 
 Les résultats viennent d'une « source » : Supabase sur le site, une source
 simulée dans les tests (aucune connexion à Supabase).
@@ -15,7 +15,8 @@ from app.stats import formats
 
 CATEGORIES = [
     # (catégorie des classements, titre du podium, table du catalogue, colonne de l'image, forme)
-    ("artiste", "Top artistes", "artistes", "photo_url", "ronde"),
+    # Photos d'artistes : jamais dans le catalogue (Spotify puis Deezer, demandées à l'affichage).
+    ("artiste", "Top artistes", "artistes", None, "ronde"),
     ("son", "Top sons", "sons", "pochette_url", "carree"),
     ("album", "Top albums", "albums", "pochette_url", "carree"),
 ]
@@ -76,7 +77,7 @@ def lire(source: SourceStats, utilisateur_id: str | None) -> PageStats | None:
     for categorie, titre, table, colonne, forme in CATEGORIES:
         haut = sorted((l for l in lignes if l["categorie"] == categorie), key=lambda l: l["rang"])
         ids = sorted({l["element_id"] for l in haut if l.get("element_id") is not None})
-        images = source.images(table, colonne, ids) if ids else {}
+        images = source.images(table, colonne, ids) if ids and colonne else {}
         marches = [
             Marche(f"{l['rang']:02d}", l["nom"], formats.duree(l["secondes"]), images.get(l.get("element_id")))
             for l in haut[:TAILLE_PODIUM]
