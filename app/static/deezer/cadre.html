@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>Images Deezer</title>
+</head>
+<body>
+<script>
+// Fenêtre invisible et isolée (iframe sandbox, sans accès à la page ni aux cookies du site).
+// Elle reçoit de la page ce qu'il faut chercher, appelle l'API Deezer au format JSONP
+// (seul format que Deezer accepte depuis un navigateur), et renvoie seulement
+// l'adresse de l'image. Rien n'est gardé : ni ici, ni sur le serveur (conditions Deezer III.4).
+(function () {
+  "use strict";
+  const API = "https://api.deezer.com";
+  let numero = 0;
+
+  function jsonp(chemin) {
+    return new Promise((fini) => {
+      const nom = "statimusic_" + (++numero);
+      const balise = document.createElement("script");
+      const finir = (donnees) => { delete window[nom]; balise.remove(); fini(donnees); };
+      window[nom] = finir;
+      balise.onerror = () => finir(null);
+      balise.src = API + chemin + (chemin.includes("?") ? "&" : "?") + "output=jsonp&callback=" + nom;
+      document.head.appendChild(balise);
+    });
+  }
+
+  // Deezer renvoie une image vide (adresse avec « // ») quand il n'a rien.
+  const vraie = (adresse) => (typeof adresse === "string" && !/\/images\/(artist|cover)\/\//.test(adresse))
+    ? adresse : null;
+  const guillemets = (texte) => '"' + String(texte).replace(/"/g, "") + '"';
+
+  async function chercher(indice) {
+    if (indice.artiste) {
+      if (!/^\d+$/.test(String(indice.artiste))) return null;
+      const artiste = await jsonp("/artist/" + indice.artiste);
+      return vraie(artiste && artiste.picture_big);
+    }
+    if (indice.album) {
+      const q = "artist:" + guillemets(indice.de) + " album:" + guillemets(indice.album);
+      const r = await jsonp("/search/album?limit=1&q=" + encodeURIComponent(q));
+      return vraie(r && r.data && r.data[0] && r.data[0].cover_big);
+    }
+    if (indice.titre) {
+      const q = "artist:" + guillemets(indice.de) + " track:" + guillemets(indice.titre);
+      const r = await jsonp("/search/track?limit=1&q=" + encodeURIComponent(q));
+      return vraie(r && r.data && r.data[0] && r.data[0].album && r.data[0].album.cover_big);
+    }
+    return null;
+  }
+
+  window.addEventListener("message", async (evenement) => {
+    if (evenement.source !== window.parent) return;
+    const { id, indice } = evenement.data || {};
+    if (typeof id !== "number" || !indice || typeof indice !== "object") return;
+    const adresse = await chercher(indice);
+    window.parent.postMessage({ id, adresse }, "*");
+  });
+})();
+</script>
+</body>
+</html>

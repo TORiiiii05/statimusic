@@ -170,6 +170,7 @@ class MagasinMemoire:
         self.tables = {"sons": {}, "artistes": {}, "albums": {}}
         self.identifiants = {}
         self.liens = {"sons_artistes": {}, "sons_albums": {}}
+        self.file = {}   # son_id → ligne de la file d'attente du catalogue
         self._prochain = 1
 
     def ids_par_identifiants(self, type_, valeurs):
@@ -196,3 +197,46 @@ class MagasinMemoire:
 
     def noms_avec_virgule(self):
         return {ligne["nom"] for ligne in self.tables["artistes"].values() if "," in ligne["nom"]}
+
+    # File d'attente du catalogue (app/catalogue/file.py) -----------------
+
+    def _par_id(self, table, element_id):
+        return next((l for l in self.tables[table].values() if l["id"] == element_id), None)
+
+    def file_lire(self, son_ids):
+        return {i: dict(self.file[i]) for i in son_ids if i in self.file}
+
+    def file_ecrire(self, lignes):
+        for ligne in lignes:
+            self.file[ligne["son_id"]] = dict(ligne)
+
+    def file_prochains(self, nombre):
+        attente = [l for l in self.file.values() if l["statut"] == "en_attente"]
+        return [dict(l) for l in sorted(attente, key=lambda l: (-l["priorite"], l["son_id"]))[:nombre]]
+
+    def file_noter(self, son_id, champs):
+        self.file[son_id].update(champs)
+
+    def son_details(self, son_id):
+        son = self._par_id("sons", son_id)
+        if son is None:
+            return None
+        liens = sorted((l for l in self.liens["sons_artistes"].values() if l["son_id"] == son_id),
+                       key=lambda l: l["position"])
+        artistes = [self._par_id("artistes", l["artiste_id"]) for l in liens]
+        albums = [self._par_id("albums", l["album_id"])
+                  for l in self.liens["sons_albums"].values() if l["son_id"] == son_id]
+        return {
+            "titre": son["titre"],
+            "artistes": [{"id": a["id"], "nom": a["nom"], "cherche_le": a.get("cherche_le")} for a in artistes],
+            "isrcs": sorted(v for (t, v), s in self.identifiants.items() if t == "isrc" and s == son_id),
+            "albums": [{"id": a["id"], "titre": a["titre"], "pochette_url": a.get("pochette_url"),
+                        "musicbrainz_id": a.get("musicbrainz_id"), "date_sortie": a.get("date_sortie")}
+                       for a in sorted(albums, key=lambda a: a["id"])],
+        }
+
+    def maj(self, table, element_id, champs):
+        self._par_id(table, element_id).update(champs)
+
+    def deja_pris(self, table, colonne, valeur, sauf_id):
+        return any(l.get(colonne) == valeur and l["id"] != sauf_id for l in self.tables[table].values())

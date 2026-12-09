@@ -61,7 +61,7 @@ def podium(html, titre):
     return [
         (rang, nom.strip(), duree)
         for rang, nom, duree in re.findall(
-            r'marche__rang">(\d\d)</span>\s*<span class="marche__nom">([^<]*)</span>\s*'
+            r'marche__rang">(\d\d)</span>\s*<span class="marche__nom"[^>]*>([^<]*)</span>\s*'
             r'<span class="marche__duree">([^<]*)</span>', bloc)
     ]
 
@@ -95,16 +95,28 @@ def test_rappel_des_filtres_et_page_en_francais(site_importe):
 
 
 def test_images_du_catalogue_sinon_emplacement_gris(site_importe):
-    artistes = [c for c in site_importe.base.classements[UTILISATEUR] if c["categorie"] == "artiste"]
-    lune_rousse = artistes[0]["element_id"]
-    adresse = "https://images.exemple.test/lune-rousse.jpg"
-    source = SourceMemoire(site_importe, images={("artistes", lune_rousse): adresse})
+    classements = site_importe.base.classements[UTILISATEUR]
+    neons = next(c["element_id"] for c in classements if c["categorie"] == "son" and c["rang"] == 1)
+    lune_rousse = next(c["element_id"] for c in classements if c["categorie"] == "artiste" and c["rang"] == 1)
+    adresse = "https://images.exemple.test/neons.jpg"
+    # Une photo d'artiste dans le catalogue n'est jamais lue : elle n'y a pas sa place.
+    source = SourceMemoire(site_importe, images={("sons", neons): adresse,
+                                                 ("artistes", lune_rousse): "https://images.exemple.test/x.jpg"})
     html = creer_client(source).get("/stats").get_data(as_text=True)
     assert html.count("<img class=\"marche__image") == 1
     assert f'src="{adresse}"' in html
     assert 'referrerpolicy="no-referrer"' in html
     assert html.count("marche__image--vide") == 8
     assert "marche__image--ronde" in html and "marche__image--carree" in html
+
+
+def test_emplacements_gris_demandes_par_le_navigateur(site_importe):
+    html = creer_client(SourceMemoire(site_importe), IMAGES_DEEZER=True).get("/stats").get_data(as_text=True)
+    elements = re.findall(r'data-image="(\w+):\d+"', html)
+    assert sorted(set(elements)) == ["album", "artiste", "son"] and len(elements) == 9
+    assert "js/images.js" in html and "data-cadre-deezer=" in html
+    sans_deezer = creer_client(SourceMemoire(site_importe), IMAGES_DEEZER=False).get("/stats").get_data(as_text=True)
+    assert "data-cadre-deezer=" not in sans_deezer
 
 
 def test_etat_vide_sans_ecoute():

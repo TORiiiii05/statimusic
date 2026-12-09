@@ -4,9 +4,14 @@ import hashlib
 from functools import lru_cache
 from pathlib import Path
 
-from flask import Flask, url_for
+from flask import Flask, request, url_for
 
 from app.config import Config
+
+# Fenêtre isolée des images Deezer (static/deezer/cadre.html) : sandbox sans allow-same-origin,
+# seuls son propre script et l'API Deezer peuvent tourner, intégrable par nos pages seulement.
+CSP_CADRE_DEEZER = ("sandbox allow-scripts; default-src 'none'; "
+                    "script-src 'unsafe-inline' https://api.deezer.com; frame-ancestors 'self'")
 
 
 def create_app(reglages=None):
@@ -34,6 +39,17 @@ def create_app(reglages=None):
             return url_for("static", filename=fichier, v=empreinte(fichier))
 
         return {"static_v": static_v}
+
+    @app.after_request
+    def isoler_cadre_deezer(reponse):
+        # La fenêtre Deezer (option B) est mise en quarantaine par le serveur lui-même, pas
+        # seulement par notre page : même ouverte directement ou intégrée par un autre site,
+        # le navigateur la sandboxe (sans accès aux cookies ni à la page de Statimusic),
+        # et seules nos pages peuvent l'intégrer.
+        if request.path.startswith("/static/deezer/"):
+            reponse.headers["Content-Security-Policy"] = CSP_CADRE_DEEZER
+            reponse.headers["X-Frame-Options"] = "SAMEORIGIN"
+        return reponse
 
     if not app.config.get("TESTING"):
         from app.imports import ouvrier

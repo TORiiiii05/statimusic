@@ -4,6 +4,9 @@
 
 {% block head %}
   <link rel="stylesheet" href="{{ static_v('css/stats.css') }}">
+  <script src="{{ static_v('js/images.js') }}" defer
+          data-adresse="{{ url_for('pages.images') }}"
+          {% if deezer %}data-cadre-deezer="{{ static_v('deezer/cadre.html') }}"{% endif %}></script>
 {% endblock %}
 
 {% block contenu_classe %}contenu--large{% endblock %}
@@ -33,10 +36,11 @@
                   <img class="marche__image marche__image--{{ podium.forme }}" src="{{ marche.image }}" alt=""
                        loading="lazy" referrerpolicy="no-referrer">
                 {% else %}
-                  <span class="marche__image marche__image--{{ podium.forme }} marche__image--vide"></span>
+                  <span class="marche__image marche__image--{{ podium.forme }} marche__image--vide"
+                        {% if marche.element %}data-image="{{ marche.element }}"{% endif %}></span>
                 {% endif %}
                 <span class="marche__rang">{{ marche.rang }}</span>
-                <span class="marche__nom">{{ marche.nom }}</span>
+                <span class="marche__nom" title="{{ marche.nom }}">{{ marche.nom }}</span>
                 <span class="marche__duree">{{ marche.duree }}</span>
               </li>
             {% endfor %}

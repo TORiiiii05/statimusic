@@ -1,5 +1,30 @@
 # Journal des changements
 
+## Lot 2b – Catalogue et images (09/12/2026)
+
+Après relecture :
+- Fenêtre Deezer mise en quarantaine par le serveur (en-tête « sandbox », intégration réservée à nos pages), même ouverte directement ou intégrée par un autre site. Testé.
+- Images demandées par groupes de 50 : sur une longue liste, celles après la 60e seraient restées grises.
+- Commentaires alignés sur le code (priorité de la file) ; deux points notés pour le lot 3 (limite de demandes sur `/images`, demande abandonnée après 20 s).
+
+- Nouvelles sources du catalogue décidées (MusicBrainz, Cover Art Archive, Spotify, Deezer à l'affichage), à la place du préchargement Deezer contraire à ses conditions : `docs/architecture_v2.md`.
+- Recherche des artistes Spotify sans recherche par nom (option A) ; contact MusicBrainz = adresse du dépôt.
+- Vérifications : appels groupés Spotify encore permis pour l'application de Jules, pas de refus sur 60 appels à la suite ; Deezer appelable depuis le navigateur au format JSONP ; pochette Deezer de dernier recours par titre et artiste de l'album. Appels Deezer faits dans une fenêtre isolée (option B).
+- `.env.example` : `SPOTIFY_CLIENT_ID` et `SPOTIFY_CLIENT_SECRET`.
+- Points reportés des relectures : 4 lignes du lot 2 remises.
+- `supabase/migrations/0002_lot2b.sql` : plus de photo ni d'identifiant d'album Deezer dans le catalogue ; identifiants MusicBrainz et Spotify ; file d'attente du catalogue et cache Spotify, réservés au serveur (RLS, aucune lecture par le navigateur).
+- `scripts/precharger_catalogue.py` retiré ; `scripts/effacer_donnees_test.py` vide aussi le cache Spotify ; `scripts/verifier_rls.py` vérifie les deux nouvelles tables.
+- Page Stats : photos d'artistes plus lues dans le catalogue (emplacement gris jusqu'à l'étape des images).
+- Recherche MusicBrainz (`app/catalogue/`) : règles de correspondance mesurées le 07/12 (ISRC, titre identique, longue traîne, titre approché ; lives et remix jamais pris pour l'original), choix de la fiche et de l'album (l'original plutôt qu'une compilation), pochette Cover Art Archive (adresse seulement), identifiants Spotify et Deezer des artistes ; une requête par seconde, nouvel essai après un refus. 43 tests sans connexion.
+- `scripts/chercher_son.py` : cherche un son dans MusicBrainz sans rien écrire dans la base.
+- File d'attente du catalogue (`app/catalogue/file.py`) : remplie à chaque import (sans changer le résultat si l'import est repris), traitée en arrière-plan après les imports, sons les plus écoutés d'abord ; durée, date de sortie, pochette, identifiants MusicBrainz, Spotify et Deezer rangés dans le catalogue. Reprend après un redémarrage. 21 tests.
+- `scripts/etat_file.py` : avancement de la file et part du temps d'écoute reconnue (totaux seulement).
+- Images à l'affichage (`app/images/`, `/images`, `static/js/images.js`) : pochettes Cover Art Archive, puis Spotify, puis Deezer ; photos d'artistes Spotify (identifiant MusicBrainz, sinon option A par ISRC), puis Deezer. Cache Spotify de 30 jours, effacé par le fil de fond. Deezer appelé par le navigateur dans une fenêtre isolée (`static/deezer/cadre.html`). Images demandées seulement pour les éléments visibles, apparition en fondu. Réglages `IMAGES_SPOTIFY` et `IMAGES_DEEZER` pour couper chaque source. 20 tests.
+- Réponse de `/images` gardée par le navigateur seulement si toutes les images sont trouvées (sinon redemandée à la page suivante).
+- Podiums : nom sur une seule ligne, coupé par « … » s'il est trop long (nom complet au survol).
+- File du catalogue plus rapide : 4 sons traités en même temps, MusicBrainz toujours à une requête par seconde ; rythme qui ralentit après un refus de MusicBrainz et réaccélère ensuite ; fiche d'un artiste demandée une seule fois.
+- `scripts/mesurer_catalogue.py` : mesure de fin du lot 2b (totaux seulement). Résultats : 97,0 % du temps d'écoute du top 500 reconnu, images pour tout le top 50 (artistes, sons, albums), aucune donnée Deezer stockée, purge Spotify vérifiée, site utilisable sans Spotify ni Deezer.
+
 ## Lot 2 – Tranche verticale Deezer → stats (06/12/2026)
 
 - Faux export Deezer au vrai format (`tests/donnees/export_deezer_test.xlsx`, 50 lignes inventées) et son script de fabrication, avec les cas piégeux : skips, limite des 30 s, featurings, virgule dans un nom d'artiste, doublon, versions d'un même son, changements d'heure.

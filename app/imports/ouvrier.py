@@ -1,18 +1,21 @@
-"""Fil de fond qui traite les imports, un à la fois.
+"""Fil de fond qui traite les imports, un à la fois, puis la file du catalogue.
 
 Il démarre avec le serveur (gunicorn.conf.py) ou à la première page ouverte
-(`flask run`), reprend les imports interrompus, puis attend les nouveaux.
+(`flask run`), reprend les imports interrompus, puis cherche dans MusicBrainz les
+sons de la file d'attente (les imports passent toujours avant), puis attend.
 Le serveur n'a qu'un processus (gunicorn --workers 1) : donc un seul ouvrier.
 """
 
 import logging
 import threading
+import time
 
 from app.config import Config
 
 journal = logging.getLogger(__name__)
 
 ATTENTE = 60  # secondes entre deux vérifications, si personne ne signale un nouvel import
+PURGE = 3600  # secondes entre deux effacements des adresses Spotify périmées
 
 _reveil = threading.Event()
 _verrou = threading.Lock()
@@ -37,15 +40,27 @@ def signaler() -> None:
 
 
 def _boucle() -> None:
+    from app.catalogue.file import traiter_file
+    from app.catalogue.musicbrainz import ClientMusicBrainz
+    from app.images.supabase import SourceImagesSupabase
     from app.imports.supabase import BaseSupabase, MagasinSupabase, StockageSupabase
     from app.imports.traitement import traiter_suivants
     from app.supabase_client import client_serveur
 
+    musicbrainz = ClientMusicBrainz()   # un seul : il tient le rythme d'une requête par seconde
+    derniere_purge = 0.0
     while True:
         _reveil.clear()
+        encore = False
         try:
             client = client_serveur()
+            if time.monotonic() - derniere_purge > PURGE:
+                SourceImagesSupabase(client).purger_cache()   # adresses Spotify de plus de 30 jours
+                derniere_purge = time.monotonic()
             traiter_suivants(BaseSupabase(client), StockageSupabase(client), MagasinSupabase(client))
+            # Ensuite seulement, la file du catalogue ; elle s'arrête dès qu'un import arrive.
+            encore = traiter_file(MagasinSupabase(client), musicbrainz, arreter=_reveil.is_set)
         except Exception as erreur:  # noqa: BLE001 – Supabase injoignable : on réessaie plus tard
             journal.error("ouvrier des imports : %s", type(erreur).__name__)
-        _reveil.wait(ATTENTE)
+        if not encore:
+            _reveil.wait(ATTENTE)

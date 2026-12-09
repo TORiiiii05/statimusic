@@ -1,4 +1,4 @@
-"""Efface les données de test du projet Supabase de développement (lot 2).
+"""Efface les données de test du projet Supabase de développement (lots 2 et 2b).
 
 Lancer depuis la racine du projet :
     .venv\\Scripts\\python scripts\\effacer_donnees_test.py
@@ -7,19 +7,23 @@ Efface :
 - tout ce qui appartient à l'utilisateur de test : exports envoyés, historique,
   fichiers de travail, imports, résumé et classements ;
 - les exports envoyés sur /dev/import dont l'import n'a jamais été lancé ;
-- tout le catalogue commun : sons, artistes, albums, identifiants et liens.
+- tout le catalogue commun : sons, artistes, albums, identifiants et liens
+  (avec eux, la file d'attente du catalogue) ;
+- le cache Spotify, s'il existe déjà (lot 2b).
 
 Pourquoi tout le catalogue : un import y laisse des traces de l'historique importé
-(sons créés, ISRC et liens ajoutés aux sons préchargés) qu'on ne peut pas trier
-de façon sûre. Vider entièrement efface à coup sûr les sons de ton vrai historique
-et les entrées du faux export (« Ciel, Mon Mari », « Dimanche »…).
-Ensuite, relancer scripts\\precharger_catalogue.py pour retrouver le catalogue Deezer.
+(sons créés, ISRC et liens) qu'on ne peut pas trier de façon sûre. Vider entièrement
+efface à coup sûr les sons de ton vrai historique et les entrées du faux export
+(« Ciel, Mon Mari », « Dimanche »…). Le catalogue se remplit ensuite de nouveau
+au fil des imports.
 
 Demande OUTILS_DEV=1 et UTILISATEUR_TEST_ID dans .env : projet de développement seulement.
 """
 
 import sys
 from pathlib import Path
+
+from postgrest.exceptions import APIError
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
@@ -66,7 +70,12 @@ def main() -> int:
     restes = {t: client.table(t).select("son_id", count="exact").limit(0).execute().count
               for t in ("sons_identifiants", "sons_artistes", "sons_albums")}
     print(f"  identifiants et liens restants : {sum(restes.values())}")
-    print("Catalogue vidé. Pour le remplir de nouveau : scripts\\precharger_catalogue.py")
+    try:
+        cache = client.table("cache_spotify").delete().neq("type", "").execute().data
+        print(f"  cache Spotify : {len(cache)} lignes effacées")
+    except APIError:
+        pass   # table pas encore créée (avant 0002_lot2b.sql)
+    print("Catalogue vidé. Il se remplit de nouveau au fil des imports.")
     return 0
 
 

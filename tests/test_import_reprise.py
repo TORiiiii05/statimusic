@@ -137,6 +137,7 @@ class Site:
             "classements": self.base.classements[UTILISATEUR],
             "catalogue": {t: sorted(l, key=str) for t, l in self.magasin.tables.items()},
             "liens": {t: sorted(l, key=str) for t, l in self.magasin.liens.items()},
+            "file": self.magasin.file,
             "fichiers": sorted(self.stockage.fichiers),
             "statuts": {i: imp["statut"] for i, imp in self.base.imports.items()},
         }

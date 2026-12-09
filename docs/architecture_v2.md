@@ -1,6 +1,6 @@
 # Statimusic V2 — Architecture technique
 
-*Étape 9 du plan de refonte, terminée le 06/12/2026. Version visuelle du schéma de données : tableau blanc https://claude.ai/artifact/HNFrz5UaGDcyu7SAaaL16W. Ce fichier en est la référence texte : si l'un change, mettre l'autre à jour.*
+*Étape 9 du plan de refonte, terminée le 06/12/2026, sources du catalogue revues les 07 et 09/12/2026. Version visuelle du schéma de données : tableau blanc https://claude.ai/artifact/HNFrz5UaGDcyu7SAaaL16W. Ce fichier en est la référence texte : si l'un change, mettre l'autre à jour.*
 
 ## Hébergement (décidé le 06/12/2026)
 
@@ -26,6 +26,29 @@
 - **Résultats précalculés** : des tables Supabase, lues par les pages.
 - **Envoi d'un export** : directement du navigateur vers le stockage privé de Supabase, avec une autorisation d'envoi pour ce seul fichier. Supabase fixe sa durée à 2 heures, sans réglage possible (décidé le 06/12/2026 : accepté pour le lot 2, avec un emplacement impossible à deviner, sans écrasement et avec une taille maximale ; au lot 3, envoi avec la connexion de l'utilisateur, limité à son propre dossier). Le fichier ne passe pas par le serveur, ce qui évite la limite des 30 secondes.
 
+## Sources du catalogue (décidé le 07/12/2026, images le 09/12/2026)
+
+Remplace la décision du 06/12/2026 (catalogue préchargé depuis l'API Deezer), contraire aux conditions Deezer III.4 (voir « Résultats des mesures »). La qualité des images passe avant la simplicité du code et avant le risque qu'une API coupe l'accès : risque accepté par Jules le 09/12/2026.
+
+- **Infos des sons** : MusicBrainz, dont les données principales sont sous licence CC0 (stockage et réutilisation libres). Durée, date de sortie, album, artistes crédités, identifiant MusicBrainz. Recherche par ISRC d'abord, puis par titre et artiste nettoyés, avec les règles mesurées le 07/12/2026 (voir « Résultats des mesures »).
+- **Pochettes, dans cet ordre** :
+  1. **Cover Art Archive** : seule l'adresse de l'image est stockée dans le catalogue, jamais l'image.
+  2. **Spotify**, si Cover Art Archive n'a rien : son retrouvé par son identifiant Spotify (export Spotify) ou par son ISRC (un appel par pochette). L'adresse est gardée dans le cache Spotify, 30 jours au plus, jamais dans le catalogue commun (conditions Spotify : cache temporaire pour les performances seulement ; les 30 jours sont un choix de Statimusic, Spotify ne donne pas de durée). Pochette jamais recadrée ni recouverte. Application Spotify en mode développement, avec le compte Premium de Jules (sa seule application Spotify).
+  3. **Deezer**, en dernier recours, appelé à l'affichage, rien gardé.
+- **Photos d'artistes, dans cet ordre** (décidé le 09/12/2026) :
+  1. **Spotify** : meilleure qualité selon Jules. Artiste retrouvé, dans cet ordre (décidé le 09/12/2026, option A) : identifiant Spotify donné par MusicBrainz ; sinon, un son de l'artiste cherché par son ISRC sur Spotify, dont on prend l'artiste ; sinon, Deezer. Jamais par une recherche sur le nom seul (la V1, branche `archive-v1`, cherchait par le nom : écarté, risque d'homonyme). L'adresse est gardée dans le cache Spotify, 30 jours au plus, hors du catalogue commun. Photo affichée en rond, comme sur Spotify.
+  2. **Deezer**, si Spotify n'a rien : appelé au moment de l'affichage, rien gardé sur le serveur (conditions Deezer III.4). L'identifiant Deezer de l'artiste est pris dans MusicBrainz quand il y figure.
+- **Préchargement dans le navigateur** (décidé le 09/12/2026) : une fois une page affichée, le navigateur du visiteur demande en arrière-plan la photo des artistes sur lesquels on peut cliquer (seulement ceux visibles à l'écran sur les longues listes) et télécharge l'image. Rien n'est stocké sur le serveur. La photo apparaît en fondu plutôt qu'après un rond gris.
+- **Sources libres de photos écartées** après la page de test (photos vieilles, mal cadrées ou absentes) : fanart.tv, TheAudioDB, Wikimedia Commons. Last.fm écarté : son API ne renvoie plus de vraies photos. Pas de plan de secours prévu si Spotify et Deezer coupent l'accès ; piste notée : TheAudioDB (bonne photo pour 75 % du temps d'écoute testé).
+- **Appels à Deezer et Spotify** : un réglage permet de couper chacun. Le site fonctionne alors sans, avec un emplacement gris.
+- **Plus de préchargement depuis les classements Deezer.** Le catalogue commun se remplit au fil des imports, en arrière-plan, sons les plus écoutés d'abord, avec une file d'attente enregistrée dans Supabase qui reprend après coupure. Un son cherché une fois l'est pour tous les utilisateurs. Limite MusicBrainz : une requête par seconde. Contact demandé par MusicBrainz dans chaque requête : l'adresse publique du dépôt GitHub, pas d'e-mail (décidé le 09/12/2026).
+- **Vérifié au lot 2b (09/12/2026)**, voir « Lot 2b – Spotify et Deezer » dans « Résultats des mesures » : l'application Spotify de Jules permet encore les appels groupés ; Deezer est appelé directement par le navigateur du visiteur (rien de Deezer ne passe par le serveur, la limite d'appels s'applique à chaque visiteur) ; dernier recours Deezer des pochettes : album cherché par titre et artiste, car la recherche par ISRC tombe parfois sur une compilation.
+- **Images à l'affichage (lot 2b, 09/12/2026)** : la page s'affiche avec les pochettes Cover Art Archive et des emplacements gris ; le navigateur demande ensuite à `/images` les images des éléments visibles à l'écran (par groupes de 50 ; le serveur en accepte 60 au plus par demande). `/images` écrit aussi dans le catalogue l'identifiant Spotify d'un artiste trouvé par ISRC (seul le serveur écrit). Le serveur répond par une adresse (Cover Art Archive, Spotify) ou par de quoi demander l'image à Deezer. Pour l'artiste, l'option A prend d'abord ses sons d'artiste principal, puis ses featurings. Recherches Spotify par ISRC lancées 8 à la fois. Un « rien trouvé » Spotify est gardé 30 jours (sinon chaque affichage redemanderait), sauf pour un artiste dont MusicBrainz apporte ensuite l'identifiant Spotify. Mesuré sur l'historique de Jules (top 50 de chaque catégorie, 150 images) : 8 s au premier affichage, 1,2 s ensuite ; 49 photos d'artistes sur 50, toutes les pochettes trouvées (dont 9 par Deezer).
+- **Appels Deezer isolés** (décidé le 09/12/2026, option B) : le format JSONP fait tourner du code de Deezer dans la page. Ces appels se font donc dans une petite fenêtre invisible et isolée (iframe « sandbox »), qui renvoie seulement les adresses des images à la page. Le code de Deezer ne voit ni la page, ni les cookies du site. Écarté : JSONP directement dans la page. La quarantaine est aussi imposée par le serveur (en-tête Content-Security-Policy « sandbox » sur le fichier de la fenêtre, et intégration réservée à nos pages) : même ouverte directement ou intégrée par un autre site, la fenêtre reste isolée (relecture du lot 2b).
+- **Zones grises acceptées par Jules le 09/12/2026** : durée du cache Spotify (30 jours, choix de Statimusic) ; clause Deezer III.2 (« pas de contenu Deezer associé à des images »), jugée incompréhensible et ignorée ; photos d'artistes Spotify en rond (la règle Spotify interdit de recadrer les pochettes, rien n'est dit pour les photos d'artistes) ; bouton de soutien (V3) à revoir au regard du non-commercial.
+- **Si Statimusic devient payant** : couper les appels à Deezer et Spotify, ou obtenir un accord ; vérifier les conditions d'usage commercial de l'API MusicBrainz (les données restent sous CC0).
+- **Jeux** : non résolu. Les conditions Deezer (III.3 et III.6) excluent un jeu basé sur les enregistrements, et la politique Spotify (III.2) interdit de créer un jeu, quiz compris, avec la plateforme Spotify : ni extraits, ni pochettes, ni photos Spotify dans les écrans du son roulette. Pistes à trancher au lot 8 : lecteur YouTube intégré et visible (aucune interdiction de jeu trouvée ; identifiant de vidéo et quotas à régler) ; bouton qui ouvre le son dans l'application de l'hôte, avec son propre abonnement ; images du son roulette prises seulement chez Cover Art Archive.
+
 ## Précalcul et filtres (décidé le 06/12/2026)
 
 - À l'import : tous les résultats de la vue par défaut (tout l'historique, toutes plateformes).
@@ -40,19 +63,23 @@
 - Avancement enregistré dans Supabase : un import coupé par un redémarrage reprend à l'étape où il en était.
 - Par morceaux, pour tenir dans 512 Mo : un fichier après l'autre, seulement les colonnes utiles, .parquet écrit au fur et à mesure.
 - Export Deezer : dates en UTC (vérifié le 06/12/2026 sur un vrai export : en semaine, le début d'écoute du matin se décale d'une heure entre l'heure d'été et l'heure d'hiver). L'historique garde les dates en UTC ; la conversion dans le fuseau de l'utilisateur se fait au calcul.
+- Les stats n'attendent pas le catalogue : l'export donne déjà titre, artistes, album, ISRC (Deezer) et secondes écoutées. Les infos du catalogue arrivent ensuite, en arrière-plan. Les images ne ralentissent pas l'import : elles sont demandées à l'affichage (décidé le 07/12/2026).
 - Repli possible : un deuxième serveur Heroku réservé aux imports (environ 1 $ par mois de plus) si le site rame pendant les imports.
 
-## Cache (décidé le 06/12/2026)
+## Cache (décidé le 06/12/2026, revu le 09/12/2026)
 
 - Résultats des filtres : dans une table Supabase (survit aux redémarrages), effacés à chaque nouvel import ou retrait d'import de l'utilisateur, et à la suppression du compte.
 - Fichiers du site (CSS, JavaScript, logo, polices) : gardés longtemps par le navigateur, nom changé automatiquement à chaque mise à jour.
-- Pochettes et photos : seule leur adresse est stockée, l'image vient de Deezer.
-- Appels à l'API Deezer : le catalogue préchargé sert de cache.
+- Pochettes Cover Art Archive : adresse stockée dans le catalogue, jamais l'image.
+- Pochettes et photos d'artistes Spotify : adresse gardée 30 jours au plus dans le cache Spotify, hors du catalogue.
+- Pochettes et photos d'artistes Deezer : rien de stocké sur le serveur.
+- Photos des artistes cliquables : préchargées par le navigateur du visiteur, qui seul les garde.
+- Appels à MusicBrainz : le catalogue commun sert de cache.
 - Mode hors ligne : à voir avec la PWA, en fin de développement.
 
-## Schéma de données (décidé le 06/12/2026)
+## Schéma de données (décidé le 06/12/2026, catalogue revu le 09/12/2026)
 
-**Identité d'un son** : chaque son regroupé (single, version album, remaster) a un **identifiant interne**. L'ISRC, l'identifiant Deezer, l'identifiant Spotify et l'identifiant de vidéo YouTube sont des identifiants parmi d'autres, rattachés au son. Cette règle remplace celle de la V1 (« l'ISRC identifie un son »).
+**Identité d'un son** : chaque son regroupé (single, version album, remaster) a un **identifiant interne**. L'ISRC, l'identifiant MusicBrainz, l'identifiant Deezer, l'identifiant Spotify et l'identifiant de vidéo YouTube sont des identifiants parmi d'autres, rattachés au son. Cette règle remplace celle de la V1 (« l'ISRC identifie un son »).
 
 **1. Comptes et amis** (tables)
 - utilisateurs : compte Supabase Auth, identifiant, e-mail, fuseau horaire, filtres choisis, partage avec les amis, formule (prévu pour plus tard), date d'inscription.
@@ -65,11 +92,13 @@
 - Le dédoublonnage ne compare que des écoutes d'une même plateforme (plateforme + date et heure + titre). Des plateformes utilisées en même temps ne se gênent pas.
 
 **3. Catalogue commun** (tables, partagées, rien de personnel)
-- sons : identifiant interne, titre nettoyé, artiste principal, durée, date de sortie, adresse de la pochette.
-- identifiants des sons : ISRC, Deezer, Spotify, vidéo YouTube ; plusieurs par son.
-- artistes : nom, adresse de la photo, nombre d'albums et de sons sortis.
-- albums : titre, artiste, date, pochette, nombre de titres.
+- sons : identifiant interne, titre nettoyé, artiste principal, durée, date de sortie, adresse de la pochette (Cover Art Archive).
+- identifiants des sons : ISRC, MusicBrainz, Deezer, Spotify, vidéo YouTube ; plusieurs par son.
+- artistes : nom, identifiant MusicBrainz, identifiant Spotify, identifiant Deezer (pour demander la photo ; la photo n'est jamais stockée dans le catalogue). Le nombre d'albums et de sons sortis est reporté en V3.
+- albums : titre, artiste, date, pochette (Cover Art Archive), nombre de titres.
 - liens son ↔ artistes (featurings) et son ↔ album.
+- cache Spotify (hors catalogue) : son ou artiste, adresse de la pochette ou de la photo, date ; effacé après 30 jours au plus.
+- file d'attente du catalogue (serveur seulement, rien de personnel) : son à chercher dans MusicBrainz, priorité, durée de référence et écoute la plus longue, statut, tentatives. Remplie à l'étape « catalogue » de chaque import. Priorité = secondes d'écoute du son dans l'import qui l'a le plus écouté (le maximum, pas la somme : un import repris après une coupure ne compte pas deux fois). Les durées viennent de l'import qui a le plus d'écoutes du son ; un son introuvable retourne dans la file quand un import en apporte plus. Traitée par le fil de fond, après les imports : elle s'arrête dès qu'un import arrive. 4 sons traités en même temps : MusicBrainz reste à une requête par seconde pour tous réunis, mais les lectures et écritures Supabase et les vérifications Cover Art Archive avancent pendant ce temps. MusicBrainz indisponible : pause d'une minute. Erreur inattendue sur un son : 3 essais, puis il est mis de côté. Dates de sortie partielles complétées au 1er (« 1975 » → 01/01/1975). Pochette et identifiant MusicBrainz donnés à l'album de l'historique seulement si MusicBrainz a trouvé ce même album (décidé le 09/12/2026).
 
 **4. Résultats précalculés de la vue par défaut** (tables, par utilisateur)
 - résumé : temps total, minutes par jour, nombre d'artistes (ou « bientôt disponible »).
@@ -111,8 +140,8 @@ Mesuré le 06/12/2026 sur le vrai historique Deezer de Jules (8 Mo, 142 602 lign
 ### Lot 2 – Taux de sons trouvés sans appel API
 
 - **35 % des sons et 39 % du temps d'écoute** de cet historique étaient déjà dans le catalogue préchargé, reconnus par titre nettoyé + artiste principal. Avec seulement les 100 artistes du classement (4 590 sons), c'était 8 % des sons et 13 % du temps.
-- Pour un export Deezer, un son inconnu n'a pas besoin de l'API pour être compté : l'export donne titre, artistes, album et ISRC. L'API ne sert qu'à sa photo ou sa pochette. Les 65 % restants auront donc un emplacement gris tant qu'on ne va pas chercher leur image.
-- Pour Spotify et YouTube (lot 4), le taux compte davantage : il faudra un identifiant ou une image pour les sons inconnus. Pistes : un préchargement plus large, et l'appel à l'API seulement pour les sons les plus écoutés de chacun.
+- Pour un export Deezer, un son inconnu n'a pas besoin de l'API pour être compté : l'export donne titre, artistes, album et ISRC. L'API ne sert qu'à sa photo ou sa pochette.
+- Pour Spotify et YouTube (lot 4), le taux compte davantage : il faudra un identifiant ou une image pour les sons inconnus.
 
 ### Lot 2 – Mémoire et rapidité (critère de fin du lot)
 
@@ -124,13 +153,65 @@ Mesuré le 06/12/2026 sur le vrai historique Deezer de Jules (8 Mo, 142 602 lign
 
 Source : https://developers.deezer.com/termsofuse (« Last updated: 27 October 2026 »). Lecture de Claude, pas un avis juridique.
 
-- **III.4** : pas de base séparée ni de copie locale du contenu Deezer, métadonnées comprises. Le catalogue préchargé (titres, artistes, albums, adresses des images) en est une.
+- **III.4** : pas de base séparée ni de copie locale du contenu Deezer, métadonnées comprises. Un catalogue préchargé depuis Deezer en est une.
 - **III.2** : pas de contenu Deezer associé à des images.
 - **III.1 et II.d** : usage personnel et non commercial, sans revenu.
 - **III.3 et III.6** : extraits seulement par le widget Deezer ; pas de jeu basé sur les enregistrements.
 - **II.i et IX** : Deezer peut retirer l'accès à tout moment.
-- Ni durée de conservation ni limite d'appels chiffrée dans ce texte. Limite connue des développeurs (non écrite dans ces conditions) : 50 appels toutes les 5 secondes ; `scripts/precharger_catalogue.py` en fait 6 par seconde au plus et attend si Deezer répond « trop d'appels ».
+- Ni durée de conservation ni limite d'appels chiffrée dans ce texte. Limite connue des développeurs (non écrite dans ces conditions) : 50 appels toutes les 5 secondes.
+- La création de nouvelles applications Deezer est fermée depuis 2024-2025 ; seule l'API publique sans clé reste utilisable.
 
-**Décision de Jules (06/12/2026)** : garder le plan (catalogue préchargé depuis l'API Deezer, adresses des images seulement). Risque accepté : ces conditions l'interdisent en partie, et l'accès peut être retiré. Le site doit continuer à marcher sans l'API (sons reconnus par titre nettoyé + artiste principal, emplacement gris à la place des images). À revoir au lot 4 (autres plateformes) et au lot 8 (extraits pour le son roulette).
+Conséquence : voir « Sources du catalogue ».
 
-Préchargement (lot 2) : les 100 artistes du classement Deezer (le même pour tous les genres), puis leurs artistes similaires, de proche en proche ; pour chacun, ses sons les plus écoutés. Deux appels par artiste au plus. Ce top ne donne pas l'ISRC : les sons préchargés sont reconnus par leur clé (titre nettoyé + artiste principal) et par leur identifiant Deezer.
+### Conditions de l'API Spotify (lues les 06 et 09/12/2026)
+
+Lecture de Claude, pas un avis juridique.
+
+- Pas de base de données ni de compilation du contenu Spotify, sauf le strict nécessaire au fonctionnement ; pas de stockage illimité.
+- Cache temporaire des métadonnées et des pochettes permis, seulement pour les performances. Aucune durée chiffrée.
+- Mode développement (depuis février 2026) : projets personnels non commerciaux, compte Premium obligatoire, une seule application par développeur, 5 utilisateurs connectés au plus (sans effet ici : pas de connexion Spotify). Plus de récupération de plusieurs sons en un appel pour les nouvelles applications.
+- Visuels non modifiés : pas de pochette recadrée ni recouverte.
+- Politique développeur, III.2 : ne pas créer de jeu, quiz compris.
+
+### MusicBrainz comme catalogue (mesuré les 06 et 07/12/2026)
+
+Script jetable, hors du dépôt, sur l'historique Deezer de Jules (99 518 écoutes valides) et un petit export Spotify étendu (18 h). Règles du site reprises telles quelles.
+
+- **Top 500 des sons (41 % du temps d'écoute)** : 97,2 % du temps reconnu (486 sons sur 500) : 58,0 % par ISRC, 38,8 % par titre identique, 0,4 % par titre approché. Durée et date de sortie : 96,4 %. Pochette (Cover Art Archive) : 97,0 %. Correspondances vérifiées à la main : justes, durée à 2 s près en général.
+- **14 ratés du top 500** : freestyles, sons peu connus, musique classique, absents de MusicBrainz ou sans durée.
+- **Sons écoutés sur Spotify (sans ISRC)** : 86,9 % (77,6 % pour ceux écoutés seulement sur Spotify). Peu de données, à prendre avec prudence.
+- **Durée de référence d'un son** : la durée d'écoute qui revient le plus souvent. L'écoute la plus longue ne convient pas : dans l'export Deezer, le temps d'écoute atteint parfois deux fois la durée du morceau.
+- **Règles de correspondance** : par ISRC (sûr) ; sinon titre et artiste nettoyés identiques, durée MusicBrainz à 30 s au plus de la durée de référence et pas plus de 5 s en dessous ; sinon titre approché (8 caractères ou plus, un artiste en commun, durée à 5 s près). Les lives, remix et versions accélérées ne sont jamais pris pour l'original. Comparer le nom crédité sur le son, pas seulement le nom officiel de l'artiste.
+- **Longue traîne** (règle validée par Jules le 07/12/2026) : quand un son a trop peu d'écoutes pour avoir une durée de référence, il est accepté si titre et artiste nettoyés sont identiques et si la durée MusicBrainz n'est pas plus courte que l'écoute la plus longue (à 5 s près). Récupère environ 20 des 28 ratés de ce type.
+- **Débit** : environ un son toutes les 2 à 3 s (730 refus pour 1 106 requêtes). Cause comprise au lot 2b (09/12/2026) : MusicBrainz refuse parfois une requête (503) même à une par seconde, et accepte la suivante. Le site ralentit après chaque refus (+ 0,5 s entre deux requêtes, jusqu'à 3 s), réaccélère doucement ensuite (- 0,1 s par requête acceptée, jamais sous 1 s), et abandonne après 5 refus de suite : la file fait alors une pause d'une minute. Une fiche d'artiste n'est demandée qu'une fois par serveur allumé.
+- **Précisions du code (lot 2b, 09/12/2026)** : durée de référence = durée d'écoute qui revient au moins 2 fois (sinon règle de la longue traîne) ; titres comparés sans les mentions de version, vérifiées à part (MusicBrainz appelle souvent un live comme l'original, avec « live » en précision) ; 50 fiches demandées par recherche (un son connu en a souvent des dizaines). Entre plusieurs fiches acceptées : celle de l'album de l'historique, puis celle qui a un vrai album (pas seulement des compilations), puis la plus ancienne, puis la durée la plus proche. Album choisi : celui de l'historique s'il existe dans MusicBrainz, sinon le premier album officiel sans compilation ni bande originale. Pochette : celle de cet album, sinon une autre édition du même album.
+- **Erreurs connues** : ISRC parfois rattaché à la mauvaise version, album parfois une compilation ou une bande originale, date de sortie parfois trop récente.
+- **Nombre d'albums des artistes** : faux dans les deux sources sans tri (Deezer compte singles et éditions en double, MusicBrainz compte bootlegs, mixtapes et compilations). Bandeau de la discographie reporté en V3.
+- **Widget Deezer** : fonctionne sur téléphone (testé par Jules). Lecteur Spotify : pas encore testé.
+
+### Page de test des images (notée par Jules le 09/12/2026)
+
+Page HTML locale, hors du dépôt : 100 artistes et 200 sons les plus écoutés de l'historique Deezer de Jules, notés à l'œil. Spotify n'était pas dans le test ; Jules connaît la qualité de ses images par la V1, qui n'utilisait que Spotify pour les pochettes et les photos.
+
+- **Photos d'artistes, bonne photo en part du temps d'écoute** : Deezer 99 % (99 artistes sur 100, une seule fois la mauvaise personne) ; TheAudioDB 75 % (60 bonnes, 39 absentes) ; Wikimedia Commons 61 % (51 bonnes, 16 mal cadrées, 33 absentes) ; fanart.tv 22 % (20 bonnes, 77 absentes). Les trois sources libres réunies laissent 26 artistes sans bonne photo (16 % du temps d'écoute). Les photos libres sont souvent anciennes ou prises de loin.
+- **Pochettes (107 sons notés)** : 78 identiques entre Cover Art Archive et Deezer, 11 autres versions, 4 mauvaises, 14 absentes. Les absentes viennent surtout de Deezer, qui renvoie une image vide (exemple : l'album Agartha de Vald, présent dans Cover Art Archive). Deezer, interrogé par ISRC, tombe parfois sur une compilation (8 cas sur 200, dont « Golf Hits » pour un titre de Queen) ; Cover Art Archive se trompe aussi parfois d'album. La qualité des images Cover Art Archive est très bonne.
+
+### Lot 2b – Spotify et Deezer (vérifié le 09/12/2026)
+
+Script jetable, hors du dépôt, sur 3 sons connus (aucune donnée de Jules).
+
+- **Application Spotify de Jules** (créée avant février 2026) : recherche par ISRC, son, artiste (photo comprise) et album par identifiant fonctionnent. Les appels groupés (`/tracks?ids=`, `/artists?ids=`, `/albums?ids=`) fonctionnent encore pour elle ; une nouvelle application ne les aurait plus. La recherche accepte jusqu'à 20 résultats.
+- **Limite d'appels Spotify** : aucun nombre publié (fenêtre glissante de 30 secondes). 60 appels à la suite (31 s) sans refus. En cas de refus (code 429), Spotify dit combien de secondes attendre : le site attend, puis réessaie.
+- **Deezer depuis le navigateur** : l'API Deezer n'autorise pas les appels venant d'une autre page web, sauf au format JSONP (réponse chargée comme un petit script). Ce format fonctionne ; c'est lui que le site utilise.
+- **Pochette Deezer par titre et artiste de l'album** : le bon album arrive en premier sur les 3 essais, avant les éditions spéciales.
+
+### Lot 2b – Critères de fin (mesurés le 09/12/2026)
+
+`scripts/mesurer_catalogue.py`, sur le vrai historique Deezer de Jules (11 278 sons), après le passage de la file sur le top 500. Totaux seulement.
+
+- **Top 500 des sons** : 97,0 % du temps d'écoute reconnu (485 sons trouvés sur 500). Objectif : 95 %.
+- **Images du top 50** : artistes 50/50 (Spotify) ; sons 50/50 (47 Cover Art Archive, 2 Spotify, 1 Deezer) ; albums 50/50 (49 Cover Art Archive, 1 Deezer).
+- **Aucune donnée Deezer stockée** : 0 adresse d'image Deezer en base, colonnes photo et album Deezer supprimées.
+- **Cache Spotify** : une adresse de 31 jours est effacée par la purge du fil de fond.
+- **Deezer et Spotify coupés** : page Stats et images répondent, emplacements gris à la place.
+- **Vitesse de la file** : environ 8 sons par minute mesurés (un son à la fois), 2 par minute pendant un moment où MusicBrainz refusait 6 requêtes sur 8. Plafond : environ 2 requêtes MusicBrainz par son (recherche, puis fiche de chaque nouvel artiste) à une par seconde, soit 30 sons par minute au mieux. Le traitement de 4 sons à la fois et le rythme qui s'adapte aux refus (ajoutés le même jour) restent à mesurer. Un historique de 11 000 sons demande donc plusieurs heures ; les stats, elles, n'attendent pas.
