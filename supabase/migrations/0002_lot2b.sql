@@ -47,7 +47,7 @@ alter table public.sons_identifiants add constraint sons_identifiants_type_check
 
 create table public.file_catalogue (
     son_id bigint primary key references public.sons (id) on delete cascade,
-    priorite bigint not null default 0,          -- secondes d'écoute, tous imports confondus
+    priorite bigint not null default 0,          -- secondes d'écoute dans l'import qui l'a le plus écouté
     duree_reference_s integer,                   -- durée d'écoute qui revient le plus souvent
     ecoute_max_s integer,                        -- écoute la plus longue (règle de la longue traîne)
     nb_ecoutes integer not null default 0,       -- écoutes qui ont servi à ces deux durées

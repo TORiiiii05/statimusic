@@ -2,6 +2,11 @@
 
 ## Lot 2b – Catalogue et images (09/12/2026)
 
+Après relecture :
+- Fenêtre Deezer mise en quarantaine par le serveur (en-tête « sandbox », intégration réservée à nos pages), même ouverte directement ou intégrée par un autre site. Testé.
+- Images demandées par groupes de 50 : sur une longue liste, celles après la 60e seraient restées grises.
+- Commentaires alignés sur le code (priorité de la file) ; deux points notés pour le lot 3 (limite de demandes sur `/images`, demande abandonnée après 20 s).
+
 - Nouvelles sources du catalogue décidées (MusicBrainz, Cover Art Archive, Spotify, Deezer à l'affichage), à la place du préchargement Deezer contraire à ses conditions : `docs/architecture_v2.md`.
 - Recherche des artistes Spotify sans recherche par nom (option A) ; contact MusicBrainz = adresse du dépôt.
 - Vérifications : appels groupés Spotify encore permis pour l'application de Jules, pas de refus sur 60 appels à la suite ; Deezer appelable depuis le navigateur au format JSONP ; pochette Deezer de dernier recours par titre et artiste de l'album. Appels Deezer faits dans une fenêtre isolée (option B).

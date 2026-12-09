@@ -14,6 +14,7 @@
   const CADRE_DEEZER = script.dataset.cadreDeezer || null;
   const IMAGES_DEEZER = /^https:\/\/[a-z0-9-]+\.dzcdn\.net\//;
   const ATTENTE_GROUPE = 50; // ms : les emplacements visibles ensemble partent en une demande
+  const GROUPE = 50;         // éléments par demande au serveur (il en accepte 60 au plus)
 
   let enAttente = new Set();
   let minuterie = null;
@@ -75,11 +76,17 @@
 
   // ---------- demandes au serveur ----------
 
-  async function envoyer() {
+  function envoyer() {
     minuterie = null;
     const cles = [...enAttente];
     enAttente = new Set();
-    if (!cles.length) return;
+    // Par groupes de 50 : le serveur n'en traite pas plus par demande.
+    for (let debut = 0; debut < cles.length; debut += GROUPE) {
+      envoyerGroupe(cles.slice(debut, debut + GROUPE));
+    }
+  }
+
+  async function envoyerGroupe(cles) {
     let reponses;
     try {
       const reponse = await fetch(`${ADRESSE}?e=${encodeURIComponent(cles.join(","))}`,

@@ -3,6 +3,8 @@
 Catalogue et Spotify simulés : aucune connexion. Artistes et sons inventés.
 """
 
+import re
+
 import pytest
 
 from app import create_app
@@ -267,6 +269,18 @@ def test_route_images_sources_coupees():
     assert reponse.headers["Cache-Control"] == "no-store"   # le gris n'est pas gardé par le navigateur
 
 
+def test_cadre_deezer_mis_en_quarantaine_par_le_serveur():
+    """Même ouverte directement ou intégrée par un autre site, la fenêtre Deezer reste isolée."""
+    reponse = creer_client().get("/static/deezer/cadre.html")
+    assert reponse.status_code == 200
+    csp = reponse.headers["Content-Security-Policy"]
+    assert "sandbox allow-scripts;" in csp and "allow-same-origin" not in csp
+    assert "frame-ancestors 'self'" in csp and "default-src 'none'" in csp
+    assert reponse.headers["X-Frame-Options"] == "SAMEORIGIN"
+    # Les autres fichiers du site ne sont pas mis en quarantaine.
+    assert "Content-Security-Policy" not in creer_client().get("/static/js/images.js").headers
+
+
 def test_cadre_deezer_isole():
     """La fenêtre Deezer ne renvoie qu'une adresse ; la page la charge sans accès à elle-même."""
     from pathlib import Path
@@ -276,3 +290,6 @@ def test_cadre_deezer_isole():
         "sans allow-same-origin", "")
     assert "evenement.source !== cadre.contentWindow" in js
     assert "IMAGES_DEEZER.test(adresse)" in js
+    # Les demandes partent par groupes que le serveur accepte en entier.
+    groupe = int(re.search(r"const GROUPE = (\d+);", js).group(1))
+    assert groupe <= recherche.MAX_ELEMENTS

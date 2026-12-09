@@ -3,8 +3,8 @@
 Lancer depuis la racine du projet :
     .venv\\Scripts\\python scripts\\etat_file.py
 
-« Temps d'écoute » : la priorité de chaque son (ses secondes d'écoute, tous imports
-confondus) ; la part trouvée est celle du critère du lot 2b. La recherche elle-même
+« Temps d'écoute » : la priorité de chaque son (ses secondes d'écoute dans l'import
+qui l'a le plus écouté) ; la part trouvée est celle du critère du lot 2b. La recherche elle-même
 tourne dans le serveur (flask run), pas dans ce script.
 """
 
