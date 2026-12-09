@@ -1,0 +1,7 @@
+<!-- Supabase > Authentication > Emails > Change email address
+     Sujet : Confirme ta nouvelle adresse Statimusic
+     Envoyé à l'ancienne et à la nouvelle adresse : il faut cliquer sur les deux liens. -->
+<h2>Changement d'adresse</h2>
+<p>Tu as demandé à remplacer {{ .Email }} par {{ .NewEmail }} sur Statimusic. Clique ici pour confirmer :</p>
+<p><a href="{{ .SiteURL }}/confirmer?token_hash={{ .TokenHash }}&type=email_change">Confirmer le changement</a></p>
+<p>Si tu n'as rien demandé, ignore ce mail et change ton mot de passe par précaution.</p>

@@ -4,6 +4,9 @@ Deux écoutes sont des doublons si elles ont la même plateforme, le même insta
 (en UTC) et le même titre. Des plateformes différentes ne se comparent jamais.
 Comparer l'instant UTC, et pas l'heure affichée, garde les deux écoutes de
 la nuit du retour à l'heure d'hiver (02:30 vécu deux fois).
+
+Les écoutes déjà dans l'historique sont notées (`communes`) : l'import qui les
+contenait aussi est ajouté à leurs « autres imports » (voir parquet.py).
 """
 
 from collections.abc import Iterable
@@ -19,15 +22,21 @@ def cles(tableau: pd.DataFrame) -> Iterable[tuple]:
 
 class Dedoublonneur:
     def __init__(self, cles_existantes: Iterable[tuple] = ()):
-        self._vues = set(cles_existantes)
+        self._existantes = set(cles_existantes)
+        self._vues = set()
+        self.communes: set[tuple] = set()   # écoutes du fichier déjà dans l'historique
         self.retirees = 0
 
     def filtrer(self, morceau: pd.DataFrame) -> pd.DataFrame:
         garder = []
         for cle in cles(morceau):
-            nouvelle = cle not in self._vues
-            garder.append(nouvelle)
-            if nouvelle:
+            if cle in self._existantes:
+                self.communes.add(cle)
+                garder.append(False)
+            elif cle in self._vues:
+                garder.append(False)       # doublon à l'intérieur du fichier
+            else:
                 self._vues.add(cle)
+                garder.append(True)
         self.retirees += garder.count(False)
         return morceau[garder]

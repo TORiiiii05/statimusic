@@ -1,0 +1,32 @@
+{# Zone de dépôt et suivi de l'import (Importer, Mes imports). Script : js/envoi.js.
+   Deezer seulement jusqu'au lot 4 (Spotify, YouTube, YouTube Music). #}
+{% from 'partials/icones.html' import icone %}
+<form id="envoi" class="depot" novalidate>
+  {{ icone('envoi') }}
+  <label class="bouton bouton--principal">
+    Choisir mes fichiers
+    <input class="visuellement-cache" type="file" name="fichier" accept=".xlsx">
+  </label>
+  <p class="depot__formats">.xlsx</p>
+  <p class="depot__fichier" hidden></p>
+  {% if config.OUTILS_DEV %}
+    <label class="depot__case">
+      <input type="checkbox" name="faux_export">
+      <span>Outils de dev : faux export de test (ajoute « Ciel, Mon Mari » au catalogue)</span>
+    </label>
+  {% endif %}
+  <button class="bouton bouton--principal" type="submit" disabled>Lancer l'import</button>
+</form>
+
+<div id="suivi" class="suivi" hidden{% if reprendre %} data-reprendre="1"{% endif %}>
+  <h2 class="suivi__titre">Analyse de ton historique…</h2>
+  <div class="suivi__barre"><div class="suivi__rempli"></div></div>
+  <p class="suivi__texte" aria-live="polite"></p>
+  <p class="legende">Tu peux quitter la page, ça continue sans toi. Compte environ 2 minutes pour un gros historique.</p>
+  <p class="message-erreur" role="alert" hidden></p>
+  <a class="bouton bouton--principal" href="{{ url_for('pages.stats') }}" hidden>Voir mes stats</a>
+</div>
+<script src="{{ static_v('js/envoi.js') }}" defer
+        data-autorisation="{{ url_for('envoi.autorisation') }}"
+        data-lancer="{{ url_for('envoi.lancer') }}"
+        data-suivi="{{ url_for('envoi.suivi') }}"></script>

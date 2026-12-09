@@ -110,4 +110,5 @@ def _vers_tableau(paquet: list[tuple], import_id: str) -> pd.DataFrame:
     morceau["skip"] = ~morceau["valide"]
     morceau["mix"] = False
     morceau["import_id"] = import_id
+    morceau["autres_imports"] = ""
     return morceau[COLONNES]

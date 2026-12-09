@@ -1,5 +1,28 @@
 # Journal des changements
 
+## Lot 3 – Comptes (10/12/2026)
+
+Après relecture :
+- « Se déconnecter » déconnecte aussi les autres appareils : une copie du cookie ne sert plus.
+- Sessions Supabase ouvertes pour vérifier un mot de passe fermées aussitôt (plus d'accumulation dans Supabase Auth).
+- Compteurs anti-rafale : au-delà de 10 000 clés, les plus calmes sont oubliées (avant, rien n'était jamais effacé).
+
+Du lot :
+- `supabase/migrations/0003_lot3.sql` : table `utilisateurs` (fuseau, version de session, recalcul demandé), créée à l'inscription par Supabase, RLS (chacun lit sa ligne, seul le serveur écrit) ; nom du fichier dans `imports`.
+- Inscription avec e-mail confirmé, connexion par e-mail, prénom ou pseudo affiché (pas unique ; `0004_lot3_nom.sql` remplace l'identifiant du début du lot), page « Vérifie tes mails » qui retient l'adresse pour renvoyer le lien d'un clic, déconnexion, mot de passe oublié (`app/comptes/`). Liens des mails consommés seulement après un clic ; modèles des mails dans `supabase/mails/`.
+- Paramètres : prénom ou pseudo, e-mail (mot de passe redemandé, deux liens), mot de passe (autres appareils déconnectés), fuseau (stats recalculées), version « sans historique ». Lignes des lots suivants grisées.
+- Mes imports : cartes des imports, ajout d'un export, retrait d'un import avec confirmation dans la ligne. Recalcul en arrière-plan (`app/imports/recalcul.py`) ; un import retiré pendant son traitement s'arrête et efface ses fichiers.
+- Historique : chaque écoute garde aussi les autres imports qui la contenaient (option B). Retirer un vieil export garde les écoutes qu'un export plus récent contient aussi. Les historiques déjà enregistrés se relisent sans changement.
+- Suppression du compte : historique, exports, fichiers de travail, imports, résultats, puis compte Supabase Auth.
+- Importer provisoire (page d'arrivée d'un nouveau compte) ; la page de dev `/dev/import` est retirée. Exports rangés dans le dossier du compte.
+- Stats et `/images` réservées aux connectés, sur le compte connecté. `/images` limité à 60 demandes par minute et par personne, abandonné après 20 s (emplacements gris).
+- Sécurité : cookie de session Secure, HttpOnly, SameSite=Lax ; jeton anti-formulaire forgé (Flask-WTF) ; en-têtes de sécurité (CSP avec les sites d'images, interdiction d'intégrer nos pages, nosniff, Referrer-Policy) ; limites d'essais (connexion, mails, mot de passe).
+- Ménage horaire : exports abandonnés depuis plus de 24 h, fichiers restés d'un compte supprimé.
+- Connexion à Supabase en HTTP/1.1, partagée par tous les fils (`app/supabase_client.py`) : en HTTP/2, un import et le suivi de la page en même temps coupaient la connexion (RemoteProtocolError).
+- Suivi de l'import : quelques ratés tolérés avant d'afficher une erreur ; reprise du suivi en revenant sur Importer ou Mes imports ; éléments cachés vraiment cachés (règle `[hidden]`).
+- `scripts/verifier_rls.py` : vérification entre deux comptes temporaires (chacun ne lit que ses lignes, aucun fichier).
+- Tests : `tests/test_comptes.py`, `tests/test_recalcul.py` (Supabase Auth simulé, aucune vraie donnée).
+
 ## Lot 2b – Catalogue et images (09/12/2026)
 
 Après relecture :

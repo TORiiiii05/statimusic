@@ -1,0 +1,19 @@
+{# Importer, version provisoire (lot 3) : la page complète (tutos, compte démo,
+   plusieurs plateformes) arrive aux lots 4 et 6. #}
+{% extends 'comptes/page.html' %}
+{% from 'partials/icones.html' import icone %}
+
+{% block titre %}Importer – Statimusic{% endblock %}
+
+{% block header_droite %}
+  <nav class="header__droite">
+    <a class="header__icone" href="{{ url_for('parametres.index') }}" aria-label="Paramètres">{{ icone('parametres') }}</a>
+  </nav>
+{% endblock %}
+
+{% block contenu %}
+  <h1 class="titre-page">Importe ton historique</h1>
+  <p>Dépose ton fichier Deezer. Spotify, YouTube et YouTube Music arrivent bientôt.</p>
+  {% include 'partials/depot.html' %}
+  <p class="mention">Tes données servent uniquement à calculer tes stats. Elles ne sont jamais revendues. <a href="#">Politique de confidentialité</a></p>
+{% endblock %}

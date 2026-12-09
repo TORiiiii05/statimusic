@@ -102,9 +102,9 @@ Communs aux trois : flèche retour et pastille de la période en haut (tout l'hi
 ## Pages faites directement en numérique ✅ (02/12/2026)
 
 Rangée « Autres pages » du canvas. Contenu repris de l'arborescence ; les textes marqués (C) sont proposés par Claude et restent à relire.
-- **Connexion** : identifiant, mot de passe, « Mot de passe oublié ? », « Se connecter », « Créer un compte » en bas.
+- **Connexion** : e-mail, mot de passe, « Mot de passe oublié ? », « Se connecter », « Créer un compte » en bas.
 - **Mot de passe oublié** : e-mail, « Envoyer le lien » (C).
-- **Inscription** : identifiant, e-mail, mot de passe, fuseau horaire (Europe/Paris), ligne « En créant ton compte, tu acceptes la politique de confidentialité » (C), « Créer mon compte » → Importer.
+- **Inscription** : prénom ou pseudo (affiché sur le site, pas unique, jamais utilisé pour se connecter ; décidé le 10/12/2026), e-mail, mot de passe, fuseau horaire (Europe/Paris), ligne « En créant ton compte, tu acceptes la politique de confidentialité » (C), « Créer mon compte » → Importer.
 - **Jeux** : « Créer une partie », « Rejoindre avec un code », puis une carte par jeu (son roulette : image, description courte (C)) et « D'autres jeux arrivent bientôt » (C).
 - **Amis** : bloc « Invite tes amis » avec le lien et « Copier » ; demandes reçues (Accepter / Refuser) ; liste d'amis, retrait par le menu « ⋯ ».
 - **Profil d'un ami** : son prénom en titre, puis la mise en page de Stats générales avec ses données.

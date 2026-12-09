@@ -45,8 +45,77 @@ class BaseSupabase:
             if pris:
                 return pris[0]
 
-    def mettre_a_jour(self, import_id: str, champs: dict) -> None:
-        self.client.table("imports").update(champs).eq("id", import_id).execute()
+    def mettre_a_jour(self, import_id: str, champs: dict) -> bool:
+        return bool(self.client.table("imports").update(champs).eq("id", import_id).execute().data)
+
+    def fuseau(self, utilisateur_id: str) -> str:
+        from app.comptes.regles import FUSEAU_DEFAUT
+
+        lignes = (self.client.table("utilisateurs").select("fuseau")
+                  .eq("id", utilisateur_id).limit(1).execute().data)
+        return lignes[0]["fuseau"] if lignes else FUSEAU_DEFAUT
+
+    def utilisateur_existe(self, utilisateur_id: str) -> bool:
+        return bool(self.utilisateurs_existants([utilisateur_id]))
+
+    # Recalculs (app/imports/recalcul.py) -----------------------------------
+
+    def recalculs_demandes(self) -> list[dict]:
+        return (self.client.table("utilisateurs").select("id,fuseau,recalcul_demande")
+                .not_.is_("recalcul_demande", "null").order("recalcul_demande").limit(50).execute().data)
+
+    def ids_imports(self, utilisateur_id: str) -> set[str]:
+        lignes = self.client.table("imports").select("id").eq("utilisateur_id", utilisateur_id).execute().data
+        return {ligne["id"] for ligne in lignes}
+
+    def terminer_recalcul(self, utilisateur_id: str, demande: str) -> None:
+        (self.client.table("utilisateurs").update({"recalcul_demande": None})
+         .eq("id", utilisateur_id).eq("recalcul_demande", demande).execute())
+
+    def demander_recalcul(self, utilisateur_id: str) -> None:
+        (self.client.table("utilisateurs").update({"recalcul_demande": datetime.now(timezone.utc).isoformat()})
+         .eq("id", utilisateur_id).execute())
+
+    # Données d'un utilisateur (app/comptes/donnees.py) ----------------------
+
+    _COLONNES_IMPORT = ("id,plateforme,statut,etape,avancement,chemin_export,nom_fichier,"
+                        "premiere_ecoute,derniere_ecoute,erreur,cree_le")
+
+    def imports_utilisateur(self, utilisateur_id: str) -> list[dict]:
+        return (self.client.table("imports").select(self._COLONNES_IMPORT)
+                .eq("utilisateur_id", utilisateur_id).order("cree_le", desc=True).execute().data)
+
+    def import_de(self, utilisateur_id: str, import_id: str) -> dict | None:
+        lignes = (self.client.table("imports").select(self._COLONNES_IMPORT)
+                  .eq("utilisateur_id", utilisateur_id).eq("id", import_id).limit(1).execute().data)
+        return lignes[0] if lignes else None
+
+    def ajouter_import(self, utilisateur_id: str, plateforme: str, chemin_export: str, nom_fichier: str | None) -> dict:
+        return self.client.table("imports").insert({
+            "utilisateur_id": utilisateur_id, "plateforme": plateforme,
+            "chemin_export": chemin_export, "nom_fichier": nom_fichier,
+        }).execute().data[0]
+
+    def supprimer_import(self, utilisateur_id: str, import_id: str) -> dict | None:
+        lignes = (self.client.table("imports").delete()
+                  .eq("utilisateur_id", utilisateur_id).eq("id", import_id).execute().data)
+        return lignes[0] if lignes else None
+
+    def effacer_tables(self, utilisateur_id: str) -> None:
+        for table in ("imports", "classements", "resumes"):
+            self.client.table(table).delete().eq("utilisateur_id", utilisateur_id).execute()
+
+    def chemins_exports_attendus(self) -> set[str]:
+        lignes = (self.client.table("imports").select("chemin_export")
+                  .in_("statut", ["en_attente", "en_cours"]).execute().data)
+        return {ligne["chemin_export"] for ligne in lignes if ligne["chemin_export"]}
+
+    def utilisateurs_existants(self, ids: list[str]) -> set[str]:
+        trouves = set()
+        for paquet in _paquets(sorted(set(ids)), PAQUET_CLES):
+            lignes = self.client.table("utilisateurs").select("id").in_("id", paquet).execute().data
+            trouves |= {ligne["id"] for ligne in lignes}
+        return trouves
 
     def remplacer_resultats(self, utilisateur_id: str, resume: dict | None, classements: list[dict]) -> None:
         self.client.table("classements").delete().eq("utilisateur_id", utilisateur_id).execute()
@@ -84,6 +153,21 @@ class StockageSupabase:
     def effacer(self, espace: str, chemins: list[str]) -> None:
         for paquet in _paquets(chemins, PAQUET_CLES):
             self.client.storage.from_(espace).remove(paquet)
+
+    def lister(self, espace: str, dossier: str) -> list[dict]:
+        entrees, debut = [], 0
+        while True:   # par pages de 1 000
+            lot = self.client.storage.from_(espace).list(dossier or None, {"limit": 1000, "offset": debut})
+            for e in lot:
+                cree = e.get("created_at")
+                entrees.append({
+                    "nom": e["name"],
+                    "dossier": e.get("id") is None,   # un dossier n'a pas d'identifiant
+                    "cree_le": datetime.fromisoformat(cree) if cree else None,
+                })
+            if len(lot) < 1000:
+                return entrees
+            debut += 1000
 
 
 class MagasinSupabase:

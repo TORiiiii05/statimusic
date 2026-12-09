@@ -7,6 +7,7 @@ une erreur ordinaire, donc l'import reste « en_cours » et reprend au passage s
 
 import copy
 import io
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -20,6 +21,7 @@ from app.imports.traitement import ESPACE_EXPORTS, ESPACE_HISTORIQUES, traiter_s
 EXPORT = Path(__file__).parent / "donnees" / "export_deezer_test.xlsx"
 EXCEPTIONS = regles.ARTISTES_AVEC_VIRGULE | {"Ciel, Mon Mari"}
 UTILISATEUR = "utilisateur-test"
+DEBUT = datetime(2026, 12, 9, tzinfo=timezone.utc)   # horloge des simulations
 REGLAGES = {"taille_morceau": 10, "exceptions": EXCEPTIONS}  # 50 lignes → 5 morceaux
 
 
@@ -47,19 +49,34 @@ class Pannes:
 
 
 class BaseMemoire:
+    """Tables imports, utilisateurs, resumes et classements, en mémoire."""
+
     def __init__(self, pannes):
         self.pannes = pannes
         self.imports = {}
         self.resumes = {}
         self.classements = {}
+        self.utilisateurs = {UTILISATEUR: self.nouvel_utilisateur(UTILISATEUR, "testeur")}
+        self.numero = 0
+        self.horloge = 0
 
-    def creer_import(self, chemin_export, plateforme="deezer"):
-        numero = len(self.imports) + 1
-        import_id = f"import-{numero}"
+    @staticmethod
+    def nouvel_utilisateur(uid, nom, fuseau="Europe/Paris"):
+        return {"id": uid, "nom": nom, "fuseau": fuseau, "version_session": 1,
+                "recalcul_demande": None}
+
+    def _maintenant(self):
+        self.horloge += 1
+        return (DEBUT + timedelta(seconds=self.horloge)).isoformat()
+
+    def creer_import(self, chemin_export, plateforme="deezer", utilisateur=UTILISATEUR, nom_fichier=None):
+        self.numero += 1
+        import_id = f"import-{self.numero}"
         self.imports[import_id] = {
-            "id": import_id, "utilisateur_id": UTILISATEUR, "plateforme": plateforme,
+            "id": import_id, "utilisateur_id": utilisateur, "plateforme": plateforme,
             "statut": "en_attente", "etape": None, "avancement": {}, "chemin_export": chemin_export,
-            "cree_le": numero, "erreur": None,
+            "nom_fichier": nom_fichier, "premiere_ecoute": None, "derniere_ecoute": None,
+            "cree_le": self._maintenant(), "erreur": None,
         }
         return import_id
 
@@ -74,7 +91,66 @@ class BaseMemoire:
 
     def mettre_a_jour(self, import_id, champs):
         self.pannes.action()
+        if import_id not in self.imports:
+            return False
         self.imports[import_id].update(copy.deepcopy(champs))
+        return True
+
+    def fuseau(self, utilisateur_id):
+        return self.utilisateurs.get(utilisateur_id, {}).get("fuseau", "Europe/Paris")
+
+    def utilisateur_existe(self, utilisateur_id):
+        return utilisateur_id in self.utilisateurs
+
+    # Recalculs
+    def recalculs_demandes(self):
+        demandes = [u for u in self.utilisateurs.values() if u["recalcul_demande"]]
+        return [{k: u[k] for k in ("id", "fuseau", "recalcul_demande")}
+                for u in sorted(demandes, key=lambda u: u["recalcul_demande"])]
+
+    def ids_imports(self, utilisateur_id):
+        return {i for i, imp in self.imports.items() if imp["utilisateur_id"] == utilisateur_id}
+
+    def terminer_recalcul(self, utilisateur_id, demande):
+        u = self.utilisateurs.get(utilisateur_id)
+        if u and u["recalcul_demande"] == demande:
+            u["recalcul_demande"] = None
+
+    def demander_recalcul(self, utilisateur_id):
+        if utilisateur_id in self.utilisateurs:
+            self.utilisateurs[utilisateur_id]["recalcul_demande"] = self._maintenant()
+
+    # Données d'un utilisateur
+    def imports_utilisateur(self, utilisateur_id):
+        return [copy.deepcopy(i) for i in sorted(self.imports.values(), key=lambda i: i["cree_le"], reverse=True)
+                if i["utilisateur_id"] == utilisateur_id]
+
+    def import_de(self, utilisateur_id, import_id):
+        imp = self.imports.get(import_id)
+        return copy.deepcopy(imp) if imp and imp["utilisateur_id"] == utilisateur_id else None
+
+    def ajouter_import(self, utilisateur_id, plateforme, chemin_export, nom_fichier):
+        import_id = self.creer_import(chemin_export, plateforme, utilisateur_id, nom_fichier)
+        return copy.deepcopy(self.imports[import_id])
+
+    def supprimer_import(self, utilisateur_id, import_id):
+        imp = self.imports.get(import_id)
+        if not imp or imp["utilisateur_id"] != utilisateur_id:
+            return None
+        return self.imports.pop(import_id)
+
+    def effacer_tables(self, utilisateur_id):
+        for i in list(self.ids_imports(utilisateur_id)):
+            del self.imports[i]
+        self.resumes.pop(utilisateur_id, None)
+        self.classements.pop(utilisateur_id, None)
+
+    def chemins_exports_attendus(self):
+        return {i["chemin_export"] for i in self.imports.values()
+                if i["statut"] in ("en_attente", "en_cours") and i["chemin_export"]}
+
+    def utilisateurs_existants(self, ids):
+        return {i for i in ids if i in self.utilisateurs}
 
     def remplacer_resultats(self, utilisateur_id, resume, classements):
         self.pannes.action()
@@ -86,6 +162,7 @@ class StockageMemoire:
     def __init__(self, pannes):
         self.pannes = pannes
         self.fichiers = {}
+        self.dates = {}   # date de création, quand un test la fixe (sinon : maintenant)
 
     def telecharger(self, espace, chemin):
         return self.fichiers.get((espace, chemin))
@@ -98,6 +175,20 @@ class StockageMemoire:
         self.pannes.action()
         for chemin in chemins:
             self.fichiers.pop((espace, chemin), None)
+
+    def lister(self, espace, dossier):
+        prefixe = f"{dossier}/" if dossier else ""
+        entrees = {}
+        for (e, chemin) in self.fichiers:
+            if e != espace or not chemin.startswith(prefixe):
+                continue
+            nom, separateur, _ = chemin[len(prefixe):].partition("/")
+            if separateur:
+                entrees[nom] = {"nom": nom, "dossier": True, "cree_le": None}
+            else:
+                cree = self.dates.get((espace, chemin), datetime.now(timezone.utc))
+                entrees[nom] = {"nom": nom, "dossier": False, "cree_le": cree}
+        return list(entrees.values())
 
 
 class Site:
@@ -195,8 +286,8 @@ def test_coupures_a_repetition(reference):
     site = Site()
     site.envoyer()
     redemarrages = 0
-    # Coupure toutes les 4 actions : chaque étape avance en 3 actions au plus.
-    while not site.tourner(coupure_a=3):
+    # Coupure toutes les 5 actions : chaque étape avance en 4 actions au plus.
+    while not site.tourner(coupure_a=4):
         redemarrages += 1
         assert redemarrages < 100
     assert redemarrages > 5
@@ -236,8 +327,12 @@ def test_reimport_du_meme_fichier_ne_change_rien(reference):
     av = site.base.imports[second]["avancement"]
     assert (av["lues"], av["gardees"], av["doublons"]) == (50, 0, 50)
     assert av["catalogue"]["sons"] == 0
-    for partie in ("historique", "resume", "classements", "catalogue", "liens"):
+    for partie in ("resume", "classements", "catalogue", "liens"):
         assert apres[partie] == avant[partie], partie
+    # Mêmes écoutes, comptées une fois ; le second import s'ajoute à chacune (option B).
+    assert set(apres["historique"]["autres_imports"]) == {second}
+    apres["historique"]["autres_imports"] = avant["historique"]["autres_imports"]
+    assert apres["historique"] == avant["historique"]
 
 
 def test_un_import_a_la_fois_dans_l_ordre_d_arrivee():

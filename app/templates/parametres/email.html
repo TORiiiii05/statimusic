@@ -1,0 +1,17 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, champ, erreur_generale, barre_retour %}
+
+{% block titre %}E-mail – Statimusic{% endblock %}
+
+{% block contenu %}
+  {{ barre_retour(url_for('parametres.index'), 'Paramètres') }}
+  <h1 class="titre-page">E-mail</h1>
+  <p class="mention">On enverra un lien à ta nouvelle adresse et un à l'ancienne : l'adresse change quand tu as cliqué sur les deux.</p>
+  {{ erreur_generale(erreur) }}
+  <form class="formulaire" method="post" action="{{ url_for('parametres.email') }}" novalidate>
+    {{ jeton() }}
+    {{ champ('email', 'Nouvel e-mail', erreur, type='email', valeur=valeurs.email or '', autocomplete='email') }}
+    {{ champ('mdp', 'Ton mot de passe', erreur, type='password', autocomplete='current-password') }}
+    <button class="bouton bouton--principal" type="submit">Changer d'adresse</button>
+  </form>
+{% endblock %}

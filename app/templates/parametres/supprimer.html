@@ -1,0 +1,23 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, champ, erreur_generale, barre_retour %}
+
+{% block titre %}Supprimer ton compte – Statimusic{% endblock %}
+
+{% block contenu %}
+  {{ barre_retour(url_for('parametres.index'), 'Paramètres') }}
+  <h1 class="titre-page">Supprimer ton compte ?</h1>
+  <p>On efface pour de bon :</p>
+  <ul class="liste-effacee">
+    <li>ton compte (prénom ou pseudo, e-mail, mot de passe) ;</li>
+    <li>ton historique d'écoute et toutes tes stats ;</li>
+    <li>les fichiers que tu as importés.</li>
+  </ul>
+  <p class="mention">Tes exports restent chez toi, sur ton appareil : tu pourras les réimporter si tu reviens.</p>
+  {{ erreur_generale(erreur) }}
+  <form class="formulaire" method="post" action="{{ url_for('parametres.supprimer') }}" novalidate>
+    {{ jeton() }}
+    {{ champ('mdp', 'Ton mot de passe, pour confirmer', erreur, type='password', autocomplete='current-password') }}
+    <a class="bouton bouton--principal" href="{{ url_for('parametres.index') }}">Annuler</a>
+    <button class="bouton bouton--danger" type="submit">Supprimer définitivement</button>
+  </form>
+{% endblock %}

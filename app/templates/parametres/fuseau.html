@@ -1,0 +1,16 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, choix_fuseau, erreur_generale, barre_retour %}
+
+{% block titre %}Fuseau horaire – Statimusic{% endblock %}
+
+{% block contenu %}
+  {{ barre_retour(url_for('parametres.index'), 'Paramètres') }}
+  <h1 class="titre-page">Fuseau horaire</h1>
+  <p class="mention">Si tu le changes, tes stats sont recalculées (une minute ou deux).</p>
+  {{ erreur_generale(erreur) }}
+  <form class="formulaire" method="post" action="{{ url_for('parametres.fuseau') }}" novalidate>
+    {{ jeton() }}
+    {{ choix_fuseau(fuseaux, valeurs.fuseau, erreur) }}
+    <button class="bouton bouton--principal" type="submit">Enregistrer</button>
+  </form>
+{% endblock %}

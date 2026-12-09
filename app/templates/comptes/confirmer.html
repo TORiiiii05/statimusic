@@ -1,0 +1,23 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, erreur_generale %}
+
+{% block titre %}Confirmer – Statimusic{% endblock %}
+
+{% block contenu %}
+  {% if erreur %}
+    <h1 class="titre-page">Lien périmé</h1>
+    {{ erreur_generale(erreur) }}
+    <a class="bouton bouton--principal" href="{{ url_for('comptes.connexion') }}">Se connecter</a>
+    <a class="bouton bouton--secondaire" href="{{ url_for('comptes.verifie_tes_mails') }}">Recevoir un nouveau lien</a>
+  {% elif valeurs.attente %}
+    <h1 class="titre-page">Plus qu'un lien</h1>
+    <p class="intro">C'est noté pour cette adresse. Clique aussi sur le lien envoyé à ton autre adresse pour terminer le changement.</p>
+  {% else %}
+    <h1 class="titre-page">{% if valeurs.type_lien == 'email_change' %}Nouvelle adresse{% else %}Bienvenue{% endif %}</h1>
+    <p class="intro">Un clic pour confirmer ton adresse e-mail.</p>
+    <form method="post" action="{{ url_for('comptes.confirmer') }}">
+      {{ jeton() }}
+      <button class="bouton bouton--principal" type="submit">Confirmer mon adresse</button>
+    </form>
+  {% endif %}
+{% endblock %}

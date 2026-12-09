@@ -2,6 +2,12 @@
 
 Une ligne par écoute. Les dates sont gardées en UTC ; la conversion dans le
 fuseau de l'utilisateur se fait au moment des calculs.
+
+Imports d'une écoute (décidé le 09/12/2026, option B) : `import_id` est l'import qui
+l'a apportée ; `autres_imports` liste, séparés par des virgules, les imports suivants
+qui la contenaient aussi (écoute gardée une seule fois au dédoublonnage). Retirer un
+import ne retire une écoute que si aucun autre import ne la contenait.
+Les historiques écrits avant cette colonne se relisent avec « aucun autre import ».
 """
 
 from pathlib import Path
@@ -23,11 +29,14 @@ SCHEMA = pa.schema([
     ("skip", pa.bool_()),          # moins de 30 s
     ("mix", pa.bool_()),           # vidéo YouTube de plus de 10 min (jamais pour Deezer)
     ("import_id", pa.string()),
+    ("autres_imports", pa.string()),   # « id1,id2 », vide s'il n'y en a pas
 ])
 COLONNES = SCHEMA.names
 
 
 def vers_table(morceau: pd.DataFrame) -> pa.Table:
+    if "autres_imports" not in morceau:   # morceaux tout juste lus d'un export
+        morceau = morceau.assign(autres_imports="")
     return pa.Table.from_pandas(morceau[COLONNES], schema=SCHEMA, preserve_index=False)
 
 
@@ -58,5 +67,13 @@ class EcrivainHistorique:
 
 def lire(chemin, colonnes: list[str] | None = None) -> pd.DataFrame:
     """Relit l'historique ; « colonnes » limite la lecture à ce qui sert."""
-    table = pq.read_table(_source(chemin), columns=colonnes)
-    return table.to_pandas(types_mapper={pa.int64(): pd.Int64Dtype()}.get)
+    source = _source(chemin)
+    presentes = pq.read_schema(source).names
+    if hasattr(source, "seek"):
+        source.seek(0)
+    voulues = COLONNES if colonnes is None else colonnes
+    table = pq.read_table(source, columns=[c for c in voulues if c in presentes])
+    tableau = table.to_pandas(types_mapper={pa.int64(): pd.Int64Dtype()}.get)
+    if "autres_imports" in voulues and "autres_imports" not in presentes:
+        tableau["autres_imports"] = ""   # historique écrit avant la colonne
+    return tableau

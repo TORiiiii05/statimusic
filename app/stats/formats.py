@@ -32,3 +32,10 @@ def duree(secondes: float) -> str:
         minutes = reste // 60
         return f"{heures}{ESPACE}h" + (f"{ESPACE}{minutes:02d}" if minutes else "")
     return f"{nombre(heures)}{ESPACE}h"
+
+
+def date_courte(moment, fuseau: str = "Europe/Paris") -> str:
+    """Date et heure (avec fuseau) → « 02/02/2018 », le jour vu dans le fuseau de l'utilisateur."""
+    from zoneinfo import ZoneInfo
+
+    return moment.astimezone(ZoneInfo(fuseau)).strftime("%d/%m/%Y")

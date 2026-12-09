@@ -19,12 +19,15 @@
 ## Comptes (décidé le 06/12/2026)
 
 - Comptes gérés par **Supabase Auth**, à la place de Flask-Login (V1). Supabase reconnaît chaque joueur et applique des règles d'accès (par exemple : seuls les joueurs d'un salon lisent ses données). Il gère aussi le mot de passe oublié et le stockage sécurisé des mots de passe.
+- **Fait au lot 3 (09/12/2026)** : le serveur vérifie le mot de passe auprès de Supabase, puis garde seulement l'identifiant du compte dans le cookie de session signé de Flask (Secure, HttpOnly, SameSite=Lax, 30 jours). Le jeton Supabase ne va pas dans le navigateur ; au lot 8, les téléphones en auront besoin pour lire les salons directement (option D) : à prévoir alors. Une version de session dans la table utilisateurs déconnecte les autres appareils au changement de mot de passe, et aussi à la déconnexion (relecture du lot 3 : une copie du cookie ne sert plus après « Se déconnecter »). Les sessions Supabase ouvertes pour vérifier un mot de passe sont fermées aussitôt.
+- E-mail confirmé obligatoire à l'inscription (décidé le 09/12/2026). Connexion par e-mail seulement (décidé le 10/12/2026, à la place de « identifiant ou e-mail » : on oublie vite un identifiant). Un prénom ou pseudo, pas unique, sert seulement à l'affichage. La page « Vérifie tes mails » retient l'adresse dans le cookie de session jusqu'à la confirmation, pour renvoyer le lien d'un clic. Liens des mails vers `/confirmer`, consommés seulement après un clic sur un bouton (les logiciels qui analysent les liens des mails ne les consomment pas). Modèles des mails dans `supabase/mails/`.
+- Envoi des mails : Brevo, branché comme serveur d'envoi (SMTP) de Supabase (décidé le 09/12/2026). L'envoi intégré de Supabase ne sert qu'aux adresses de l'équipe du projet et n'autorise pas à modifier les mails.
 
 ## Où vivent les données (décidé le 06/12/2026)
 
 - **Historique brut** de chaque utilisateur : un fichier .parquet dans le stockage privé de Supabase, lisible seulement par le serveur.
 - **Résultats précalculés** : des tables Supabase, lues par les pages.
-- **Envoi d'un export** : directement du navigateur vers le stockage privé de Supabase, avec une autorisation d'envoi pour ce seul fichier. Supabase fixe sa durée à 2 heures, sans réglage possible (décidé le 06/12/2026 : accepté pour le lot 2, avec un emplacement impossible à deviner, sans écrasement et avec une taille maximale ; au lot 3, envoi avec la connexion de l'utilisateur, limité à son propre dossier). Le fichier ne passe pas par le serveur, ce qui évite la limite des 30 secondes.
+- **Envoi d'un export** : directement du navigateur vers le stockage privé de Supabase, avec une autorisation d'envoi pour ce seul fichier. Supabase fixe sa durée à 2 heures, sans réglage possible (décidé le 06/12/2026 : accepté pour le lot 2, avec un emplacement impossible à deviner, sans écrasement et avec une taille maximale). Décidé le 09/12/2026 (lot 3) : on garde cette autorisation plutôt que l'envoi avec la connexion de l'utilisateur, qui aurait donné son jeton Supabase au JavaScript de la page. Elle n'est donnée qu'à un compte connecté, pour un fichier rangé dans son propre dossier (`exports/<compte>/…`), et seul un fichier autorisé dans sa session peut être importé. Le fichier ne passe pas par le serveur, ce qui évite la limite des 30 secondes.
 
 ## Sources du catalogue (décidé le 07/12/2026, images le 09/12/2026)
 
@@ -82,13 +85,13 @@ Remplace la décision du 06/12/2026 (catalogue préchargé depuis l'API Deezer),
 **Identité d'un son** : chaque son regroupé (single, version album, remaster) a un **identifiant interne**. L'ISRC, l'identifiant MusicBrainz, l'identifiant Deezer, l'identifiant Spotify et l'identifiant de vidéo YouTube sont des identifiants parmi d'autres, rattachés au son. Cette règle remplace celle de la V1 (« l'ISRC identifie un son »).
 
 **1. Comptes et amis** (tables)
-- utilisateurs : compte Supabase Auth, identifiant, e-mail, fuseau horaire, filtres choisis, partage avec les amis, formule (prévu pour plus tard), date d'inscription.
+- utilisateurs : compte Supabase Auth, prénom ou pseudo (1 à 30 caractères, pas unique), fuseau horaire, filtres choisis (lot 5), partage avec les amis (lot 7), formule (prévu pour plus tard), date d'inscription, version de session, recalcul demandé. L'e-mail reste dans Supabase Auth, sans copie (décidé au lot 3 : une copie pourrait ne plus correspondre après un changement d'adresse).
 - amis : deux utilisateurs, statut (demande ou ami), date.
 - invitations : lien d'invitation de chaque utilisateur.
 
 **2. Imports et historique**
-- imports (table) : plateforme, période couverte, date, statut, avancement. La période couverte (première et dernière écoute du fichier) sert seulement à l'affichage dans Mes imports, jamais aux calculs.
-- historique (fichier .parquet privé, un par utilisateur) : une ligne par écoute avec date et heure, plateforme, son reconnu ou non, titre et artiste d'origine, secondes écoutées, écoute valide, skip, mix, import d'origine.
+- imports (table) : plateforme, nom du fichier, période couverte, date, statut, avancement. La période couverte (première et dernière écoute du fichier) sert seulement à l'affichage dans Mes imports, jamais aux calculs.
+- historique (fichier .parquet privé, un par utilisateur) : une ligne par écoute avec date et heure, plateforme, son reconnu ou non, titre et artiste d'origine, secondes écoutées, écoute valide, skip, mix, import d'origine, autres imports qui la contenaient.
 - Le dédoublonnage ne compare que des écoutes d'une même plateforme (plateforme + date et heure + titre). Des plateformes utilisées en même temps ne se gênent pas.
 
 **3. Catalogue commun** (tables, partagées, rien de personnel)
@@ -119,7 +122,9 @@ Remplace la décision du 06/12/2026 (catalogue préchargé depuis l'API Deezer),
 
 **Compte démo** : mêmes tables, avec un utilisateur spécial et des amis bots.
 
-**Suppression d'un compte (RGPD)** : effacement de son fichier d'historique, de ses lignes dans les familles 1, 2, 4 et 5, et de ses amitiés. Le catalogue commun reste.
+**Suppression d'un compte (RGPD)** : effacement de son fichier d'historique, de ses lignes dans les familles 1, 2, 4 et 5, et de ses amitiés. Le catalogue commun reste. Fait au lot 3 (`app/comptes/donnees.py`) : historique, exports envoyés, fichiers de travail, imports, résultats, puis compte Supabase Auth et ligne utilisateurs ; amitiés et jeux à y ajouter aux lots 7 et 8. Un ménage horaire efface les exports abandonnés (plus de 24 h sans import) et les fichiers restés d'un compte supprimé pendant un import.
+
+**Retrait d'un import et changement de fuseau (lot 3)** : recalcul en arrière-plan. Chaque écoute garde son import d'origine et la liste des autres imports qui la contenaient aussi (décidé le 09/12/2026, option B : sinon, retirer un vieil export ferait perdre les écoutes qu'un export plus récent contenait aussi, puisque le dédoublonnage n'en garde qu'un exemplaire). Au recalcul, une écoute reste tant qu'un de ses imports existe, puis la vue par défaut est recalculée dans le fuseau de l'utilisateur. Les anciennes stats restent affichées pendant ce temps.
 
 ## Mesures restantes
 
