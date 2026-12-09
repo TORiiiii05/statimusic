@@ -10,6 +10,8 @@
 - `supabase/migrations/0002_lot2b.sql` : plus de photo ni d'identifiant d'album Deezer dans le catalogue ; identifiants MusicBrainz et Spotify ; file d'attente du catalogue et cache Spotify, réservés au serveur (RLS, aucune lecture par le navigateur).
 - `scripts/precharger_catalogue.py` retiré ; `scripts/effacer_donnees_test.py` vide aussi le cache Spotify ; `scripts/verifier_rls.py` vérifie les deux nouvelles tables.
 - Page Stats : photos d'artistes plus lues dans le catalogue (emplacement gris jusqu'à l'étape des images).
+- Recherche MusicBrainz (`app/catalogue/`) : règles de correspondance mesurées le 07/12 (ISRC, titre identique, longue traîne, titre approché ; lives et remix jamais pris pour l'original), choix de la fiche et de l'album (l'original plutôt qu'une compilation), pochette Cover Art Archive (adresse seulement), identifiants Spotify et Deezer des artistes ; une requête par seconde, nouvel essai après un refus. 43 tests sans connexion.
+- `scripts/chercher_son.py` : cherche un son dans MusicBrainz sans rien écrire dans la base.
 
 ## Lot 2 – Tranche verticale Deezer → stats (06/12/2026)
 

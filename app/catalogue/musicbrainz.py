@@ -1,0 +1,139 @@
+"""Appels à MusicBrainz et à Cover Art Archive.
+
+- MusicBrainz : données principales sous licence CC0 (stockage et réutilisation libres).
+  Une requête par seconde au plus ; un contact dans chaque requête (adresse du dépôt,
+  pas d'e-mail, décidé le 09/12/2026). MusicBrainz refuse parfois une requête (503)
+  même à ce rythme : on attend un peu plus, puis on réessaie.
+- Cover Art Archive : seule l'adresse de la pochette est gardée, jamais l'image.
+
+Aucune donnée personnelle n'est envoyée : seulement un titre, un artiste ou un ISRC.
+"""
+
+import logging
+import re
+import threading
+import time
+
+import requests
+
+from app.catalogue import correspondance
+from app.catalogue.correspondance import SonACherche, Trouvaille
+
+journal = logging.getLogger(__name__)
+
+API = "https://musicbrainz.org/ws/2"
+POCHETTES = "https://coverartarchive.org"
+AGENT = "Statimusic/2.0 ( https://github.com/TORiiiii05/statimusic )"
+INTERVALLE = 1.0          # secondes entre deux requêtes MusicBrainz
+ESSAIS = 5                # refus temporaires avant d'abandonner
+DELAI = 15                # secondes d'attente d'une réponse
+RESULTATS = 50            # enregistrements demandés par recherche : un son connu a
+                          # souvent des dizaines de fiches (lives, compilations…)
+TAILLE_POCHETTE = 500     # pixels : nette sur les écrans haute densité
+
+_SPOTIFY_ARTISTE = re.compile(r"open\.spotify\.com/artist/([A-Za-z0-9]{22})")
+_DEEZER_ARTISTE = re.compile(r"deezer\.com/(?:[a-z]{2}/)?artist/(\d+)")
+
+
+class MusicBrainzIndisponible(Exception):
+    """MusicBrainz ne répond pas après plusieurs essais : le son sera recherché plus tard."""
+
+
+class ClientMusicBrainz:
+    def __init__(self, session=None, attendre=time.sleep, horloge=time.monotonic):
+        self.session = session or requests.Session()
+        self.attendre = attendre
+        self.horloge = horloge
+        self._verrou = threading.Lock()
+        self._dernier = None
+
+    # ---------- appels ----------
+
+    def _patienter(self, minimum: float) -> None:
+        if self._dernier is not None:
+            reste = self._dernier + minimum - self.horloge()
+            if reste > 0:
+                self.attendre(reste)
+        self._dernier = self.horloge()
+
+    def _get(self, chemin: str, params: dict) -> dict | None:
+        """Réponse JSON, None si MusicBrainz ne connaît pas l'élément (404)."""
+        with self._verrou:
+            for essai in range(ESSAIS):
+                self._patienter(INTERVALLE * (essai + 1))
+                try:
+                    reponse = self.session.get(
+                        f"{API}{chemin}", params={**params, "fmt": "json"},
+                        headers={"User-Agent": AGENT, "Accept": "application/json"}, timeout=DELAI)
+                except requests.RequestException as erreur:
+                    journal.warning("MusicBrainz injoignable (%s), essai %d", type(erreur).__name__, essai + 1)
+                    continue
+                if reponse.status_code == 200:
+                    return reponse.json()
+                if reponse.status_code == 404:
+                    return None
+                if reponse.status_code not in (429, 500, 502, 503, 504):
+                    reponse.raise_for_status()
+            raise MusicBrainzIndisponible()
+
+    def chercher_par_isrc(self, isrc: str) -> list[dict]:
+        if not re.fullmatch(r"[A-Za-z0-9]{12}", isrc or ""):
+            return []
+        donnees = self._get("/recording", {"query": f"isrc:{isrc}", "limit": RESULTATS})
+        return (donnees or {}).get("recordings") or []
+
+    def chercher_par_titre(self, titre: str, artiste: str) -> list[dict]:
+        if not titre.strip() or not artiste.strip():
+            return []
+        requete = f'recording:"{_echapper(titre)}" AND artist:"{_echapper(artiste)}"'
+        donnees = self._get("/recording", {"query": requete, "limit": RESULTATS})
+        return (donnees or {}).get("recordings") or []
+
+    def identifiants_artiste(self, mbid: str) -> tuple[str | None, int | None]:
+        """(identifiant Spotify, identifiant Deezer) d'après les liens de la fiche MusicBrainz."""
+        donnees = self._get(f"/artist/{mbid}", {"inc": "url-rels"}) or {}
+        spotify, deezer = set(), set()
+        for relation in donnees.get("relations") or []:
+            adresse = (relation.get("url") or {}).get("resource") or ""
+            if m := _SPOTIFY_ARTISTE.search(adresse):
+                spotify.add(m.group(1))
+            if m := _DEEZER_ARTISTE.search(adresse):
+                deezer.add(int(m.group(1)))
+        # Plusieurs liens : on n'en garde qu'un. Spotify : un seul sûr, sinon aucun.
+        # Deezer : le plus ancien (identifiant le plus petit), en général la page principale.
+        return (spotify.pop() if len(spotify) == 1 else None), (min(deezer) if deezer else None)
+
+    def pochette(self, sortie: correspondance.SortieMB | None) -> str | None:
+        """Adresse de la pochette Cover Art Archive : celle de la sortie, sinon celle
+        de l'album toutes éditions confondues. Rien n'est téléchargé : on lit seulement
+        si Cover Art Archive renvoie vers une image."""
+        if sortie is None:
+            return None
+        chemins = [f"release/{sortie.id}"] + ([f"release-group/{sortie.groupe_id}"] if sortie.groupe_id else [])
+        for chemin in chemins:
+            adresse = f"{POCHETTES}/{chemin}/front-{TAILLE_POCHETTE}"
+            try:
+                reponse = self.session.get(adresse, headers={"User-Agent": AGENT}, timeout=DELAI,
+                                           allow_redirects=False)
+            except requests.RequestException:
+                return None
+            if reponse.status_code in (301, 302, 303, 307, 308):
+                return adresse
+        return None
+
+    # ---------- recherche d'un son ----------
+
+    def chercher(self, son: SonACherche) -> Trouvaille | None:
+        """Par ISRC d'abord (un à un, jusqu'au premier trouvé), puis par titre et artiste."""
+        for isrc in son.isrcs:
+            trouves = self.chercher_par_isrc(isrc)
+            if trouves:
+                return correspondance.choisir(son, trouves, [])
+        if not son.artistes:
+            return None
+        return correspondance.choisir(son, [], self.chercher_par_titre(son.titre, son.artistes[0]))
+
+
+def _echapper(texte: str) -> str:
+    """Le texte reste une simple phrase dans la recherche MusicBrainz (syntaxe Lucene)."""
+    return re.sub(r'([\\"])', r"\\\1", texte.strip())
