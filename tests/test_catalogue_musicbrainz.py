@@ -250,11 +250,34 @@ def test_une_requete_par_seconde_au_plus():
     assert horloge.attentes == [1.0, 1.0]
 
 
-def test_refus_temporaire_on_attend_plus_puis_on_reessaie():
-    mb, session, horloge = client([Reponse(503), Reponse(503), Reponse(200, {"recordings": [{"id": "r"}]})])
+def test_refus_temporaire_on_ralentit_puis_on_reaccelere():
+    mb, session, horloge = client([Reponse(503), Reponse(503), Reponse(200, {"recordings": [{"id": "r"}]}),
+                                   Reponse(200, {"recordings": []})])
     assert mb.chercher_par_isrc("FRAB12100001") == [{"id": "r"}]
     assert len(session.appels) == 3
-    assert horloge.attentes == [2.0, 3.0]
+    assert horloge.attentes == [1.5, 2.0]          # + 0,5 s par refus
+    mb.chercher_par_isrc("FRAB12100001")
+    assert horloge.attentes[-1] == 1.9             # - 0,1 s par requête acceptée
+
+
+def test_jamais_plus_lent_que_3_s_ni_plus_rapide_que_1_s():
+    mb, _, horloge = client([Reponse(503)] * 5 + [Reponse(503)] * 5)
+    for _ in range(2):
+        with pytest.raises(MusicBrainzIndisponible):
+            mb.chercher_par_isrc("FRAB12100001")
+    assert max(horloge.attentes) == 3.0
+    mb, _, horloge = client([Reponse(200, {"recordings": []})] * 4)
+    for _ in range(4):
+        mb.chercher_par_isrc("FRAB12100001")
+    assert horloge.attentes == [1.0, 1.0, 1.0]
+
+
+def test_fiche_d_un_artiste_lue_une_seule_fois():
+    liens = {"relations": [{"url": {"resource": "https://www.deezer.com/artist/27"}}]}
+    mb, session, _ = client([Reponse(200, liens)])
+    assert mb.identifiants_artiste("a-1") == (None, 27)
+    assert mb.identifiants_artiste("a-1") == (None, 27)
+    assert len(session.appels) == 1
 
 
 def test_musicbrainz_indisponible_apres_5_refus():

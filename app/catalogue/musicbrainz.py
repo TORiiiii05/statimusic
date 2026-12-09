@@ -24,7 +24,9 @@ journal = logging.getLogger(__name__)
 API = "https://musicbrainz.org/ws/2"
 POCHETTES = "https://coverartarchive.org"
 AGENT = "Statimusic/2.0 ( https://github.com/TORiiiii05/statimusic )"
-INTERVALLE = 1.0          # secondes entre deux requêtes MusicBrainz
+INTERVALLE = 1.0          # secondes entre deux requêtes MusicBrainz (leur règle)
+INTERVALLE_MAX = 3.0      # après des refus, on ralentit jusqu'à une requête toutes les 3 s
+RALENTI_PAS = 0.5         # + 0,5 s par refus ; - 0,1 s par requête acceptée
 ESSAIS = 5                # refus temporaires avant d'abandonner
 DELAI = 15                # secondes d'attente d'une réponse
 RESULTATS = 50            # enregistrements demandés par recherche : un son connu a
@@ -46,6 +48,10 @@ class ClientMusicBrainz:
         self.horloge = horloge
         self._verrou = threading.Lock()
         self._dernier = None
+        self._intervalle = INTERVALLE   # grandit après un refus, redescend doucement ensuite
+        self._artistes: dict[str, tuple] = {}   # fiches déjà lues : une seule requête par artiste
+        self._verrous_artistes: dict[str, threading.Lock] = {}
+        self._verrou_artistes = threading.Lock()
 
     # ---------- appels ----------
 
@@ -60,7 +66,7 @@ class ClientMusicBrainz:
         """Réponse JSON, None si MusicBrainz ne connaît pas l'élément (404)."""
         with self._verrou:
             for essai in range(ESSAIS):
-                self._patienter(INTERVALLE * (essai + 1))
+                self._patienter(self._intervalle)
                 try:
                     reponse = self.session.get(
                         f"{API}{chemin}", params={**params, "fmt": "json"},
@@ -68,12 +74,14 @@ class ClientMusicBrainz:
                 except requests.RequestException as erreur:
                     journal.warning("MusicBrainz injoignable (%s), essai %d", type(erreur).__name__, essai + 1)
                     continue
-                if reponse.status_code == 200:
-                    return reponse.json()
-                if reponse.status_code == 404:
-                    return None
+                if reponse.status_code in (200, 404):
+                    # Accepté : on réaccélère doucement, sans descendre sous une requête par seconde.
+                    self._intervalle = max(INTERVALLE, self._intervalle - RALENTI_PAS / 5)
+                    return reponse.json() if reponse.status_code == 200 else None
                 if reponse.status_code not in (429, 500, 502, 503, 504):
                     reponse.raise_for_status()
+                # Refusé : on ralentit (insister ferait refuser encore plus).
+                self._intervalle = min(INTERVALLE_MAX, self._intervalle + RALENTI_PAS)
             raise MusicBrainzIndisponible()
 
     def chercher_par_isrc(self, isrc: str) -> list[dict]:
@@ -90,7 +98,17 @@ class ClientMusicBrainz:
         return (donnees or {}).get("recordings") or []
 
     def identifiants_artiste(self, mbid: str) -> tuple[str | None, int | None]:
-        """(identifiant Spotify, identifiant Deezer) d'après les liens de la fiche MusicBrainz."""
+        """(identifiant Spotify, identifiant Deezer) d'après les liens de la fiche MusicBrainz.
+
+        Une seule requête par artiste, même si plusieurs sons traités en même temps le demandent."""
+        with self._verrou_artistes:
+            verrou = self._verrous_artistes.setdefault(mbid, threading.Lock())
+        with verrou:
+            if mbid not in self._artistes:
+                self._artistes[mbid] = self._lire_identifiants(mbid)
+            return self._artistes[mbid]
+
+    def _lire_identifiants(self, mbid: str) -> tuple[str | None, int | None]:
         donnees = self._get(f"/artist/{mbid}", {"inc": "url-rels"}) or {}
         spotify, deezer = set(), set()
         for relation in donnees.get("relations") or []:

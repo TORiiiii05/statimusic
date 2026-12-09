@@ -1,6 +1,6 @@
 # Journal des changements
 
-## Lot 2b – Catalogue et images (en cours)
+## Lot 2b – Catalogue et images (09/12/2026)
 
 - Nouvelles sources du catalogue décidées (MusicBrainz, Cover Art Archive, Spotify, Deezer à l'affichage), à la place du préchargement Deezer contraire à ses conditions : `docs/architecture_v2.md`.
 - Recherche des artistes Spotify sans recherche par nom (option A) ; contact MusicBrainz = adresse du dépôt.
@@ -17,6 +17,8 @@
 - Images à l'affichage (`app/images/`, `/images`, `static/js/images.js`) : pochettes Cover Art Archive, puis Spotify, puis Deezer ; photos d'artistes Spotify (identifiant MusicBrainz, sinon option A par ISRC), puis Deezer. Cache Spotify de 30 jours, effacé par le fil de fond. Deezer appelé par le navigateur dans une fenêtre isolée (`static/deezer/cadre.html`). Images demandées seulement pour les éléments visibles, apparition en fondu. Réglages `IMAGES_SPOTIFY` et `IMAGES_DEEZER` pour couper chaque source. 20 tests.
 - Réponse de `/images` gardée par le navigateur seulement si toutes les images sont trouvées (sinon redemandée à la page suivante).
 - Podiums : nom sur une seule ligne, coupé par « … » s'il est trop long (nom complet au survol).
+- File du catalogue plus rapide : 4 sons traités en même temps, MusicBrainz toujours à une requête par seconde ; rythme qui ralentit après un refus de MusicBrainz et réaccélère ensuite ; fiche d'un artiste demandée une seule fois.
+- `scripts/mesurer_catalogue.py` : mesure de fin du lot 2b (totaux seulement). Résultats : 97,0 % du temps d'écoute du top 500 reconnu, images pour tout le top 50 (artistes, sons, albums), aucune donnée Deezer stockée, purge Spotify vérifiée, site utilisable sans Spotify ni Deezer.
 
 ## Lot 2 – Tranche verticale Deezer → stats (06/12/2026)
 

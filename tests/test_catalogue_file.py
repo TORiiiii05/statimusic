@@ -170,8 +170,21 @@ def test_un_son_trouve_est_range_dans_le_catalogue():
 def test_les_plus_ecoutes_d_abord():
     m, _ = catalogue_simule()
     chercheur = ChercheurSimule({})
-    file.traiter_file(m, chercheur)
+    file.traiter_file(m, chercheur, ouvriers=1)
     assert [s.titre for s in chercheur.cherches] == ["Néons", "Marée"]
+
+
+def test_plusieurs_sons_en_meme_temps_chacun_une_seule_fois():
+    m = MagasinMemoire()
+    m.creer("sons", [{"cle": f"son {i}|x", "titre": f"Son {i}", "artiste_principal": "X"} for i in range(45)])
+    m.file_ecrire([{"son_id": l["id"], "priorite": l["id"], "duree_reference_s": 200, "ecoute_max_s": 200,
+                    "nb_ecoutes": 2, "statut": "en_attente", "tentatives": 0} for l in m.tables["sons"].values()])
+    chercheur = ChercheurSimule({})
+    bilan = file.Bilan()
+    assert file.traiter_file(m, chercheur, bilan=bilan, ouvriers=4) is False
+    assert sorted(s.titre for s in chercheur.cherches) == sorted(f"Son {i}" for i in range(45))
+    assert bilan.introuvables == 45
+    assert all(l["statut"] == "introuvable" for l in m.file.values())
 
 
 def test_un_autre_album_ne_donne_pas_sa_pochette_a_celui_de_l_historique():
@@ -224,7 +237,7 @@ def test_erreur_inattendue_trois_essais_puis_mis_de_cote():
 def test_un_import_qui_arrive_arrete_la_file():
     m, ids = catalogue_simule()
     chercheur = ChercheurSimule({})
-    assert file.traiter_file(m, chercheur, arreter=lambda: len(chercheur.cherches) == 1) is True
+    assert file.traiter_file(m, chercheur, arreter=lambda: len(chercheur.cherches) == 1, ouvriers=1) is True
     assert m.file[ids["maree"]]["statut"] == "en_attente"   # reprendra au tour suivant
 
 

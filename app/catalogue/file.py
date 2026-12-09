@@ -10,6 +10,8 @@
 """
 
 import logging
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
@@ -25,6 +27,7 @@ journal = logging.getLogger(__name__)
 
 PAQUET = 20            # sons pris dans la file à la fois
 TENTATIVES_MAX = 3     # erreurs inattendues sur un son avant de le laisser de côté
+OUVRIERS = 4           # sons traités en même temps (MusicBrainz reste à une requête par seconde)
 _CHAMPS_DUREES = ("duree_reference_s", "ecoute_max_s", "nb_ecoutes")
 
 
@@ -104,39 +107,58 @@ class Bilan:
 
 
 def traiter_file(magasin: MagasinFile, chercheur: ChercheurSons, arreter=lambda: False,
-                 limite: int | None = None, bilan: Bilan | None = None) -> bool:
+                 limite: int | None = None, bilan: Bilan | None = None, ouvriers: int = OUVRIERS) -> bool:
     """Traite la file jusqu'à ce qu'elle soit vide, qu'un import arrive (arreter())
     ou que MusicBrainz ne réponde plus. Renvoie True s'il reste des sons à traiter
-    tout de suite, False s'il faut attendre (file vide ou MusicBrainz indisponible)."""
+    tout de suite, False s'il faut attendre (file vide ou MusicBrainz indisponible).
+
+    Plusieurs sons sont traités en même temps : le client MusicBrainz espace toujours
+    ses requêtes d'une seconde (pour tous les sons réunis), mais pendant ce temps les
+    lectures et écritures Supabase et les vérifications Cover Art Archive des autres
+    sons avancent. La vitesse ne dépend alors presque plus que de MusicBrainz.
+    """
     bilan = bilan if bilan is not None else Bilan()
-    traites = 0
-    while True:
-        lignes = magasin.file_prochains(PAQUET)
-        if not lignes:
-            return False
-        for ligne in lignes:
-            if arreter() or (limite is not None and traites >= limite):
-                return True
-            traites += 1
-            try:
-                trouve = chercher_un(magasin, chercheur, ligne)
-            except MusicBrainzIndisponible:
-                journal.warning("MusicBrainz indisponible : la file reprendra plus tard")
-                return False
-            except Exception as erreur:  # noqa: BLE001 – un son ne doit pas bloquer la file
-                # Seulement le type d'erreur : son message pourrait contenir un titre.
-                journal.error("file du catalogue : son %s en échec (%s)", ligne["son_id"], type(erreur).__name__)
-                tentatives = ligne.get("tentatives", 0) + 1
-                magasin.file_noter(ligne["son_id"], {
-                    "tentatives": tentatives,
-                    "statut": "erreur" if tentatives >= TENTATIVES_MAX else "en_attente",
-                })
+    verrou = threading.Lock()
+    etat = {"traites": 0, "indisponible": False}
+
+    def un_son(ligne: dict) -> None:
+        with verrou:
+            if etat["indisponible"] or arreter() or (limite is not None and etat["traites"] >= limite):
+                return
+            etat["traites"] += 1
+        try:
+            trouve = chercher_un(magasin, chercheur, ligne)
+        except MusicBrainzIndisponible:
+            etat["indisponible"] = True
+            return
+        except Exception as erreur:  # noqa: BLE001 – un son ne doit pas bloquer la file
+            # Seulement le type d'erreur : son message pourrait contenir un titre.
+            journal.error("file du catalogue : son %s en échec (%s)", ligne["son_id"], type(erreur).__name__)
+            tentatives = ligne.get("tentatives", 0) + 1
+            magasin.file_noter(ligne["son_id"], {
+                "tentatives": tentatives,
+                "statut": "erreur" if tentatives >= TENTATIVES_MAX else "en_attente",
+            })
+            with verrou:
                 bilan.erreurs += 1
-                continue
+            return
+        with verrou:
             if trouve:
                 bilan.trouves += 1
             else:
                 bilan.introuvables += 1
+
+    with ThreadPoolExecutor(max_workers=ouvriers, thread_name_prefix="file-catalogue") as groupe:
+        while True:
+            if arreter() or (limite is not None and etat["traites"] >= limite):
+                return True
+            lignes = magasin.file_prochains(PAQUET)
+            if not lignes:
+                return False
+            list(groupe.map(un_son, lignes))
+            if etat["indisponible"]:
+                journal.warning("MusicBrainz indisponible : la file reprendra plus tard")
+                return False
 
 
 def _maintenant() -> str:
