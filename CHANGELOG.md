@@ -1,5 +1,13 @@
 # Journal des changements
 
+## Lot 2b – Catalogue et images (en cours)
+
+- Nouvelles sources du catalogue décidées (MusicBrainz, Cover Art Archive, Spotify, Deezer à l'affichage), à la place du préchargement Deezer contraire à ses conditions : `docs/architecture_v2.md`.
+- Recherche des artistes Spotify sans recherche par nom (option A) ; contact MusicBrainz = adresse du dépôt.
+- Vérifications : appels groupés Spotify encore permis pour l'application de Jules, pas de refus sur 60 appels à la suite ; Deezer appelable depuis le navigateur au format JSONP ; pochette Deezer de dernier recours par titre et artiste de l'album. Appels Deezer faits dans une fenêtre isolée (option B).
+- `.env.example` : `SPOTIFY_CLIENT_ID` et `SPOTIFY_CLIENT_SECRET`.
+- Points reportés des relectures : 4 lignes du lot 2 remises.
+
 ## Lot 2 – Tranche verticale Deezer → stats (06/12/2026)
 
 - Faux export Deezer au vrai format (`tests/donnees/export_deezer_test.xlsx`, 50 lignes inventées) et son script de fabrication, avec les cas piégeux : skips, limite des 30 s, featurings, virgule dans un nom d'artiste, doublon, versions d'un même son, changements d'heure.

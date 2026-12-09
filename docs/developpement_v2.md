@@ -23,13 +23,14 @@
 | # | Lot | Contenu | Critère de fin | Statut |
 |---|---|---|---|---|
 | 1 | Fondations | Ancien code retiré de `main` (gardé dans `archive-v1`). Structure Flask, `requirements.txt`, configuration par variables d'environnement, `.env.example`, `.gitignore`. Connexion au projet Supabase V2 (région européenne). Variables CSS de `design_v2.md`, polices, gabarit de base, page provisoire. pytest et un premier test. GitHub Actions lance les tests à chaque demande de fusion. `CHANGELOG.md`, `README.md` | La page provisoire s'affiche en local avec les couleurs et typos du design ; les tests passent sur GitHub | Fait (06/12/2026) |
-| 2 | Tranche verticale Deezer → stats | Envoi d'un export Deezer vers le stockage privé, import en arrière-plan par morceaux avec reprise après coupure, catalogue commun et identifiant interne des sons, historique .parquet, précalcul de la vue par défaut, page Stats générales basique. Utilisateur de test créé à la main dans Supabase (les comptes arrivent au lot 3). Règles d'accès (RLS) sur chaque table créée. Données de test : un petit export Deezer inventé (une cinquantaine d'écoutes avec les cas piégeux, valeurs attendues calculées à la main) dans le dépôt ; l'historique complet de Jules reste en local, jamais sur GitHub, et sert seulement aux mesures de mémoire et de vitesse | Les chiffres du fichier de test égalent les valeurs attendues ; vue par défaut en moins d'1 s ; un historique complet s'importe sans dépasser 512 Mo ; un import coupé reprend | Fait (06/12/2026) |
+| 2 | Tranche verticale Deezer → stats | Envoi d'un export Deezer vers le stockage privé, import en arrière-plan par morceaux avec reprise après coupure, catalogue commun et identifiant interne des sons, historique .parquet, précalcul de la vue par défaut, page Stats générales basique. Utilisateur de test créé à la main dans Supabase (les comptes arrivent au lot 3). Règles d'accès (RLS) sur chaque table créée. Données de test : un petit export Deezer inventé (une cinquantaine d'écoutes avec les cas piégeux, valeurs attendues calculées à la main) dans le dépôt ; l'historique complet de Jules reste en local, jamais sur GitHub, et sert seulement aux mesures de mémoire et de vitesse | Les chiffres du fichier de test égalent les valeurs attendues ; vue par défaut en moins d'1 s ; un historique complet s'importe sans dépasser 512 Mo ; un import coupé reprend | Fait (06/12/2026) ; remplissage du catalogue à refaire au lot 2b |
+| 2b | Catalogue et images | Remplacer le préchargement depuis l'API Deezer par le catalogue décrit dans `architecture_v2.md` (« Sources du catalogue ») : MusicBrainz par ISRC puis titre et artiste (avec la règle de la longue traîne validée le 07/12/2026), identifiants MusicBrainz, Spotify et Deezer des artistes. Pochettes : Cover Art Archive, puis Spotify, puis Deezer. Photos d'artistes : Spotify, puis Deezer, en reprenant la recherche d'artistes Spotify de la V1 (branche `archive-v1`). Cache Spotify de 30 jours au plus, hors catalogue ; Deezer appelé à l'affichage, rien stocké. Préchargement par le navigateur des photos des artistes cliquables, apparition en fondu. Un réglage pour couper Deezer et un pour couper Spotify. File d'attente en arrière-plan dans Supabase, sons les plus écoutés d'abord, une requête par seconde vers MusicBrainz. Retirer du catalogue les données venues de Deezer | Sur l'historique de Jules : au moins 95 % du temps d'écoute du top 500 reconnu, pochettes et photos affichées pour le top 50 des artistes ; aucune donnée Deezer stockée ; adresses Spotify effacées après 30 jours ; préchargement des photos en place sur la page Stats (la photo déjà affichée en arrivant sur la page d'un artiste depuis la page d'un son se vérifie au lot 5, quand ces pages existent, décidé le 09/12/2026) ; site utilisable avec Deezer et Spotify coupés | En cours |
 | 3 | Comptes | Supabase Auth : inscription, connexion, mot de passe oublié, Paramètres, Mes imports, suppression du compte et de ses données | Parcours complet testé ; un utilisateur ne peut pas lire les données d'un autre | À faire |
 | 4 | Autres plateformes | Import Spotify, YouTube, YouTube Music ; fusion des historiques ; règle des mix | Un historique multi-plateformes donne les bons totaux ; pas de doublon entre plateformes | À faire |
-| 5 | Stats complètes | Toutes les vues de Stats générales, filtres et cache des filtres, recherche, tops complets, plus skippés, récaps, pages détail | Toutes les maquettes de stats reproduites ; nouveau filtre en quelques secondes au plus, filtre déjà utilisé en moins d'1 s | À faire |
+| 5 | Stats complètes | Toutes les vues de Stats générales, filtres et cache des filtres, recherche, tops complets, plus skippés, récaps, pages détail (sans le bandeau de la discographie, reporté en V3) | Toutes les maquettes de stats reproduites ; nouveau filtre en quelques secondes au plus, filtre déjà utilisé en moins d'1 s | À faire |
 | 6 | Pages publiques et import | Accueil public, Importer, Comment obtenir mon historique, Traitement (moment DVD), Comment on compte tes écoutes, 404 | Pages conformes aux maquettes, sur téléphone et ordinateur | À faire |
 | 7 | Amis | Invitations, demandes, liste, profil d'un ami, partage | Deux comptes de test deviennent amis et voient ce qui est partagé, rien de plus | À faire |
-| 8 | Son roulette | Profil de jeu, salons, temps réel Supabase, toutes les étapes d'une partie et ses variantes | Partie complète à plusieurs téléphones ; un redémarrage du serveur ne coupe pas la partie | À faire |
+| 8 | Son roulette | Profil de jeu, salons, temps réel Supabase, toutes les étapes d'une partie et ses variantes. Rien de Spotify ni de Deezer dans les écrans du jeu (conditions des deux plateformes) : source des extraits et des images à trancher d'abord | Partie complète à plusieurs téléphones ; un redémarrage du serveur ne coupe pas la partie | À faire |
 | 9 | Finitions | Compte démo et amis bots, PWA, exports du logo (favicon, icônes), mode hors ligne à décider | Site installable sur téléphone ; compte démo jouable | À faire |
 
 Les mentions légales, la politique de confidentialité et la vérification de la suppression des données relèvent de l'étape 11.
@@ -39,25 +40,29 @@ Les mentions légales, la politique de confidentialité et la vérification de l
 | Point | Lot |
 |---|---|
 | Durée de cache d'un an : ne pas l'appliquer aux fichiers propres à un utilisateur (export de données, etc.) | Quand un tel téléchargement arrive |
-| Photos et pochettes chargées depuis Deezer : le navigateur du visiteur contacte Deezer, qui voit son adresse IP. Décidé le 06/12/2026 : le dire dans la politique de confidentialité (option B) ; décision définitive en l'écrivant. Écartés pour l'instant : images servies par notre serveur, images affichées après accord | Étape 11 |
-| Poids des classements d'un gros historique (7 Mo pour un utilisateur, voir `architecture_v2.md`, « Résultats des mesures ») : garder seulement le haut des classements dans la base ? | 5 |
+| Cookies de connexion protégés (Secure, HttpOnly, SameSite) et en-têtes de sécurité des pages | 3 |
+| Images chargées depuis des sites extérieurs (Cover Art Archive, Spotify, Deezer) : le navigateur du visiteur contacte ces sites, qui voient son adresse IP. Décidé le 06/12/2026 pour Deezer, étendu le 07/12/2026 à toutes les sources : le dire dans la politique de confidentialité ; décision définitive en l'écrivant. Écartés pour l'instant : images servies par notre serveur, images affichées après accord | Étape 11 |
+| Poids des classements d'un gros historique (7 Mo pour un utilisateur, voir architecture_v2.md, « Résultats des mesures ») : garder seulement le haut des classements dans la base ? | 5 |
+| Lecteurs intégrés (Deezer, Spotify, YouTube) : cookies tiers, consentement à demander avant de les charger | 8 et étape 11 |
 | Catalogue commun lisible par tous les connectés : les sons inconnus d'un import y entrent, y compris d'éventuels fichiers personnels (MP3 envoyés sur Deezer). Décidé le 06/12/2026 : le dire dans la politique de confidentialité (option A). Écartés : laisser hors du catalogue les sons sans identifiant public, réserver la lecture du catalogue au serveur (relecture du lot 2) | Étape 11 |
 | Envois abandonnés (fichier envoyé, import jamais lancé) : ménage régulier de l'espace `exports` (relecture du lot 2) | 3 |
 | Import qui fait tomber le serveur (mémoire dépassée) : il reprend à chaque redémarrage et bloque les autres. Compter les reprises et le passer en erreur après 3 tentatives (relecture du lot 2) | Avant l'étape 12 |
 | Tops sons regroupés par titre nettoyé + artiste principal, pas par l'identifiant interne du son : deux écoutes au même ISRC mais aux titres un peu différents comptent pour deux sons (relecture du lot 2) | 5 |
-| Cookies de connexion protégés (Secure, HttpOnly, SameSite) et en-têtes de sécurité des pages | 3 |
 
 ## Mesures reportées de l'étape 9
 
 | Mesure | Lot |
 |---|---|
-| Taille du catalogue préchargé | 2 |
-| Taux de sons trouvés sans appel API | 2 |
-| Conditions de l'API Deezer | 2 |
+| Taille du catalogue préchargé | 2 (fait) |
+| Taux de sons trouvés sans appel API | 2 (fait) |
+| Conditions de l'API Deezer | 2 (fait) |
+| Couverture MusicBrainz et Cover Art Archive | 2b (fait le 07/12/2026) |
+| Page de test visuelle des photos d'artistes et des pochettes | 2b (fait le 09/12/2026, voir architecture_v2.md) |
+| Limite d'appels de l'API Spotify ; appels encore permis à l'application Spotify de Jules (récupération groupée de la V1) ; appel de Deezer depuis le navigateur du visiteur ; dernier recours Deezer des pochettes par titre et artiste | 2b (fait le 09/12/2026) |
 | Validation de la détection musique YouTube sur 200 vidéos | 4 |
 | Seuil des pages détail précalculées (top 200 ou autre) | 5 |
 | Calcul des recommandations « À la même période » | 5 |
 | Taille du réservoir du profil de jeu | 8 |
-| Disponibilité des extraits Deezer pour les jeux | 8 |
+| Source des extraits et des images du son roulette : conditions Deezer (III.3, III.6) et Spotify (III.2, pas de jeu) ; pistes : lecteur YouTube visible, ouverture du son dans l'application de l'hôte, images Cover Art Archive seulement | 8 |
 
 Chaque résultat de mesure est reporté dans `architecture_v2.md`.
