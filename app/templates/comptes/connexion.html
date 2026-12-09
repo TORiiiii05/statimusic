@@ -1,0 +1,17 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, champ, erreur_generale %}
+
+{% block titre %}Connexion – Statimusic{% endblock %}
+
+{% block contenu %}
+  <h1 class="titre-page">Connexion</h1>
+  {{ erreur_generale(erreur) }}
+  <form class="formulaire" method="post" action="{{ url_for('comptes.connexion') }}" novalidate>
+    {{ jeton() }}
+    {{ champ('email', 'E-mail', erreur, type='email', valeur=valeurs.email or '', autocomplete='username') }}
+    {{ champ('mdp', 'Mot de passe', erreur, type='password', autocomplete='current-password') }}
+    <a class="lien-discret" href="{{ url_for('comptes.mdp_oublie') }}">Mot de passe oublié ?</a>
+    <button class="bouton bouton--principal" type="submit">Se connecter</button>
+  </form>
+  <p class="autre-page">Pas encore de compte ? <a href="{{ url_for('comptes.inscription') }}">Créer un compte</a></p>
+{% endblock %}

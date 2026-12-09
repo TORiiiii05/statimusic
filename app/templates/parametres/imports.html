@@ -1,0 +1,56 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, barre_retour %}
+{% from 'partials/icones.html' import icone %}
+
+{% block titre %}Mes imports – Statimusic{% endblock %}
+
+{% block contenu %}
+  {{ barre_retour(url_for('parametres.index'), 'Paramètres') }}
+  <h1 class="titre-page">Mes imports</h1>
+
+  {% if etat.mise_a_jour %}
+    <p class="mise-a-jour" role="status">Mise à jour en cours. Tes stats actuelles restent visibles en attendant.</p>
+  {% endif %}
+
+  {% if etat.cartes %}
+    <ul class="cartes">
+      {% for carte in etat.cartes %}
+        <li class="carte">
+          <div class="carte__infos">
+            <p class="carte__plateforme">{{ carte.plateforme }}</p>
+            <p class="carte__fichier">{{ carte.fichier }}</p>
+            {% if carte.debut and carte.fin %}
+              <p class="carte__dates">Du {{ carte.debut }} au {{ carte.fin }} – importé le {{ carte.importe_le }}</p>
+            {% else %}
+              <p class="carte__dates">Importé le {{ carte.importe_le }}</p>
+            {% endif %}
+            {% if carte.statut == 'erreur' %}
+              <p class="carte__statut carte__statut--erreur">{{ carte.erreur }}</p>
+            {% elif carte.statut != 'termine' %}
+              <p class="carte__statut">En cours d'analyse</p>
+            {% endif %}
+          </div>
+          <details class="retrait">
+            <summary aria-label="Retirer l'import {{ carte.plateforme }}">{{ icone('croix') }}</summary>
+            <form class="retrait__confirmation" method="post" action="{{ url_for('parametres.retirer_import') }}">
+              {{ jeton() }}
+              <input type="hidden" name="import_id" value="{{ carte.id }}">
+              <p>Retirer l'import {{ carte.plateforme }} ? Tes stats seront recalculées sans ces écoutes.</p>
+              <div class="retrait__actions">
+                <button class="bouton-petit bouton-petit--secondaire" type="button" data-annuler>Annuler</button>
+                <button class="bouton-petit" type="submit">Retirer</button>
+              </div>
+            </form>
+          </details>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>Aucun import pour l'instant.</p>
+  {% endif %}
+
+  <h2 class="titre-section">Ajouter ou mettre à jour</h2>
+  {% include 'partials/depot.html' %}
+  <p class="mention">Un export qui recouvre une période déjà importée ne compte pas les écoutes deux fois.</p>
+  <script src="{{ static_v('js/parametres.js') }}" defer></script>
+{% endblock %}

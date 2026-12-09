@@ -249,11 +249,42 @@ def test_spotify_jeton_garde_puis_renouvele_s_il_expire():
 
 # ---------- route et page ----------
 
-def creer_client(**reglages):
-    app = create_app({"TESTING": True, "SECRET_KEY": "cle-de-test", **reglages})
+def creer_client(connecte=True, **reglages):
+    """Client du site, connecté par défaut : /images est réservé aux connectés (lot 3)."""
+    from comptes_faux import connecter, creer_site
+    from test_import_reprise import UTILISATEUR
+
+    app, _, _, _ = creer_site(**reglages)
     app.extensions["source_images"] = SourceSimulee()
     app.extensions["spotify"] = SpotifySimule()
-    return app.test_client()
+    client = app.test_client()
+    if connecte:
+        connecter(client, UTILISATEUR)
+    return client
+
+
+def test_route_images_reservee_aux_connectes():
+    reponse = creer_client(connecte=False).get("/images?e=son:1")
+    assert reponse.status_code == 401
+
+
+def test_route_images_limitee_par_personne():
+    client = creer_client(IMAGES_SPOTIFY=False, IMAGES_DEEZER=False)
+    codes = [client.get("/images?e=son:1").status_code for _ in range(61)]
+    assert codes[:60] == [200] * 60 and codes[60] == 429
+
+
+def test_route_images_abandonnee_si_trop_lente(monkeypatch):
+    """Au-delà du délai (20 s sur le site), emplacements gris plutôt qu'une page qui expire."""
+    import threading
+
+    libere = threading.Event()
+    monkeypatch.setattr(recherche, "chercher", lambda *a, **k: libere.wait(5) or {})
+    reponse = creer_client(DELAI_IMAGES=0.05).get("/images?e=son:1,artiste:2")
+    libere.set()
+    assert reponse.status_code == 200
+    assert reponse.get_json() == {"son:1": {}, "artiste:2": {}}
+    assert reponse.headers["Cache-Control"] == "no-store"
 
 
 def test_route_images():
@@ -278,7 +309,7 @@ def test_cadre_deezer_mis_en_quarantaine_par_le_serveur():
     assert "frame-ancestors 'self'" in csp and "default-src 'none'" in csp
     assert reponse.headers["X-Frame-Options"] == "SAMEORIGIN"
     # Les autres fichiers du site ne sont pas mis en quarantaine.
-    assert "Content-Security-Policy" not in creer_client().get("/static/js/images.js").headers
+    assert "sandbox" not in creer_client().get("/static/js/images.js").headers["Content-Security-Policy"]
 
 
 def test_cadre_deezer_isole():

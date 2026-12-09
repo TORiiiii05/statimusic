@@ -98,7 +98,7 @@ Confidentialité V2 : tout ou rien.
 
 ### Paramètres
 
-- **Compte** : identifiant, e-mail, mot de passe, fuseau horaire.
+- **Compte** : prénom ou pseudo, e-mail, mot de passe, fuseau horaire.
 - **Filtres** : période, unité (minutes ou écoutes), plateformes ; s'appliquent à tout le site.
 - **Mes imports** (page à part, avec retour vers Paramètres) : fichiers déjà importés (plateforme, période, date), ajouter ou mettre à jour un export, bien visible. Retirer un import : tenté en V2 (reporté en V3 si trop complexe), avec confirmation, puis l'analyse est relancée. Lien vers une page « Comment obtenir mon historique ? » qui reprend seulement les tutos d'Importer. Traitement en arrière-plan : les anciennes stats restent accessibles, avec un indicateur « mise à jour en cours ». Message : un export qui recouvre une période déjà importée ne compte pas les écoutes deux fois (dédoublonnage).
 - **Confidentialité** : partage avec les amis (tout ou rien en V2).

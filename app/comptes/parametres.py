@@ -1,0 +1,174 @@
+"""Paramètres, Mes imports, suppression du compte (connectés seulement).
+
+Toutes les actions portent sur le compte de la session : aucune adresse ne contient
+l'identifiant interne d'un utilisateur, et un import se retire seulement s'il appartient au
+compte connecté.
+"""
+
+from datetime import datetime
+
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
+
+from app import services
+from app.comptes import donnees, regles
+from app.comptes.regles import ErreurCompte
+from app.comptes.session import connexion_requise, deconnecter, limiteur, uid
+from app.stats.formats import date_courte
+
+parametres = Blueprint("parametres", __name__, url_prefix="/parametres")
+
+PLATEFORMES = {"deezer": "Deezer", "spotify": "Spotify", "youtube": "YouTube", "youtube_music": "YouTube Music"}
+EN_COURS = ("en_attente", "en_cours")
+
+
+def _date(texte: str | None, fuseau: str) -> str | None:
+    return date_courte(datetime.fromisoformat(texte), fuseau) if texte else None
+
+
+def etat_imports(utilisateur: dict) -> dict:
+    """Imports du compte, prêts à afficher, et ce qu'ils permettent."""
+    imports = services.base().imports_utilisateur(utilisateur["id"])
+    fuseau = utilisateur["fuseau"]
+    cartes = [{
+        "id": i["id"],
+        "plateforme": PLATEFORMES.get(i["plateforme"], i["plateforme"]),
+        "fichier": i.get("nom_fichier") or "Fichier importé",
+        "debut": _date(i.get("premiere_ecoute"), fuseau),
+        "fin": _date(i.get("derniere_ecoute"), fuseau),
+        "importe_le": _date(i.get("cree_le"), fuseau),
+        "statut": i["statut"],
+        "erreur": i.get("erreur"),
+    } for i in imports]
+    return {
+        "cartes": cartes,
+        "a_historique": any(i["statut"] == "termine" for i in imports),
+        "mise_a_jour": any(i["statut"] in EN_COURS for i in imports) or bool(utilisateur.get("recalcul_demande")),
+    }
+
+
+def _formulaire(gabarit: str, erreur: ErreurCompte | None = None, **valeurs):
+    return render_template(gabarit, erreur=erreur, valeurs=valeurs, fuseaux=regles.fuseaux()), (400 if erreur else 200)
+
+
+def _verifier_mdp(mdp: str) -> None:
+    if not limiteur("mdp_compte").essayer(uid()):
+        raise ErreurCompte("trop_d_essais")
+    services.comptes().verifier_mdp_de(uid(), mdp)
+
+
+@parametres.route("")
+@connexion_requise
+def index():
+    return render_template("parametres/index.html", email=services.comptes().email(uid()),
+                           etat=etat_imports(g.utilisateur))
+
+
+@parametres.route("/nom", methods=["GET", "POST"])
+@connexion_requise
+def nom():
+    if request.method == "GET":
+        return _formulaire("parametres/nom.html", nom=g.utilisateur["nom"])
+    saisi = request.form.get("nom", "")
+    try:
+        nouveau = regles.verifier_nom(saisi)
+    except ErreurCompte as erreur:
+        return _formulaire("parametres/nom.html", erreur, nom=saisi)
+    if nouveau != g.utilisateur["nom"]:
+        services.comptes().modifier(uid(), {"nom": nouveau})
+    flash("C'est noté.")
+    return redirect(url_for("parametres.index"))
+
+
+@parametres.route("/email", methods=["GET", "POST"])
+@connexion_requise
+def email():
+    if request.method == "GET":
+        return _formulaire("parametres/email.html")
+    saisi = request.form.get("email", "")
+    try:
+        nouvel = regles.verifier_email(saisi)
+        if not limiteur("mdp_compte").essayer(uid()):
+            raise ErreurCompte("trop_d_essais")
+        services.comptes().changer_email(uid(), request.form.get("mdp", ""), nouvel)
+    except ErreurCompte as erreur:
+        return _formulaire("parametres/email.html", erreur, email=saisi)
+    flash("Presque fini : clique sur le lien envoyé à ta nouvelle adresse, et sur celui envoyé à l'ancienne.")
+    return redirect(url_for("parametres.index"))
+
+
+@parametres.route("/mot-de-passe", methods=["GET", "POST"])
+@connexion_requise
+def mot_de_passe():
+    if request.method == "GET":
+        return _formulaire("parametres/mot_de_passe.html")
+    try:
+        nouveau = regles.verifier_mdp(request.form.get("nouveau", ""), "nouveau")
+        if not limiteur("mdp_compte").essayer(uid()):
+            raise ErreurCompte("trop_d_essais")
+        services.comptes().changer_mdp(uid(), request.form.get("mdp", ""), nouveau)
+    except ErreurCompte as erreur:
+        return _formulaire("parametres/mot_de_passe.html", erreur)
+    # Les autres appareils sont déconnectés ; celui-ci reste connecté.
+    session["v"] = services.comptes().deconnecter_partout(uid())
+    flash("Mot de passe changé. Tes autres appareils sont déconnectés.")
+    return redirect(url_for("parametres.index"))
+
+
+@parametres.route("/fuseau", methods=["GET", "POST"])
+@connexion_requise
+def fuseau():
+    if request.method == "GET":
+        return _formulaire("parametres/fuseau.html", fuseau=g.utilisateur["fuseau"])
+    try:
+        nouveau = regles.verifier_fuseau(request.form.get("fuseau", ""))
+    except ErreurCompte as erreur:
+        return _formulaire("parametres/fuseau.html", erreur, fuseau=g.utilisateur["fuseau"])
+    if nouveau != g.utilisateur["fuseau"]:
+        services.comptes().modifier(uid(), {"fuseau": nouveau})
+        services.base().demander_recalcul(uid())
+        _reveiller_ouvrier()
+        flash("Fuseau enregistré. Tes stats se recalculent, ça prend une minute ou deux.")
+    return redirect(url_for("parametres.index"))
+
+
+@parametres.route("/imports")
+@connexion_requise
+def imports():
+    from app.envoi import import_en_cours
+
+    return render_template("parametres/imports.html", etat=etat_imports(g.utilisateur),
+                           reprendre=import_en_cours())
+
+
+@parametres.post("/imports/retirer")
+@connexion_requise
+def retirer_import():
+    import_id = request.form.get("import_id", "")
+    if not import_id or not donnees.retirer_import(services.base(), services.stockage(), uid(), import_id):
+        abort(404)
+    _reveiller_ouvrier()
+    flash("Import retiré. Tes stats se recalculent sans ces écoutes.")
+    return redirect(url_for("parametres.imports"))
+
+
+@parametres.route("/supprimer", methods=["GET", "POST"])
+@connexion_requise
+def supprimer():
+    if request.method == "GET":
+        return _formulaire("parametres/supprimer.html")
+    try:
+        _verifier_mdp(request.form.get("mdp", ""))
+    except ErreurCompte as erreur:
+        return _formulaire("parametres/supprimer.html", erreur)
+    compte = uid()
+    donnees.supprimer_donnees(services.base(), services.stockage(), compte)
+    services.comptes().supprimer_compte(compte)
+    deconnecter()
+    flash("Ton compte et tes données sont effacés. Merci pour la musique, et à bientôt peut-être.")
+    return redirect(url_for("pages.accueil"))
+
+
+def _reveiller_ouvrier() -> None:
+    from app.imports import ouvrier
+
+    ouvrier.signaler()

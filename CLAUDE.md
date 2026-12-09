@@ -54,7 +54,7 @@ Jules n'est pas développeur et n'a pas de formation en sécurité. Signale de t
 - Ne jamais commiter `.env`, `*.xlsx`, `data.json`, `venv/` ni un vrai fichier d'historique. Vérifier `.gitignore` avant chaque commit.
 - Règles d'accès Supabase (RLS) activées sur chaque table dès sa création, avec leurs règles dans le même changement. Aucune table sans RLS.
 - La clé secrète (service) de Supabase reste sur le serveur. Le navigateur n'a que la clé publique.
-- Stockage des historiques privé. Envoi depuis le navigateur avec une autorisation valable quelques minutes pour ce seul fichier.
+- Stockage des historiques privé. Envoi depuis le navigateur avec une autorisation pour ce seul fichier, rangé dans le dossier du compte connecté (Supabase la fixe à 2 heures, décidé le 09/12/2026).
 - Aucune donnée personnelle dans les adresses (URL) ni dans les journaux (logs).
 - Suppression d'un compte : effacer tout ce que liste `docs/architecture_v2.md`.
 - Les tests automatiques n'utilisent ni vraies données personnelles ni la base de production.

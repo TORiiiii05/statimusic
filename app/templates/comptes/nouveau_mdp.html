@@ -1,0 +1,19 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, champ, erreur_generale %}
+
+{% block titre %}Nouveau mot de passe – Statimusic{% endblock %}
+
+{% block contenu %}
+  <h1 class="titre-page">Nouveau mot de passe</h1>
+  {{ erreur_generale(erreur) }}
+  {% if valeurs.lien_mort %}
+    <a class="bouton bouton--principal" href="{{ url_for('comptes.mdp_oublie') }}">Demander un nouveau lien</a>
+  {% else %}
+    <form class="formulaire" method="post" action="{{ url_for('comptes.nouveau_mdp') }}" novalidate>
+      {{ jeton() }}
+      {{ champ('mdp', 'Nouveau mot de passe', erreur, type='password', autocomplete='new-password',
+               aide='8 caractères minimum.') }}
+      <button class="bouton bouton--principal" type="submit">Enregistrer</button>
+    </form>
+  {% endif %}
+{% endblock %}

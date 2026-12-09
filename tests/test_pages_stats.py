@@ -9,8 +9,8 @@ import re
 
 import pytest
 
-from app import create_app
-from app.dev import preparer_faux_export
+from comptes_faux import connecter, creer_site
+from app.envoi import preparer_faux_export
 from app.imports.traitement import traiter_suivants
 from test_import_reprise import UTILISATEUR, Site
 
@@ -44,11 +44,14 @@ def site_importe():
     return site
 
 
-def creer_client(source, **reglages):
-    app = create_app({"TESTING": True, "SECRET_KEY": "cle-de-test", "UTILISATEUR_TEST_ID": UTILISATEUR,
-                      **reglages})
+def creer_client(source, connecte=True, **reglages):
+    """Client du site, connecté avec le compte de l'import simulé."""
+    app, _, _, _ = creer_site(source.site, **reglages)
     app.extensions["source_stats"] = source
-    return app.test_client()
+    client = app.test_client()
+    if connecte:
+        connecter(client, UTILISATEUR)
+    return client
 
 
 def texte_de(html):
@@ -121,129 +124,24 @@ def test_emplacements_gris_demandes_par_le_navigateur(site_importe):
 
 def test_etat_vide_sans_ecoute():
     vide = Site()
+    vide.base.creer_import("chemin.xlsx")   # un import, mais aucune écoute dans les résultats
     html = creer_client(SourceMemoire(vide)).get("/stats").get_data(as_text=True)
     assert "Ay caramba" in html
     assert "Pas assez de données sur la période." in html
     assert "resume__chiffre" not in html
 
 
-def test_etat_vide_sans_utilisateur_de_test(site_importe):
-    html = creer_client(SourceMemoire(site_importe), UTILISATEUR_TEST_ID=None).get("/stats").get_data(as_text=True)
-    assert "Ay caramba" in html
+def test_stats_reservees_aux_connectes(site_importe):
+    reponse = creer_client(SourceMemoire(site_importe), connecte=False).get("/stats")
+    assert reponse.status_code == 302 and reponse.headers["Location"] == "/connexion"
+
+
+def test_compte_sans_import_envoye_sur_importer():
+    reponse = creer_client(SourceMemoire(Site())).get("/stats")
+    assert reponse.status_code == 302 and reponse.headers["Location"] == "/importer"
 
 
 def test_page_stats_sans_outils_de_dev(site_importe):
     html = creer_client(SourceMemoire(site_importe)).get("/stats").get_data(as_text=True)
     assert "Outils de dev" not in html
     assert "/dev/import" not in html
-
-
-# Page d'envoi de développement -------------------------------------------------
-
-def test_dev_import_introuvable_sans_outils_dev(client):
-    for adresse in ("/dev/import", "/dev/import/suivi"):
-        assert client.get(adresse).status_code == 404, adresse
-    for adresse in ("/dev/import/autorisation", "/dev/import/lancer"):
-        assert client.post(adresse, json={}).status_code == 404, adresse
-
-
-class FausseTable:
-    def __init__(self, client, nom):
-        self.client, self.nom = client, nom
-
-    def insert(self, ligne):
-        self.client.ajouts.append((self.nom, ligne))
-        self.resultat = [{"id": "import-dev", **ligne}]
-        return self
-
-    def upsert(self, lignes, **_reglages):
-        self.client.ajouts.extend((self.nom, ligne) for ligne in lignes)
-        self.resultat = []
-        return self
-
-    def execute(self):
-        return type("Reponse", (), {"data": self.resultat})()
-
-
-class FauxSupabase:
-    """Juste ce que la page d'envoi utilise : autorisation d'envoi et création de l'import."""
-
-    def __init__(self):
-        self.ajouts = []
-        self.autorisations = []
-        self.storage = self
-
-    def from_(self, espace):
-        self.espace = espace
-        return self
-
-    def create_signed_upload_url(self, chemin):
-        self.autorisations.append((self.espace, chemin))
-        return {"signed_url": f"https://stockage.exemple.test/{chemin}?token=jeton"}
-
-    def table(self, nom):
-        return FausseTable(self, nom)
-
-
-@pytest.fixture
-def client_dev(monkeypatch):
-    from app.imports import ouvrier
-
-    monkeypatch.setattr(ouvrier, "signaler", lambda: None)
-    app = create_app({"TESTING": True, "SECRET_KEY": "cle-de-test", "OUTILS_DEV": True,
-                      "UTILISATEUR_TEST_ID": UTILISATEUR})
-    faux = FauxSupabase()
-    app.extensions["supabase_dev"] = faux
-    return app.test_client(), faux
-
-
-def test_dev_import_page_avec_outils_dev(client_dev):
-    client, _ = client_dev
-    reponse = client.get("/dev/import")
-    assert reponse.status_code == 200
-    assert "Lancer l'import" in reponse.get_data(as_text=True)
-
-
-def test_autorisation_pour_un_seul_fichier_au_nom_impossible_a_deviner(client_dev):
-    client, faux = client_dev
-    premiere = client.post("/dev/import/autorisation", json={}).get_json()
-    seconde = client.post("/dev/import/autorisation", json={}).get_json()
-    (espace1, chemin1), (espace2, chemin2) = faux.autorisations
-    assert espace1 == espace2 == "exports"
-    assert re.fullmatch(r"[0-9a-f-]{36}\.xlsx", chemin1) and chemin1 != chemin2
-    assert UTILISATEUR not in chemin1          # rien de personnel dans l'adresse d'envoi
-    assert premiere["adresse"].endswith(f"{chemin1}?token=jeton")
-    assert set(premiere) == {"adresse"} and seconde["adresse"] != premiere["adresse"]
-
-
-def test_lancer_cree_l_import_du_dernier_fichier_autorise(client_dev):
-    client, faux = client_dev
-    client.post("/dev/import/autorisation", json={})
-    chemin = faux.autorisations[-1][1]
-    assert client.post("/dev/import/lancer", json={"faux_export": True}).status_code == 200
-    imports = [ligne for table, ligne in faux.ajouts if table == "imports"]
-    assert imports == [{"utilisateur_id": UTILISATEUR, "plateforme": "deezer", "chemin_export": chemin}]
-    artistes = [ligne["nom"] for table, ligne in faux.ajouts if table == "artistes"]
-    assert artistes == ["Ciel, Mon Mari"]
-    # Une autorisation ne sert qu'une fois.
-    assert client.post("/dev/import/lancer", json={}).status_code == 400
-
-
-def test_requetes_d_envoi_en_json_seulement(client_dev):
-    client, _ = client_dev
-    assert client.post("/dev/import/autorisation", data={"x": "1"}).status_code == 415
-    assert client.post("/dev/import/lancer", data={"x": "1"}).status_code == 415
-
-
-def test_lancer_avec_un_contenu_mal_forme_repond_400(client_dev):
-    client, faux = client_dev
-    client.post("/dev/import/autorisation", json={})
-    for contenu in ("{pas du json", "[1, 2]", "null"):
-        reponse = client.post("/dev/import/lancer", data=contenu, content_type="application/json")
-        assert reponse.status_code == 400, contenu
-    assert [t for t, _ in faux.ajouts] == []   # aucun import créé
-
-
-def test_suivi_sans_import_lance(client_dev):
-    client, _ = client_dev
-    assert client.get("/dev/import/suivi").status_code == 404

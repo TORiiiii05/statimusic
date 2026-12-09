@@ -177,6 +177,98 @@ a { color: inherit; }
   border-color: var(--rose);
 }
 
+.visuellement-cache {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.titre-page {
+  font-size: var(--t-titre);
+  line-height: 1;
+  margin-bottom: var(--e-3);
+}
+
+/* Un élément caché reste caché, même si sa classe lui donne un display (flex, grid…). */
+[hidden] { display: none !important; }
+
+/* Erreurs : texte crème, bordure et icône d'alerte roses (design_v2.md, États et erreurs) */
+.message-erreur {
+  display: flex;
+  gap: var(--e-2);
+  align-items: flex-start;
+  border: 2px solid var(--rose);
+  padding: var(--e-3);
+  margin: var(--e-3) 0;
+}
+.message-erreur .icone { color: var(--rose); flex: none; }
+
+/* Messages après une action (« Identifiant enregistré. ») : trait rose à gauche */
+.message-info {
+  border-left: 3px solid var(--rose);
+  padding: var(--e-2) var(--e-3);
+  margin: 0 0 var(--e-4);
+}
+
+.icone {
+  width: 24px;
+  height: 24px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Header : liens à droite */
+.header__droite {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+}
+.header__lien {
+  font-size: var(--t-petit);
+  font-weight: 600;
+  text-decoration: none;
+}
+.header__lien:hover { color: var(--rose); }
+.header__icone { display: block; padding: var(--e-1); text-decoration: none; }
+.header__icone:hover { color: var(--rose); }
+
+/* Petit bouton : 40 px de haut, Archivo 800 14 px en capitales */
+.bouton-petit {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 var(--e-3);
+  border: 2px solid var(--rose);
+  background: var(--rose);
+  color: var(--sur-couleur);
+  font-family: var(--police-texte);
+  font-size: var(--t-petit);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.bouton-petit:hover { background: var(--texte); border-color: var(--texte); }
+.bouton-petit--secondaire { background: var(--fond); color: var(--texte); border-color: var(--texte); }
+.bouton-petit--secondaire:hover { background: var(--fond); color: var(--rose); border-color: var(--rose); }
+
+/* Bouton à contour rose : actions destructrices (supprimer le compte) */
+.bouton--danger {
+  background: var(--fond);
+  color: var(--rose);
+  border-color: var(--rose);
+}
+.bouton--danger:hover { background: var(--rose); color: var(--sur-couleur); }
+
 /* Nuancier de la page provisoire */
 .nuancier {
   display: grid;

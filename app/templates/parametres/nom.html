@@ -1,0 +1,16 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, champ, erreur_generale, barre_retour %}
+
+{% block titre %}Prénom ou pseudo – Statimusic{% endblock %}
+
+{% block contenu %}
+  {{ barre_retour(url_for('parametres.index'), 'Paramètres') }}
+  <h1 class="titre-page">Prénom ou pseudo</h1>
+  {{ erreur_generale(erreur) }}
+  <form class="formulaire" method="post" action="{{ url_for('parametres.nom') }}" novalidate>
+    {{ jeton() }}
+    {{ champ('nom', 'Prénom ou pseudo', erreur, valeur=valeurs.nom or '', autocomplete='nickname',
+             aide="Juste pour savoir comment t'appeler. 30 caractères maximum.", attributs='maxlength="30"') }}
+    <button class="bouton bouton--principal" type="submit">Enregistrer</button>
+  </form>
+{% endblock %}

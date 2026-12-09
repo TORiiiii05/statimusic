@@ -1,0 +1,53 @@
+{# Champs de formulaire (design_v2.md, « Champs de formulaire ») et messages d'erreur. #}
+{% from 'partials/icones.html' import icone %}
+
+{% macro jeton() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- endmacro %}
+
+{# Erreur qui ne concerne pas un champ précis : en haut du formulaire. #}
+{% macro erreur_generale(erreur) -%}
+{% if erreur and not erreur.champ %}
+  <p class="message-erreur" role="alert">{{ icone('alerte') }}<span>{{ erreur.message }}</span></p>
+{% endif %}
+{%- endmacro %}
+
+{% macro champ(nom, libelle, erreur=None, type='text', valeur='', autocomplete=None, aide=None, requis=True, attributs='') -%}
+{% set en_erreur = erreur and erreur.champ == nom %}
+<div class="champ">
+  <label class="champ__libelle" for="champ-{{ nom }}">{{ libelle }}</label>
+  <input class="champ__saisie" id="champ-{{ nom }}" name="{{ nom }}" type="{{ type }}"
+         {% if type != 'password' %}value="{{ valeur }}"{% endif %}
+         {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+         {% if requis %}required{% endif %}
+         {% if en_erreur %}aria-invalid="true" aria-describedby="erreur-{{ nom }}"{% endif %}
+         {{ attributs|safe }}>
+  {% if en_erreur %}
+    <p class="champ__erreur" id="erreur-{{ nom }}" role="alert">{{ erreur.message }}</p>
+  {% elif aide %}
+    <p class="champ__aide">{{ aide }}</p>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro choix_fuseau(fuseaux, choisi, erreur=None) -%}
+{% set en_erreur = erreur and erreur.champ == 'fuseau' %}
+<div class="champ">
+  <label class="champ__libelle" for="champ-fuseau">Fuseau horaire</label>
+  <select class="champ__saisie" id="champ-fuseau" name="fuseau" required
+          {% if en_erreur %}aria-invalid="true"{% endif %}>
+    {% for fuseau in fuseaux %}
+      <option value="{{ fuseau }}" {% if fuseau == choisi %}selected{% endif %}>{{ fuseau|replace('_', ' ') }}</option>
+    {% endfor %}
+  </select>
+  {% if en_erreur %}
+    <p class="champ__erreur" role="alert">{{ erreur.message }}</p>
+  {% else %}
+    <p class="champ__aide">Pour placer tes écoutes à la bonne heure.</p>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro barre_retour(adresse, texte='Retour') -%}
+<a class="barre-retour" href="{{ adresse }}">{{ icone('retour') }}<span>{{ texte }}</span></a>
+{%- endmacro %}

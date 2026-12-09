@@ -1,0 +1,82 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, barre_retour %}
+{% from 'partials/icones.html' import icone %}
+
+{% block titre %}Paramètres – Statimusic{% endblock %}
+
+{% macro ligne(libelle, adresse=None, valeur=None, grise=False, note=None) -%}
+<li>
+  {% if adresse and not grise %}
+    <a class="reglage" href="{{ adresse }}">
+      <span class="reglage__libelle">{{ libelle }}</span>
+      {% if valeur %}<span class="reglage__valeur">{{ valeur }}</span>{% endif %}
+      {{ icone('chevron') }}
+    </a>
+  {% else %}
+    <div class="reglage{% if grise %} reglage--grise{% endif %}" {% if grise %}aria-disabled="true"{% endif %}>
+      <span class="reglage__libelle">{{ libelle }}{% if note %}<span class="reglage__note">{{ note }}</span>{% endif %}</span>
+      {% if valeur %}<span class="reglage__valeur">{{ valeur }}</span>{% endif %}
+    </div>
+  {% endif %}
+</li>
+{%- endmacro %}
+
+{% block contenu %}
+  {% if etat.a_historique %}
+    {{ barre_retour(url_for('pages.stats'), 'Stats') }}
+  {% else %}
+    {{ barre_retour(url_for('envoi.importer'), 'Importer') }}
+    <p class="mise-a-jour">Les filtres, tes imports et le partage avec tes amis arrivent après ton premier import.</p>
+  {% endif %}
+  <h1 class="titre-page">Paramètres</h1>
+
+  <section class="reglages__section">
+    <h2 class="reglages__titre">Compte</h2>
+    <ul class="reglages__liste">
+      {{ ligne('Prénom ou pseudo', url_for('parametres.nom'), g.utilisateur.nom) }}
+      {{ ligne('E-mail', url_for('parametres.email'), email) }}
+      {{ ligne('Mot de passe', url_for('parametres.mot_de_passe'), '••••••••') }}
+      {{ ligne('Fuseau horaire', url_for('parametres.fuseau'), g.utilisateur.fuseau|replace('_', ' ')) }}
+    </ul>
+  </section>
+
+  {% set note_import = None if etat.a_historique else 'Après ton premier import' %}
+  <section class="reglages__section">
+    <h2 class="reglages__titre">Stats</h2>
+    <ul class="reglages__liste">
+      {{ ligne('Filtres', grise=True, note=note_import or 'Bientôt') }}
+      {{ ligne('Mes imports', url_for('parametres.imports'), grise=not etat.a_historique, note=note_import) }}
+    </ul>
+  </section>
+
+  <section class="reglages__section">
+    <h2 class="reglages__titre">Confidentialité</h2>
+    <ul class="reglages__liste">
+      {{ ligne('Partage avec les amis', grise=True, note=note_import or 'Bientôt – tout ou rien') }}
+    </ul>
+  </section>
+
+  <section class="reglages__section">
+    <h2 class="reglages__titre">Apparence</h2>
+    <ul class="reglages__liste">
+      {{ ligne('Thème', valeur='Sombre') }}
+    </ul>
+  </section>
+
+  <section class="reglages__section">
+    <h2 class="reglages__titre">À propos</h2>
+    <ul class="reglages__liste">
+      {{ ligne('Comment on compte tes écoutes', grise=True, note='Bientôt') }}
+      {{ ligne('Mentions légales', grise=True, note='Bientôt') }}
+      {{ ligne('Confidentialité', grise=True, note='Bientôt') }}
+    </ul>
+  </section>
+
+  <div class="reglages__fin">
+    <form method="post" action="{{ url_for('comptes.deconnexion') }}">
+      {{ jeton() }}
+      <button class="reglage reglage--bouton" type="submit">{{ icone('sortie') }}<span class="reglage__libelle">Se déconnecter</span></button>
+    </form>
+    <a class="bouton bouton--danger reglages__fin" href="{{ url_for('parametres.supprimer') }}">Supprimer mon compte et mes données</a>
+  </div>
+{% endblock %}

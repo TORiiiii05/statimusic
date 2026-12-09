@@ -31,7 +31,7 @@ sys.path.insert(0, str(RACINE))
 
 from app import create_app  # noqa: E402
 from app.config import Config  # noqa: E402
-from app.dev import vider_utilisateur  # noqa: E402
+from app.comptes.donnees import vider_utilisateur  # noqa: E402
 from app.historique import deezer  # noqa: E402
 from app.imports.supabase import BaseSupabase, MagasinSupabase, StockageSupabase  # noqa: E402
 from app.imports.traitement import ESPACE_EXPORTS, ETAPES, ErreurImport, Import  # noqa: E402

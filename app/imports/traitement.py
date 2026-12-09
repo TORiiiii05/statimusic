@@ -4,9 +4,11 @@
 1. lecture        : l'export est téléchargé puis lu morceau par morceau ; chaque
                     morceau terminé est déposé dans le stockage et noté ;
 2. dedoublonnage  : écoutes déjà présentes (dans l'historique ou dans le fichier) retirées ;
+                    celles de l'historique sont notées, pour leur ajouter cet import ;
 3. catalogue      : chaque écoute est rattachée à un son du catalogue commun, et les
                     sons entrent dans la file des recherches MusicBrainz ;
-4. historique     : les nouvelles écoutes rejoignent l'historique .parquet de l'utilisateur ;
+4. historique     : les nouvelles écoutes rejoignent l'historique .parquet de l'utilisateur,
+                    et cet import s'ajoute aux « autres imports » des écoutes communes ;
 5. precalcul      : résultats de la vue par défaut, rangés dans resumes et classements ;
 6. nettoyage      : l'export envoyé et les fichiers de travail sont effacés ;
 puis statut « termine ».
@@ -27,6 +29,8 @@ from pathlib import Path
 from typing import Protocol
 
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 from app.catalogue import file
 from app.historique import catalogue, deezer, parquet, regles
@@ -49,7 +53,13 @@ class BaseImports(Protocol):
         Un import en attente passe « en_cours ». Renvoie None s'il n'y a rien à faire.
         """
 
-    def mettre_a_jour(self, import_id: str, champs: dict) -> None: ...
+    def mettre_a_jour(self, import_id: str, champs: dict) -> bool:
+        """False si l'import n'existe plus (retiré par l'utilisateur, compte supprimé)."""
+
+    def fuseau(self, utilisateur_id: str) -> str:
+        """Fuseau horaire choisi par l'utilisateur."""
+
+    def utilisateur_existe(self, utilisateur_id: str) -> bool: ...
 
     def remplacer_resultats(self, utilisateur_id: str, resume: dict | None, classements: list[dict]) -> None:
         """Remplace le résumé et tous les classements de l'utilisateur."""
@@ -68,6 +78,10 @@ class Stockage(Protocol):
 
 class ErreurImport(Exception):
     """Erreur à montrer telle quelle à l'utilisateur (aucune donnée personnelle dedans)."""
+
+
+class ImportAnnule(Exception):
+    """L'import a disparu pendant son traitement : retiré dans Mes imports, ou compte supprimé."""
 
 
 def chemin_historique(utilisateur_id: str) -> str:
@@ -100,11 +114,11 @@ def _depuis_octets(contenu: bytes | None, colonnes: list[str] | None = None) -> 
 _TYPES_VIDES = {
     "date_utc": "datetime64[s, UTC]", "plateforme": object, "son_id": "Int64", "titre": object,
     "artiste": object, "album": object, "isrc": object, "secondes": "int32", "valide": bool,
-    "skip": bool, "mix": bool, "import_id": object,
+    "skip": bool, "mix": bool, "import_id": object, "autres_imports": object,
 }
 
 # Seules colonnes relues par le dédoublonnage et par le précalcul.
-_COLONNES_DEDOUBLONNAGE = ["plateforme", "date_utc", "titre", "import_id"]
+_COLONNES_DEDOUBLONNAGE = ["plateforme", "date_utc", "titre", "import_id", "autres_imports"]
 _COLONNES_PRECALCUL = ["date_utc", "titre", "artiste", "album", "secondes", "valide"]
 
 
@@ -113,12 +127,12 @@ class Import:
 
     def __init__(self, imp: dict, base: BaseImports, stockage: Stockage,
                  magasin: catalogue.MagasinCatalogue, taille_morceau: int = deezer.TAILLE_MORCEAU,
-                 fuseau: str = vue_defaut.FUSEAU_DEFAUT, exceptions=None):
+                 fuseau: str | None = None, exceptions=None):
         self.imp = imp
         self.base = base
         self.stockage = stockage
         self.magasin = magasin
-        self.fuseau = fuseau
+        self.fuseau = fuseau  # None : celui de l'utilisateur
         self.exceptions = exceptions  # None : liste fixe + noms à virgule du catalogue
         self.avancement = dict(imp.get("avancement") or {})
         # Même découpage qu'au premier passage : sinon les morceaux notés ne correspondent plus.
@@ -138,7 +152,8 @@ class Import:
             champs["etape"] = etape
         champs["avancement"] = self.avancement
         champs["maj_le"] = datetime.now(timezone.utc).isoformat()
-        self.base.mettre_a_jour(self.id, champs)
+        if self.base.mettre_a_jour(self.id, champs) is False:
+            raise ImportAnnule
 
     def traiter(self) -> None:
         if self.imp.get("statut") == "termine":
@@ -220,12 +235,18 @@ class Import:
     # 2. Dédoublonnage -------------------------------------------------------
 
     def _historique_sans_cet_import(self, colonnes: list[str] | None = None) -> pd.DataFrame:
-        """Historique actuel, sans les écoutes de cet import s'il a déjà été ajouté
-        (coupure entre l'enregistrement de l'historique et la note de l'étape)."""
+        """Historique actuel, comme avant cet import s'il a déjà été ajouté (coupure entre
+        l'enregistrement de l'historique et la note de l'étape) : sans ses écoutes, et
+        sans lui dans les « autres imports »."""
         historique = _depuis_octets(
             self.stockage.telecharger(ESPACE_HISTORIQUES, chemin_historique(self.utilisateur_id)), colonnes
         )
-        return historique[historique["import_id"] != self.id]
+        historique = historique[historique["import_id"] != self.id].copy()
+        historique["autres_imports"] = retirer_des_autres(historique["autres_imports"], {self.id})
+        return historique
+
+    def _chemin_communes(self) -> str:
+        return f"{_dossier_travail(self.imp)}/communes.parquet"
 
     def dedoublonnage(self) -> None:
         existant = self._historique_sans_cet_import(_COLONNES_DEDOUBLONNAGE)
@@ -238,6 +259,8 @@ class Import:
         nouvelles = pd.concat(gardees, ignore_index=True) if gardees else _depuis_octets(None)
         self.stockage.deposer(ESPACE_HISTORIQUES, f"{_dossier_travail(self.imp)}/nouvelles.parquet",
                               _en_octets(nouvelles))
+        self.stockage.deposer(ESPACE_HISTORIQUES, self._chemin_communes(),
+                              _cles_en_octets(dedoublonneur.communes))
         self.avancement.update(
             gardees=len(nouvelles),
             doublons=dedoublonneur.retirees,
@@ -268,6 +291,12 @@ class Import:
 
     def historique(self) -> None:
         existant = self._historique_sans_cet_import()
+        communes = _cles_depuis_octets(self.stockage.telecharger(ESPACE_HISTORIQUES, self._chemin_communes()))
+        if communes:
+            # Écoutes de ce fichier déjà dans l'historique : gardées une fois, cet import s'y ajoute.
+            touchees = [cle in communes for cle in cles(existant)]
+            existant.loc[touchees, "autres_imports"] = ajouter_aux_autres(
+                existant.loc[touchees, "autres_imports"], self.id)
         rattachees = _depuis_octets(self.stockage.telecharger(
             ESPACE_HISTORIQUES, f"{_dossier_travail(self.imp)}/rattachees.parquet"))
         complet = pd.concat([existant, rattachees], ignore_index=True)
@@ -279,43 +308,77 @@ class Import:
         historique = _depuis_octets(
             self.stockage.telecharger(ESPACE_HISTORIQUES, chemin_historique(self.utilisateur_id)),
             _COLONNES_PRECALCUL)
-        vue = vue_defaut.calculer(historique, self.fuseau, self.exceptions)
-        del historique
-        resume = None
-        if vue.resume is not None:
-            r = vue.resume
-            resume = {
-                "secondes": r.secondes, "jours": r.jours, "secondes_par_jour": r.secondes_par_jour,
-                "nb_artistes": r.artistes, "nb_sons": r.sons, "nb_ecoutes": r.ecoutes,
-            }
-        lignes = []
-        for categorie, table, classement in (
-            ("artiste", "artistes", vue.artistes), ("son", "sons", vue.sons), ("album", "albums", vue.albums),
-        ):
-            ids = self.magasin.ids_par_cles(table, list(classement["cle"])) if len(classement) else {}
-            for ligne in classement.itertuples(index=False):
-                lignes.append({
-                    "categorie": categorie,
-                    "rang": int(ligne.rang),
-                    "cle": ligne.cle,
-                    "nom": ligne.nom,
-                    "artistes": list(ligne.artistes),
-                    "element_id": ids.get(ligne.cle),
-                    "secondes": int(ligne.secondes),
-                    "ecoutes": int(ligne.ecoutes),
-                    "decouverte": ligne.decouverte_utc.isoformat(),
-                })
-        self.base.remplacer_resultats(self.utilisateur_id, resume, lignes)
+        fuseau = self.fuseau or self.base.fuseau(self.utilisateur_id)
+        precalculer(self.base, self.magasin, self.utilisateur_id, historique, fuseau, self.exceptions)
 
     # 6. Nettoyage -----------------------------------------------------------
 
     def nettoyage(self) -> None:
         # + 1 : un morceau peut avoir été déposé juste avant une panne, sans être noté.
         travail = [_chemin_morceau(self.imp, n) for n in range(self.avancement.get("morceaux", 0) + 1)]
-        travail += [f"{_dossier_travail(self.imp)}/{nom}" for nom in ("nouvelles.parquet", "rattachees.parquet")]
+        travail += [f"{_dossier_travail(self.imp)}/{nom}"
+                    for nom in ("nouvelles.parquet", "communes.parquet", "rattachees.parquet")]
         self.stockage.effacer(ESPACE_HISTORIQUES, travail)
         if self.imp.get("chemin_export"):
             self.stockage.effacer(ESPACE_EXPORTS, [self.imp["chemin_export"]])
+
+
+def retirer_des_autres(autres: pd.Series, retires: set[str]) -> pd.Series:
+    """« a,b,c » sans les imports retirés ; vide s'il n'en reste aucun."""
+    return autres.fillna("").map(
+        lambda texte: ",".join(i for i in texte.split(",") if i and i not in retires) if texte else "")
+
+
+def ajouter_aux_autres(autres: pd.Series, import_id: str) -> pd.Series:
+    return autres.fillna("").map(lambda texte: f"{texte},{import_id}" if texte else import_id)
+
+
+_SCHEMA_CLES = pa.schema([("plateforme", pa.string()), ("instant", pa.int64()), ("titre", pa.string())])
+
+
+def _cles_en_octets(cles_communes: set[tuple]) -> bytes:
+    plateformes, instants, titres = zip(*cles_communes) if cles_communes else ((), (), ())
+    tampon = io.BytesIO()
+    pq.write_table(pa.table([list(plateformes), list(instants), list(titres)], schema=_SCHEMA_CLES), tampon)
+    return tampon.getvalue()
+
+
+def _cles_depuis_octets(contenu: bytes | None) -> set[tuple]:
+    if contenu is None:
+        return set()
+    table = pq.read_table(io.BytesIO(contenu)).to_pydict()
+    return set(zip(table["plateforme"], table["instant"], table["titre"]))
+
+
+def precalculer(base: BaseImports, magasin: catalogue.MagasinCatalogue, utilisateur_id: str,
+                historique: pd.DataFrame, fuseau: str, exceptions) -> None:
+    """Résultats de la vue par défaut, rangés dans resumes et classements (remplacés)."""
+    vue = vue_defaut.calculer(historique[_COLONNES_PRECALCUL], fuseau, exceptions)
+    resume = None
+    if vue.resume is not None:
+        r = vue.resume
+        resume = {
+            "secondes": r.secondes, "jours": r.jours, "secondes_par_jour": r.secondes_par_jour,
+            "nb_artistes": r.artistes, "nb_sons": r.sons, "nb_ecoutes": r.ecoutes,
+        }
+    lignes = []
+    for categorie, table, classement in (
+        ("artiste", "artistes", vue.artistes), ("son", "sons", vue.sons), ("album", "albums", vue.albums),
+    ):
+        ids = magasin.ids_par_cles(table, list(classement["cle"])) if len(classement) else {}
+        for ligne in classement.itertuples(index=False):
+            lignes.append({
+                "categorie": categorie,
+                "rang": int(ligne.rang),
+                "cle": ligne.cle,
+                "nom": ligne.nom,
+                "artistes": list(ligne.artistes),
+                "element_id": ids.get(ligne.cle),
+                "secondes": int(ligne.secondes),
+                "ecoutes": int(ligne.ecoutes),
+                "decouverte": ligne.decouverte_utc.isoformat(),
+            })
+    base.remplacer_resultats(utilisateur_id, resume, lignes)
 
 
 def traiter_suivants(base: BaseImports, stockage: Stockage, magasin: catalogue.MagasinCatalogue,
@@ -332,6 +395,10 @@ def traiter_suivants(base: BaseImports, stockage: Stockage, magasin: catalogue.M
         travail = Import(imp, base, stockage, magasin, **reglages)
         try:
             travail.traiter()
+        except ImportAnnule:
+            journal.info("import %s : retiré pendant son traitement", imp["id"])
+            _apres_annulation(travail, base, stockage)
+            continue
         except ErreurImport as erreur:
             journal.warning("import %s : arrêté à l'étape %s", imp["id"], travail.imp.get("etape"))
             travail.noter(statut="erreur", erreur=str(erreur))
@@ -339,12 +406,32 @@ def traiter_suivants(base: BaseImports, stockage: Stockage, magasin: catalogue.M
             # Seulement le type d'erreur : son message pourrait contenir un titre ou un artiste.
             journal.error("import %s : échec à l'étape %s (%s)", imp["id"], travail.imp.get("etape"),
                           type(erreur).__name__)
-            travail.noter(statut="erreur",
-                          erreur="Oups, l'import a planté de notre côté. Réessaie un peu plus tard.")
+            try:
+                travail.noter(statut="erreur",
+                              erreur="Oups, l'import a planté de notre côté. Réessaie un peu plus tard.")
+            except ImportAnnule:
+                # L'échec venait sans doute de là (compte supprimé pendant l'import).
+                _apres_annulation(travail, base, stockage)
+                continue
         else:
             continue
         _effacer_apres_erreur(travail)
     return traites
+
+
+def _apres_annulation(travail: Import, base: BaseImports, stockage: Stockage) -> None:
+    """Import retiré ou compte supprimé en cours de route : ses fichiers ne servent plus.
+
+    Compte supprimé : l'historique a pu être réécrit juste après son effacement ; on le
+    retire aussi. Import retiré seulement : le recalcul demandé enlèvera ses écoutes.
+    """
+    _effacer_apres_erreur(travail)
+    try:
+        if not base.utilisateur_existe(travail.utilisateur_id):
+            stockage.effacer(ESPACE_HISTORIQUES, [chemin_historique(travail.utilisateur_id)])
+    except Exception as erreur:  # noqa: BLE001 – le ménage horaire repassera
+        journal.error("import %s : effacement après annulation impossible (%s)", travail.id,
+                      type(erreur).__name__)
 
 
 def _effacer_apres_erreur(travail: Import) -> None:

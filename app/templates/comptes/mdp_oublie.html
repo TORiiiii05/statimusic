@@ -1,0 +1,20 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, champ, erreur_generale %}
+
+{% block titre %}Mot de passe oublié – Statimusic{% endblock %}
+
+{% block contenu %}
+  <h1 class="titre-page">Mot de passe oublié</h1>
+  {% if valeurs.envoye %}
+    <p class="intro">Si un compte existe avec cette adresse, un lien vient de partir. Regarde aussi dans les spams.</p>
+  {% else %}
+    <p class="intro">Donne ton e-mail : on t'envoie un lien pour choisir un nouveau mot de passe.</p>
+    {{ erreur_generale(erreur) }}
+    <form class="formulaire" method="post" action="{{ url_for('comptes.mdp_oublie') }}" novalidate>
+      {{ jeton() }}
+      {{ champ('email', 'E-mail', erreur, type='email', valeur=valeurs.email or '', autocomplete='email') }}
+      <button class="bouton bouton--principal" type="submit">Envoyer le lien</button>
+    </form>
+  {% endif %}
+  <p class="autre-page">Ça te revient ? <a href="{{ url_for('comptes.connexion') }}">Se connecter</a></p>
+{% endblock %}

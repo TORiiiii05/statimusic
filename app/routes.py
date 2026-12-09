@@ -1,20 +1,35 @@
 """Pages du site."""
 
+import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as DelaiDepasse
 
-from flask import Blueprint, current_app, jsonify, render_template, request
+from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_template, request, url_for
 
+from app import services
+from app.comptes.session import connexion_requise, limiteur, uid
 from app.images import recherche
 from app.stats import lecture
+
+journal = logging.getLogger(__name__)
 
 pages = Blueprint("pages", __name__)
 
 # Palette des graphiques (design_v2.md), affichée sur la page provisoire.
 PALETTE = [f"--g{i}" for i in range(1, 13)]
 
+# /images : au-delà, la page garde ses emplacements gris (limite des 30 s de Heroku).
+DELAI_IMAGES = 20
+# Les recherches d'images tournent ici ; une recherche trop lente continue après la
+# réponse et remplit le cache Spotify : l'image arrivera à la page suivante.
+_recherches = ThreadPoolExecutor(max_workers=4, thread_name_prefix="images")
+
 
 @pages.route("/")
 def accueil():
+    if g.get("utilisateur"):
+        return redirect(url_for("pages.stats"))
     return render_template("provisoire.html", palette=PALETTE)
 
 
@@ -51,15 +66,24 @@ def client_spotify():
 
 
 @pages.route("/images")
+@connexion_requise
 def images():
     """Images des éléments affichés, demandées par le navigateur après l'affichage.
 
+    Connectés seulement, et limité par personne : sinon un seul visiteur pourrait épuiser
+    le quota de l'application Spotify, pour tout le monde (relecture du lot 2b).
     Seulement des identifiants du catalogue commun dans l'adresse (rien de personnel).
-    Au lot 3 : réservé aux utilisateurs connectés, comme les pages de stats.
     """
+    if not limiteur("images").essayer(uid()):
+        abort(429)
     elements = recherche.lire_elements(request.args.get("e", ""))
-    reponses = recherche.chercher(elements, source_images(), client_spotify(),
-                                  deezer=bool(current_app.config.get("IMAGES_DEEZER")))
+    travail = _recherches.submit(recherche.chercher, elements, source_images(), client_spotify(),
+                                 bool(current_app.config.get("IMAGES_DEEZER")))
+    try:
+        reponses = travail.result(timeout=current_app.config.get("DELAI_IMAGES", DELAI_IMAGES))
+    except DelaiDepasse:
+        journal.warning("/images : plus de %s s, emplacements gris", DELAI_IMAGES)
+        reponses = {f"{t}:{i}": {} for t, i in elements}
     reponse = jsonify(reponses)
     # Gardée une heure par le navigateur seulement si rien ne manque : une image pas encore
     # trouvée (Spotify indisponible, file MusicBrainz en cours) sera redemandée à la page suivante.
@@ -69,10 +93,13 @@ def images():
 
 
 @pages.route("/stats")
+@connexion_requise
 def stats():
-    # Jusqu'au lot 3 (comptes), la page montre l'utilisateur de test de .env.
     debut = time.perf_counter()
-    page = lecture.lire(source_stats(), current_app.config.get("UTILISATEUR_TEST_ID"))
+    page = lecture.lire(source_stats(), uid())
     duree = time.perf_counter() - debut
+    if page is None and not services.base().imports_utilisateur(uid()):
+        # Compte sans aucun import : sa page d'arrivée est Importer (arborescence_v2.md).
+        return redirect(url_for("envoi.importer"))
     return render_template("stats.html", page=page, deezer=bool(current_app.config.get("IMAGES_DEEZER")),
                            duree_lecture=duree if current_app.config.get("OUTILS_DEV") else None)

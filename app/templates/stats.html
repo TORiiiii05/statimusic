@@ -53,9 +53,7 @@
       {% with classe_logo = 'vide__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
       <h2 class="vide__titre">Ay caramba</h2>
       <p class="vide__texte">Pas assez de données sur la période.</p>
-      {% if config.OUTILS_DEV %}
-        <a class="bouton bouton--secondaire" href="{{ url_for('dev.page_import') }}">Importer un fichier</a>
-      {% endif %}
+      <a class="bouton bouton--secondaire" href="{{ url_for('parametres.imports') }}">Mes imports</a>
     </div>
   {% endif %}
 

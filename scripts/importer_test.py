@@ -24,7 +24,8 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
 from app.config import Config  # noqa: E402
-from app.dev import preparer_faux_export, vider_utilisateur  # noqa: E402
+from app.comptes.donnees import vider_utilisateur  # noqa: E402
+from app.envoi import preparer_faux_export  # noqa: E402
 from app.historique import deezer  # noqa: E402
 from app.imports.supabase import BaseSupabase, MagasinSupabase, StockageSupabase  # noqa: E402
 from app.imports.traitement import ESPACE_EXPORTS, traiter_suivants  # noqa: E402

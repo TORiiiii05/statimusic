@@ -1,0 +1,22 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, champ, choix_fuseau, erreur_generale %}
+
+{% block titre %}Créer un compte – Statimusic{% endblock %}
+
+{% block contenu %}
+  <h1 class="titre-page">Créer un compte</h1>
+  {{ erreur_generale(erreur) }}
+  <form class="formulaire" method="post" action="{{ url_for('comptes.inscription') }}" novalidate>
+    {{ jeton() }}
+    {{ champ('nom', 'Prénom ou pseudo', erreur, valeur=valeurs.nom or '', autocomplete='nickname',
+             aide="Juste pour savoir comment t'appeler.", attributs='maxlength="30"') }}
+    {{ champ('email', 'E-mail', erreur, type='email', valeur=valeurs.email or '', autocomplete='email',
+             aide='Pour te connecter.') }}
+    {{ champ('mdp', 'Mot de passe', erreur, type='password', autocomplete='new-password',
+             aide='8 caractères minimum.') }}
+    {{ choix_fuseau(fuseaux, valeurs.fuseau or fuseau_defaut, erreur) }}
+    <p class="mention">En créant ton compte, tu acceptes la <a href="#">politique de confidentialité</a>.</p>
+    <button class="bouton bouton--principal" type="submit">Créer mon compte</button>
+  </form>
+  <p class="autre-page">Déjà un compte ? <a href="{{ url_for('comptes.connexion') }}">Se connecter</a></p>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, champ, erreur_generale %}
+
+{% block titre %}Vérifie tes mails – Statimusic{% endblock %}
+
+{% block contenu %}
+  <h1 class="titre-page">Vérifie tes mails</h1>
+  {% if valeurs.retenue %}
+    <p class="intro">On a envoyé un lien à <strong>{{ valeurs.retenue }}</strong>. Clique dessus et c'est parti.</p>
+  {% else %}
+    <p class="intro">On t'a envoyé un lien pour confirmer ton adresse. Clique dessus et c'est parti.</p>
+  {% endif %}
+  <p class="mention">Rien reçu ? Regarde dans les spams, ou redemande un lien.</p>
+  {{ erreur_generale(erreur) }}
+  <form class="formulaire" method="post" action="{{ url_for('comptes.verifie_tes_mails') }}" novalidate>
+    {{ jeton() }}
+    {% if not valeurs.retenue %}
+      {{ champ('email', 'E-mail', erreur, type='email', valeur=valeurs.email or '', autocomplete='email') }}
+    {% endif %}
+    <button class="bouton bouton--secondaire" type="submit">Renvoyer le lien</button>
+  </form>
+  <p class="autre-page">Déjà confirmé ? <a href="{{ url_for('comptes.connexion') }}">Se connecter</a></p>
+{% endblock %}

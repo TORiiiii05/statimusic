@@ -1,0 +1,17 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, champ, erreur_generale, barre_retour %}
+
+{% block titre %}Mot de passe – Statimusic{% endblock %}
+
+{% block contenu %}
+  {{ barre_retour(url_for('parametres.index'), 'Paramètres') }}
+  <h1 class="titre-page">Mot de passe</h1>
+  {{ erreur_generale(erreur) }}
+  <form class="formulaire" method="post" action="{{ url_for('parametres.mot_de_passe') }}" novalidate>
+    {{ jeton() }}
+    {{ champ('mdp', 'Mot de passe actuel', erreur, type='password', autocomplete='current-password') }}
+    {{ champ('nouveau', 'Nouveau mot de passe', erreur, type='password', autocomplete='new-password',
+             aide='8 caractères minimum. Tes autres appareils seront déconnectés.') }}
+    <button class="bouton bouton--principal" type="submit">Enregistrer</button>
+  </form>
+{% endblock %}

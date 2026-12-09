@@ -1,20 +1,4 @@
-/* Stats générales (résumé et podiums) et page d'envoi de développement.
-   Valeurs : docs/design_v2.md uniquement. */
-
-.visuellement-cache {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.titre-page {
-  font-size: var(--t-titre);
-  line-height: 1;
-  margin-bottom: var(--e-3);
-}
+/* Stats générales (résumé et podiums). Valeurs : docs/design_v2.md uniquement. */
 
 /* Rappel des filtres */
 .rappel-filtres {
@@ -137,44 +121,6 @@
   margin: var(--e-3) 0 var(--e-2);
 }
 .vide__texte { margin: 0 0 var(--e-5); }
-
-/* Erreurs : texte crème, bordure rose (design_v2.md, États et erreurs) */
-.message-erreur {
-  border: 2px solid var(--rose);
-  padding: var(--e-3);
-  margin: var(--e-3) 0;
-}
-
-/* Page d'envoi (développement) */
-.envoi { margin: var(--e-5) 0; }
-.envoi__champ, .envoi__case {
-  display: flex;
-  gap: var(--e-2);
-  margin-bottom: var(--e-3);
-}
-.envoi__champ {
-  flex-direction: column;
-  font-size: var(--t-petit);
-  font-weight: 600;
-}
-.envoi__case { align-items: center; font-size: var(--t-petit); }
-
-.suivi { margin-top: var(--e-5); }
-.suivi__titre {
-  font-size: var(--t-section);
-  line-height: 1;
-  margin-bottom: var(--e-3);
-}
-.suivi__barre {
-  height: 8px;
-  border: var(--bordure);
-}
-.suivi__rempli {
-  height: 100%;
-  background: var(--rose);
-  transition: width .15s;
-}
-.suivi__texte { margin: var(--e-2) 0 0; }
 
 /* Ordinateur : grille de 1 120 px, trois podiums côte à côte */
 @media (min-width: 900px) {
