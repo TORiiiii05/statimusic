@@ -4,7 +4,8 @@
 1. lecture        : l'export est téléchargé puis lu morceau par morceau ; chaque
                     morceau terminé est déposé dans le stockage et noté ;
 2. dedoublonnage  : écoutes déjà présentes (dans l'historique ou dans le fichier) retirées ;
-3. catalogue      : chaque écoute est rattachée à un son du catalogue commun ;
+3. catalogue      : chaque écoute est rattachée à un son du catalogue commun, et les
+                    sons entrent dans la file des recherches MusicBrainz ;
 4. historique     : les nouvelles écoutes rejoignent l'historique .parquet de l'utilisateur ;
 5. precalcul      : résultats de la vue par défaut, rangés dans resumes et classements ;
 6. nettoyage      : l'export envoyé et les fichiers de travail sont effacés ;
@@ -27,6 +28,7 @@ from typing import Protocol
 
 import pandas as pd
 
+from app.catalogue import file
 from app.historique import catalogue, deezer, parquet, regles
 from app.historique.dedoublonnage import Dedoublonneur, cles
 from app.stats import vue_defaut
@@ -252,6 +254,8 @@ class Import:
         rattachees, bilan = catalogue.rattacher(nouvelles, self.magasin, self.exceptions)
         self.stockage.deposer(ESPACE_HISTORIQUES, f"{_dossier_travail(self.imp)}/rattachees.parquet",
                               _en_octets(rattachees))
+        # Sons à chercher dans MusicBrainz, en arrière-plan : les stats ne l'attendent pas.
+        file.mettre_en_file(rattachees[["son_id", "secondes"]], self.magasin)
         # Si l'étape est refaite après une coupure, les sons créés au premier passage
         # sont « trouvés » : on garde le bilan du premier passage.
         self.avancement.setdefault("catalogue", {

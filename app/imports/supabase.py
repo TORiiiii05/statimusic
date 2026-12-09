@@ -125,6 +125,56 @@ class MagasinSupabase:
     def lier(self, table: str, lignes: list[dict]) -> None:
         self._ajouter(table, lignes, self.CONFLITS[table])
 
+    # File d'attente du catalogue (app/catalogue/file.py) -----------------
+
+    _COLONNES_FILE = "son_id,priorite,duree_reference_s,ecoute_max_s,nb_ecoutes,statut,tentatives"
+
+    def file_lire(self, son_ids: list[int]) -> dict[int, dict]:
+        lignes = {}
+        for paquet in _paquets(sorted(set(son_ids)), PAQUET_CLES):
+            for ligne in (self.client.table("file_catalogue").select(self._COLONNES_FILE)
+                          .in_("son_id", paquet).execute().data):
+                lignes[ligne["son_id"]] = ligne
+        return lignes
+
+    def file_ecrire(self, lignes: list[dict]) -> None:
+        for paquet in _paquets(lignes, PAQUET):
+            self.client.table("file_catalogue").upsert(
+                paquet, on_conflict="son_id", returning="minimal").execute()
+
+    def file_prochains(self, nombre: int) -> list[dict]:
+        return (self.client.table("file_catalogue").select(self._COLONNES_FILE)
+                .eq("statut", "en_attente").order("priorite", desc=True).order("son_id")
+                .limit(nombre).execute().data)
+
+    def file_noter(self, son_id: int, champs: dict) -> None:
+        self.client.table("file_catalogue").update(champs).eq("son_id", son_id).execute()
+
+    def son_details(self, son_id: int) -> dict | None:
+        son = self.client.table("sons").select("titre").eq("id", son_id).limit(1).execute().data
+        if not son:
+            return None
+        artistes = (self.client.table("sons_artistes").select("position,artistes(id,nom,cherche_le)")
+                    .eq("son_id", son_id).order("position").execute().data)
+        isrcs = (self.client.table("sons_identifiants").select("valeur")
+                 .eq("son_id", son_id).eq("type", "isrc").order("valeur").execute().data)
+        albums = (self.client.table("sons_albums")
+                  .select("album_id,albums(id,titre,pochette_url,musicbrainz_id,date_sortie)")
+                  .eq("son_id", son_id).order("album_id").execute().data)
+        return {
+            "titre": son[0]["titre"],
+            "artistes": [l["artistes"] for l in artistes if l.get("artistes")],
+            "isrcs": [l["valeur"] for l in isrcs],
+            "albums": [l["albums"] for l in albums if l.get("albums")],
+        }
+
+    def maj(self, table: str, element_id: int, champs: dict) -> None:
+        self.client.table(table).update(champs).eq("id", element_id).execute()
+
+    def deja_pris(self, table: str, colonne: str, valeur, sauf_id: int) -> bool:
+        return bool(self.client.table(table).select("id").eq(colonne, valeur)
+                    .neq("id", sauf_id).limit(1).execute().data)
+
     def noms_avec_virgule(self) -> set[str]:
         noms, debut = set(), 0
         while True:  # par pages : Supabase renvoie 1 000 lignes au plus par requête

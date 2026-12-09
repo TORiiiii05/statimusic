@@ -12,6 +12,8 @@
 - Page Stats : photos d'artistes plus lues dans le catalogue (emplacement gris jusqu'à l'étape des images).
 - Recherche MusicBrainz (`app/catalogue/`) : règles de correspondance mesurées le 07/12 (ISRC, titre identique, longue traîne, titre approché ; lives et remix jamais pris pour l'original), choix de la fiche et de l'album (l'original plutôt qu'une compilation), pochette Cover Art Archive (adresse seulement), identifiants Spotify et Deezer des artistes ; une requête par seconde, nouvel essai après un refus. 43 tests sans connexion.
 - `scripts/chercher_son.py` : cherche un son dans MusicBrainz sans rien écrire dans la base.
+- File d'attente du catalogue (`app/catalogue/file.py`) : remplie à chaque import (sans changer le résultat si l'import est repris), traitée en arrière-plan après les imports, sons les plus écoutés d'abord ; durée, date de sortie, pochette, identifiants MusicBrainz, Spotify et Deezer rangés dans le catalogue. Reprend après un redémarrage. 21 tests.
+- `scripts/etat_file.py` : avancement de la file et part du temps d'écoute reconnue (totaux seulement).
 
 ## Lot 2 – Tranche verticale Deezer → stats (06/12/2026)
 

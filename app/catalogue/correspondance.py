@@ -46,6 +46,7 @@ class SonACherche:
 class ArtisteMB:
     id: str
     nom: str                         # nom officiel MusicBrainz
+    credite: str = ""                # nom crédité sur ce son (parfois différent)
 
 
 @dataclass
@@ -186,7 +187,8 @@ def _trouvaille(methode: str, enregistrement: dict, son: SonACherche) -> Trouvai
     for credit in enregistrement.get("artist-credit") or []:
         artiste = credit.get("artist") or {}
         if artiste.get("id") and all(a.id != artiste["id"] for a in artistes):
-            artistes.append(ArtisteMB(artiste["id"], artiste.get("name") or credit.get("name") or ""))
+            artistes.append(ArtisteMB(artiste["id"], artiste.get("name") or credit.get("name") or "",
+                                      credit.get("name") or ""))
     return Trouvaille(
         methode=methode,
         recording_id=enregistrement["id"],

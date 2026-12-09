@@ -97,7 +97,7 @@ Remplace la décision du 06/12/2026 (catalogue préchargé depuis l'API Deezer),
 - albums : titre, artiste, date, pochette (Cover Art Archive), nombre de titres.
 - liens son ↔ artistes (featurings) et son ↔ album.
 - cache Spotify (hors catalogue) : son ou artiste, adresse de la pochette ou de la photo, date ; effacé après 30 jours au plus.
-- file d'attente du catalogue (serveur seulement, rien de personnel) : son à chercher dans MusicBrainz, priorité (secondes d'écoute tous imports confondus), durée de référence et écoute la plus longue, statut, tentatives.
+- file d'attente du catalogue (serveur seulement, rien de personnel) : son à chercher dans MusicBrainz, priorité, durée de référence et écoute la plus longue, statut, tentatives. Remplie à l'étape « catalogue » de chaque import. Priorité = secondes d'écoute du son dans l'import qui l'a le plus écouté (le maximum, pas la somme : un import repris après une coupure ne compte pas deux fois). Les durées viennent de l'import qui a le plus d'écoutes du son ; un son introuvable retourne dans la file quand un import en apporte plus. Traitée par le fil de fond, après les imports : elle s'arrête dès qu'un import arrive. MusicBrainz indisponible : pause d'une minute. Erreur inattendue sur un son : 3 essais, puis il est mis de côté. Dates de sortie partielles complétées au 1er (« 1975 » → 01/01/1975). Pochette et identifiant MusicBrainz donnés à l'album de l'historique seulement si MusicBrainz a trouvé ce même album (décidé le 09/12/2026).
 
 **4. Résultats précalculés de la vue par défaut** (tables, par utilisateur)
 - résumé : temps total, minutes par jour, nombre d'artistes (ou « bientôt disponible »).
