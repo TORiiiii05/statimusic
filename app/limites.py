@@ -7,29 +7,32 @@ Les clés (adresse IP, e-mail tapé) ne sont jamais écrites dans les journaux.
 
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 
 
 class Limiteur:
+    CLES_MAX = 10_000   # mémoire bornée : au-delà, on oublie les clés restées calmes le plus longtemps
+
     def __init__(self, nombre: int, secondes: float):
         self.nombre = nombre
         self.secondes = secondes
-        self._essais: dict[str, deque] = defaultdict(deque)
+        # Rangées de la moins récemment utilisée à la plus récente.
+        self._essais: OrderedDict[str, deque] = OrderedDict()
         self._verrou = threading.Lock()
 
     def essayer(self, cle: str) -> bool:
         """Compte une demande ; False si la limite est déjà atteinte (la demande est refusée)."""
         maintenant = time.monotonic()
         with self._verrou:
-            essais = self._essais[cle]
+            essais = self._essais.setdefault(cle, deque())
+            self._essais.move_to_end(cle)
             while essais and maintenant - essais[0] > self.secondes:
                 essais.popleft()
             if len(essais) >= self.nombre:
                 return False
             essais.append(maintenant)
-            if len(self._essais) > 10_000:   # mémoire bornée : on oublie les clés inactives
-                for vieille in [c for c, e in self._essais.items() if not e]:
-                    del self._essais[vieille]
+            while len(self._essais) > self.CLES_MAX:
+                self._essais.popitem(last=False)
             return True
 
 

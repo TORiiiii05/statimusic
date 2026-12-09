@@ -100,6 +100,10 @@ def connexion():
 
 @comptes.post("/deconnexion")
 def deconnexion():
+    # Change aussi la version de session : une copie du cookie (volée, ou restée sur
+    # un autre appareil) ne sert plus. Les autres appareils sont donc déconnectés aussi.
+    if g.get("utilisateur"):
+        services.comptes().deconnecter_partout(g.utilisateur["id"])
     deconnecter()
     return redirect(url_for("pages.accueil"))
 

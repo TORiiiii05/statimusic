@@ -2,6 +2,12 @@
 
 ## Lot 3 – Comptes (10/12/2026)
 
+Après relecture :
+- « Se déconnecter » déconnecte aussi les autres appareils : une copie du cookie ne sert plus.
+- Sessions Supabase ouvertes pour vérifier un mot de passe fermées aussitôt (plus d'accumulation dans Supabase Auth).
+- Compteurs anti-rafale : au-delà de 10 000 clés, les plus calmes sont oubliées (avant, rien n'était jamais effacé).
+
+Du lot :
 - `supabase/migrations/0003_lot3.sql` : table `utilisateurs` (fuseau, version de session, recalcul demandé), créée à l'inscription par Supabase, RLS (chacun lit sa ligne, seul le serveur écrit) ; nom du fichier dans `imports`.
 - Inscription avec e-mail confirmé, connexion par e-mail, prénom ou pseudo affiché (pas unique ; `0004_lot3_nom.sql` remplace l'identifiant du début du lot), page « Vérifie tes mails » qui retient l'adresse pour renvoyer le lien d'un clic, déconnexion, mot de passe oublié (`app/comptes/`). Liens des mails consommés seulement après un clic ; modèles des mails dans `supabase/mails/`.
 - Paramètres : prénom ou pseudo, e-mail (mot de passe redemandé, deux liens), mot de passe (autres appareils déconnectés), fuseau (stats recalculées), version « sans historique ». Lignes des lots suivants grisées.

@@ -222,9 +222,24 @@ def test_pas_de_retour_vers_un_autre_site(site):
 def test_deconnexion(site):
     app, _, _, _, lea, _ = site
     client = client_de(app, lea)
+    copie = client_de(app, lea)                # même cookie, ailleurs (copie volée, autre appareil)
     assert client.get("/parametres").status_code == 200
     assert client.post("/deconnexion").headers["Location"] == "/"
     assert client.get("/parametres").status_code == 302
+    assert copie.get("/parametres").status_code == 302     # la copie ne sert plus
+
+
+def test_limiteur_oublie_les_cles_calmes_les_plus_anciennes(monkeypatch):
+    from app.limites import Limiteur
+
+    monkeypatch.setattr(Limiteur, "CLES_MAX", 3)
+    limiteur = Limiteur(1, 300)
+    for cle in ("a", "b", "c"):
+        assert limiteur.essayer(cle)
+    assert not limiteur.essayer("a")           # « a » redevient la plus récente
+    assert limiteur.essayer("d")               # 4 clés : « b », la plus calme, est oubliée
+    assert list(limiteur._essais) == ["c", "a", "d"]
+    assert not limiteur.essayer("a")           # « a » reste bloquée
 
 
 def test_compte_supprime_ailleurs_deconnecte(site):
