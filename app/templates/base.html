@@ -19,7 +19,7 @@
     {% block header_droite %}{% endblock %}
   </header>
 
-  <main class="contenu">
+  <main class="contenu {% block contenu_classe %}{% endblock %}">
     {% block contenu %}{% endblock %}
   </main>
 </body>

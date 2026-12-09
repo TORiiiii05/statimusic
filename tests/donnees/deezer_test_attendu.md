@@ -1,0 +1,83 @@
+# Valeurs attendues du faux export Deezer
+
+Fichier : `export_deezer_test.xlsx`, fabriqué par `fabriquer_export_deezer.py` (les écoutes sont numérotées dans ce script). Tout est inventé.
+
+Valeurs calculées à la main, puis recoupées par un petit calcul indépendant du code du site. Les tests des étapes 2 et 3 vérifient que le site trouve exactement ces chiffres.
+
+## Hypothèses
+
+- **Dates de l'export en UTC** (à confirmer avec ton vrai fichier), affichées dans le fuseau Europe/Paris.
+- Écoute valide : 30 s ou plus. Les écoutes plus courtes (skips) comptent dans le temps, pas dans le nombre d'écoutes, ni pour la date de découverte, ni pour compter un artiste.
+- Minutes par jour : temps total ÷ jours calendaires, de la première à la dernière écoute (heure de Paris).
+- Durées affichées arrondies à l'unité inférieure (42,75 min → « 42 min »). **À valider.**
+
+## Cas piégeux et ce qui doit se passer
+
+| Cas | Écoutes | Attendu |
+|---|---|---|
+| Doublon exact | n°16 = n°15 | n°16 retirée : 50 lignes dans le fichier, 49 écoutes gardées |
+| Même son, 4 versions | « Néons », « Néons (Single Version) », « Néons (Remastered 2025) » regroupés ; « Néons (Live) » à part | 2 sons, pas 4 |
+| Remix | « Feu de camp - Remix » | son à part de « Feu de camp » |
+| Featuring dans le titre | « Feu de camp (feat. Mira Sol) » | titre nettoyé « Feu de camp » |
+| Plusieurs artistes | « Kalo, Mira Sol » ; « Kalo, Mira Sol, DJ Opale » | l'écoute compte en entier pour chaque artiste |
+| Virgule dans un nom | « Ciel, Mon Mari » (un seul groupe) | 1 artiste, pas 2 |
+| Limite des 30 s | n°5 (29 s) skip ; n°6 (30 s) valide | |
+| 0 s | n°12 | gardée, compte comme skip |
+| Son sans ISRC | « Sans titre » de Mira Sol | gardé, reconnu comme son |
+| Passage à l'heure d'été (30/03/2025) | n°4 à 00:30 UTC, n°5 à 00:59 UTC, n°6 à 01:00 UTC | 01:30, 01:59 puis 03:00 à Paris |
+| Retour à l'heure d'hiver (26/10/2025) | n°43 à 00:30 UTC, n°44 à 01:30 UTC, même titre | toutes les deux à 02:30 à Paris, **pas un doublon** : 2 écoutes |
+| Changement de jour | n°1 (28/03 23:10 UTC), n°22, n°48 (26/10 23:30 UTC) | 29/03, 15/06 et 27/10 à Paris |
+| Skip avant la vraie découverte | Kalo : n°3 (skip, 29/03) puis n°6 (valide, 30/03) | découverte de Kalo le 30/03 |
+| Même fichier importé deux fois | tout le fichier | aucun chiffre ne change |
+
+## Résumé
+
+| Indicateur | Calcul | Valeur | Affichage |
+|---|---|---|---|
+| Écoutes gardées | 50 lignes − 1 doublon | 49 | |
+| Écoutes valides | 49 − 8 skips (n°3, 5, 12, 21, 29, 33, 38, 50) | 41 | |
+| Temps total | somme des 49 écoutes (détail par son ci-dessous) | 8 539 s | 2 h 22 |
+| Jours | 29/03/2025 → 27/10/2025 inclus : 3 + 30 + 31 + 30 + 31 + 31 + 30 + 27 | 213 | |
+| Par jour | 8 539 s ÷ 213 | 40,09 s | 40 s |
+| Artistes | Lune Rousse, Kalo, Mira Sol, Ciel, Mon Mari, DJ Opale | 5 | 5 |
+| Sons | Néons, Néons (Live), Marée, Feu de camp, Feu de camp - Remix, Dimanche, Sans titre, Escale | 8 | |
+
+## Sons
+
+| Rang | Son | Écoutes (n°) | Temps | Écoutes valides | Découverte (Paris) |
+|---|---|---|---|---|---|
+| 1 | Néons (Lune Rousse) | 1, 4, 14, 15, 36, 42, 47 (240 s) ; 24, 26 (240 s, remaster) ; 8, 31 (210 s, single) | 9 × 240 + 2 × 210 = 2 580 s → 43 min | 11 | 29/03/2025 00:10 |
+| 2 | Feu de camp (Kalo, Mira Sol) | 9, 20, 28, 34, 43, 44 (220 s) ; 6 (30 s) ; 21 (10 s) | 6 × 220 + 30 + 10 = 1 360 s → 22 min | 7 | 30/03/2025 03:00 |
+| 3 | Marée (Lune Rousse) | 2, 18, 25, 35, 41, 48 (200 s) ; 5 (29 s) | 6 × 200 + 29 = 1 229 s → 20 min | 6 | 29/03/2025 09:00 |
+| 4 | Dimanche (Ciel, Mon Mari) | 7, 11, 22, 30, 37, 45 (180 s) ; 12 (0 s) | 1 080 s → 18 min | 6 | 30/03/2025 03:05 |
+| 5 | Escale (Kalo) | 10, 23, 32, 46 (190 s) ; 3 (15 s) ; 38 (5 s) | 4 × 190 + 20 = 780 s → 13 min | 4 | 05/04/2025 20:08 |
+| 6 | Néons (Live) (Lune Rousse) | 19, 49 (300 s) ; 33 (20 s) | 620 s → 10 min | 2 | 19/05/2025 00:00 |
+| 7 | Sans titre (Mira Sol) | 13, 27, 40 (150 s) ; 50 (15 s) | 465 s → 7 min | 3 | 20/04/2025 22:00 |
+| 8 | Feu de camp - Remix (Kalo, Mira Sol, DJ Opale) | 17, 39 (200 s) ; 29 (25 s) | 425 s → 7 min | 2 | 10/05/2025 09:30 |
+
+Contrôle : 2 580 + 1 360 + 1 229 + 1 080 + 780 + 620 + 465 + 425 = 8 539 s.
+
+## Artistes
+
+| Rang | Artiste | Sons comptés | Temps | Écoutes valides | Découverte (Paris) |
+|---|---|---|---|---|---|
+| 1 | Lune Rousse | Néons, Néons (Live), Marée | 2 580 + 620 + 1 229 = 4 429 s → 1 h 13 | 19 | 29/03/2025 00:10 |
+| 2 | Kalo | Feu de camp, Remix, Escale | 1 360 + 425 + 780 = 2 565 s → 42 min | 13 | 30/03/2025 03:00 |
+| 3 | Mira Sol | Feu de camp, Remix, Sans titre | 1 360 + 425 + 465 = 2 250 s → 37 min | 12 | 30/03/2025 03:00 |
+| 4 | Ciel, Mon Mari | Dimanche | 1 080 s → 18 min | 6 | 30/03/2025 03:05 |
+| 5 | DJ Opale | Remix | 425 s → 7 min | 2 | 10/05/2025 09:30 |
+
+## Albums
+
+Un album = titre de l'album + artiste principal (le premier crédité). Les versions d'un même son restent rattachées à leur propre album.
+
+| Rang | Album | Calcul | Temps | Écoutes valides | Découverte (Paris) |
+|---|---|---|---|---|---|
+| 1 | Ville Basse (Lune Rousse) | Néons 7 × 240 + Marée 1 229 | 2 909 s → 48 min | 13 | 29/03/2025 00:10 |
+| 2 | Braises (Kalo) | Feu de camp 1 360 + Escale 780 | 2 140 s → 35 min | 11 | 30/03/2025 03:00 |
+| 3 | Le Salon (Ciel, Mon Mari) | Dimanche | 1 080 s → 18 min | 6 | 30/03/2025 03:05 |
+| 4 | Live à la Cigale (Lune Rousse) | | 620 s | 2 | 19/05/2025 00:00 |
+| 5 | Ville Basse (Deluxe) (Lune Rousse) | 2 × 240 | 480 s | 2 | 20/06/2025 18:04 |
+| 6 | Démos (Mira Sol) | | 465 s | 3 | 20/04/2025 22:00 |
+| 7 | Feu de camp (Remixes) (Kalo) | | 425 s | 2 | 10/05/2025 09:30 |
+| 8 | Néons - Single (Lune Rousse) | 2 × 210 | 420 s | 2 | 05/04/2025 20:00 |

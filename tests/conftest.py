@@ -3,7 +3,8 @@ import os
 # Avant tout import du site : on vide les clés pour que les tests n'utilisent
 # jamais le vrai .env (ni la vraie base). Une variable déjà définie, même vide,
 # n'est pas remplacée par celles de .env.
-for nom in ("FLASK_SECRET_KEY", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"):
+for nom in ("FLASK_SECRET_KEY", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY",
+            "UTILISATEUR_TEST_ID", "OUTILS_DEV"):
     os.environ[nom] = ""
 
 import pytest  # noqa: E402

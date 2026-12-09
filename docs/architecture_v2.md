@@ -24,7 +24,7 @@
 
 - **Historique brut** de chaque utilisateur : un fichier .parquet dans le stockage privé de Supabase, lisible seulement par le serveur.
 - **Résultats précalculés** : des tables Supabase, lues par les pages.
-- **Envoi d'un export** : directement du navigateur vers le stockage privé de Supabase, avec une autorisation d'envoi valable quelques minutes pour ce seul fichier. Le fichier ne passe pas par le serveur, ce qui évite la limite des 30 secondes.
+- **Envoi d'un export** : directement du navigateur vers le stockage privé de Supabase, avec une autorisation d'envoi pour ce seul fichier. Supabase fixe sa durée à 2 heures, sans réglage possible (décidé le 06/12/2026 : accepté pour le lot 2, avec un emplacement impossible à deviner, sans écrasement et avec une taille maximale ; au lot 3, envoi avec la connexion de l'utilisateur, limité à son propre dossier). Le fichier ne passe pas par le serveur, ce qui évite la limite des 30 secondes.
 
 ## Précalcul et filtres (décidé le 06/12/2026)
 
@@ -39,6 +39,7 @@
 - Un import à la fois (file d'attente).
 - Avancement enregistré dans Supabase : un import coupé par un redémarrage reprend à l'étape où il en était.
 - Par morceaux, pour tenir dans 512 Mo : un fichier après l'autre, seulement les colonnes utiles, .parquet écrit au fur et à mesure.
+- Export Deezer : dates en UTC (vérifié le 06/12/2026 sur un vrai export : en semaine, le début d'écoute du matin se décale d'une heure entre l'heure d'été et l'heure d'hiver). L'historique garde les dates en UTC ; la conversion dans le fuseau de l'utilisateur se fait au calcul.
 - Repli possible : un deuxième serveur Heroku réservé aux imports (environ 1 $ par mois de plus) si le site rame pendant les imports.
 
 ## Cache (décidé le 06/12/2026)
@@ -94,3 +95,42 @@
 ## Mesures restantes
 
 Reportées dans les lots de développement, avec le lot où chacune est faite : voir `developpement_v2.md`. Chaque résultat est ajouté ici une fois mesuré.
+
+## Résultats des mesures
+
+Mesuré le 06/12/2026 sur le vrai historique Deezer de Jules (8 Mo, 142 602 lignes, 99 518 écoutes valides, 11 278 sons, 6 ans), importé pour l'utilisateur de test puis effacé. Chiffres seuls, aucun contenu.
+
+### Lot 2 – Taille du catalogue préchargé
+
+- Préchargement de 2 000 artistes (50 sons chacun) : environ 77 000 sons.
+- Après l'import de l'historique : 84 464 sons, 14 732 artistes, 43 542 albums. Tables du catalogue : **75 Mo**, soit **environ 900 octets par son**, avec sa part d'artistes, d'albums, d'identifiants et de liens. Le plus lourd : sons (23 Mo), albums (14 Mo), identifiants (12 Mo), liens son ↔ artistes (12 Mo).
+- Base entière : 90 Mo sur les 500 Mo gratuits.
+- Sons préchargeables : environ 110 000 pour 100 Mo. Proposition : 200 Mo au plus pour le catalogue (environ 220 000 sons), le reste pour les résultats des utilisateurs.
+- **Point à surveiller** : les classements d'un gros historique pèsent aussi lourd qu'un petit catalogue. 15 456 lignes pour ce seul utilisateur, 7 Mo, soit environ 450 octets par ligne. 50 utilisateurs comme lui prendraient 350 Mo. À régler au lot 5, avec les tops complets : par exemple, seulement le haut des classements dans la base, le reste dans un fichier du stockage (1 Go gratuit).
+
+### Lot 2 – Taux de sons trouvés sans appel API
+
+- **35 % des sons et 39 % du temps d'écoute** de cet historique étaient déjà dans le catalogue préchargé, reconnus par titre nettoyé + artiste principal. Avec seulement les 100 artistes du classement (4 590 sons), c'était 8 % des sons et 13 % du temps.
+- Pour un export Deezer, un son inconnu n'a pas besoin de l'API pour être compté : l'export donne titre, artistes, album et ISRC. L'API ne sert qu'à sa photo ou sa pochette. Les 65 % restants auront donc un emplacement gris tant qu'on ne va pas chercher leur image.
+- Pour Spotify et YouTube (lot 4), le taux compte davantage : il faudra un identifiant ou une image pour les sons inconnus. Pistes : un préchargement plus large, et l'appel à l'API seulement pour les sons les plus écoutés de chacun.
+
+### Lot 2 – Mémoire et rapidité (critère de fin du lot)
+
+- Import complet de cet historique : 130 s (lecture 22 s, dédoublonnage 10 s, catalogue 56 s, historique 2 s, précalcul 38 s, nettoyage 2 s).
+- **Mémoire maximale : 415 Mo** (149 Mo au départ, site chargé), sous la limite de 512 Mo. Pic au précalcul. Mesuré sous Windows : Heroku (Linux) compte un peu différemment. La marge (environ 100 Mo) est à revérifier sur Heroku à l'étape 12 (mise en ligne), avec un historique plus gros si possible.
+- **`/stats` : 0,35 s** en médiane (0,64 s au plus), sous 1 s.
+
+### Lot 2 – Conditions de l'API Deezer (lues le 06/12/2026)
+
+Source : https://developers.deezer.com/termsofuse (« Last updated: 27 October 2026 »). Lecture de Claude, pas un avis juridique.
+
+- **III.4** : pas de base séparée ni de copie locale du contenu Deezer, métadonnées comprises. Le catalogue préchargé (titres, artistes, albums, adresses des images) en est une.
+- **III.2** : pas de contenu Deezer associé à des images.
+- **III.1 et II.d** : usage personnel et non commercial, sans revenu.
+- **III.3 et III.6** : extraits seulement par le widget Deezer ; pas de jeu basé sur les enregistrements.
+- **II.i et IX** : Deezer peut retirer l'accès à tout moment.
+- Ni durée de conservation ni limite d'appels chiffrée dans ce texte. Limite connue des développeurs (non écrite dans ces conditions) : 50 appels toutes les 5 secondes ; `scripts/precharger_catalogue.py` en fait 6 par seconde au plus et attend si Deezer répond « trop d'appels ».
+
+**Décision de Jules (06/12/2026)** : garder le plan (catalogue préchargé depuis l'API Deezer, adresses des images seulement). Risque accepté : ces conditions l'interdisent en partie, et l'accès peut être retiré. Le site doit continuer à marcher sans l'API (sons reconnus par titre nettoyé + artiste principal, emplacement gris à la place des images). À revoir au lot 4 (autres plateformes) et au lot 8 (extraits pour le son roulette).
+
+Préchargement (lot 2) : les 100 artistes du classement Deezer (le même pour tous les genres), puis leurs artistes similaires, de proche en proche ; pour chacun, ses sons les plus écoutés. Deux appels par artiste au plus. Ce top ne donne pas l'ISRC : les sons préchargés sont reconnus par leur clé (titre nettoyé + artiste principal) et par leur identifiant Deezer.

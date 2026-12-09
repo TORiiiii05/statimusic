@@ -1,0 +1,47 @@
+"""Vérifications du SQL sans base : aucune table sans RLS, aucune écriture pour le navigateur."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+MIGRATIONS = sorted((Path(__file__).parent.parent / "supabase" / "migrations").glob("*.sql"))
+
+
+def sans_commentaires(sql):
+    return re.sub(r"--[^\n]*", "", sql)
+
+
+@pytest.fixture(params=MIGRATIONS, ids=lambda p: p.name)
+def sql(request):
+    return sans_commentaires(request.param.read_text(encoding="utf-8")).lower()
+
+
+def test_il_y_a_des_migrations():
+    assert MIGRATIONS
+
+
+def test_chaque_table_a_la_rls(sql):
+    tables = re.findall(r"create table (?:if not exists )?([\w.]+)", sql)
+    assert tables
+    for table in tables:
+        assert f"alter table {table} enable row level security" in sql, f"{table} sans RLS"
+
+
+def test_chaque_table_a_au_moins_une_regle(sql):
+    for table in re.findall(r"create table (?:if not exists )?([\w.]+)", sql):
+        assert re.search(rf"create policy [^;]* on {re.escape(table)}\b", sql), f"{table} sans règle"
+
+
+def test_le_navigateur_ne_fait_que_lire(sql):
+    regles = re.findall(r"create policy [^;]*;", sql)
+    for regle in regles:
+        assert re.search(r"\bfor select\b", regle), regle
+    assert not re.search(r"\bto (anon|public)\b", sql)
+    assert not re.search(r"grant (?:all|insert|update|delete)[^;]* to [^;]*\b(anon|authenticated)\b", sql)
+
+
+def test_espaces_de_stockage_prives(sql):
+    espaces = re.search(r"insert into storage\.buckets[^;]*;", sql)
+    if espaces:
+        assert ", true" not in espaces.group(0)

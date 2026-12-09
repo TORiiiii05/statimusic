@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+
+{% block titre %}Stats – Statimusic{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ static_v('css/stats.css') }}">
+{% endblock %}
+
+{% block contenu_classe %}contenu--large{% endblock %}
+
+{% block contenu %}
+  <h1 class="visuellement-cache">Tes stats</h1>
+  <p class="rappel-filtres">Tout l'historique – en heures</p>
+
+  {% if page %}
+    <dl class="resume">
+      {% for chiffre in page.chiffres %}
+        <div class="resume__case">
+          <dt class="resume__legende">{{ chiffre.legende }}</dt>
+          <dd class="resume__chiffre">{{ chiffre.valeur }}</dd>
+        </div>
+      {% endfor %}
+    </dl>
+
+    <div class="podiums">
+      {% for podium in page.podiums %}
+        <section class="podium">
+          <h2 class="titre-section">{{ podium.titre }}</h2>
+          <ol class="podium__marches">
+            {% for marche in podium.marches %}
+              <li class="marche marche--{{ loop.index }}">
+                {% if marche.image %}
+                  <img class="marche__image marche__image--{{ podium.forme }}" src="{{ marche.image }}" alt=""
+                       loading="lazy" referrerpolicy="no-referrer">
+                {% else %}
+                  <span class="marche__image marche__image--{{ podium.forme }} marche__image--vide"></span>
+                {% endif %}
+                <span class="marche__rang">{{ marche.rang }}</span>
+                <span class="marche__nom">{{ marche.nom }}</span>
+                <span class="marche__duree">{{ marche.duree }}</span>
+              </li>
+            {% endfor %}
+          </ol>
+        </section>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="vide">
+      {% with classe_logo = 'vide__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
+      <h2 class="vide__titre">Ay caramba</h2>
+      <p class="vide__texte">Pas assez de données sur la période.</p>
+      {% if config.OUTILS_DEV %}
+        <a class="bouton bouton--secondaire" href="{{ url_for('dev.page_import') }}">Importer un fichier</a>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if duree_lecture is not none %}
+    <p class="legende">Outils de dev : résultats lus en {{ '%.2f'|format(duree_lecture)|replace('.', ',') }} s.</p>
+  {% endif %}
+{% endblock %}

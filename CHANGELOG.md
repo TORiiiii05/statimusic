@@ -1,5 +1,46 @@
 # Journal des changements
 
+## Lot 2 – Tranche verticale Deezer → stats (06/12/2026)
+
+- Faux export Deezer au vrai format (`tests/donnees/export_deezer_test.xlsx`, 50 lignes inventées) et son script de fabrication, avec les cas piégeux : skips, limite des 30 s, featurings, virgule dans un nom d'artiste, doublon, versions d'un même son, changements d'heure.
+- Valeurs attendues calculées à la main (`tests/donnees/deezer_test_attendu.md`), validées par Jules.
+- Règles précisées : les skips comptent dans le temps mais pas comme écoutes ; minutes par jour sur tous les jours calendaires ; durées arrondies à l'unité inférieure.
+- Lecture d'un export Deezer par morceaux (`app/historique/deezer.py`) : seulement 6 colonnes gardées, jamais l'adresse IP ni l'appareil ; dates en UTC (vérifié sur un vrai export).
+- Règles de données (`app/historique/regles.py`) : seuil des 30 s, séparation des artistes (avec les noms qui contiennent une virgule), titre nettoyé et regroupement des versions d'un même son.
+- Dédoublonnage plateforme + instant UTC + titre, y compris avec un historique déjà importé ; historique .parquet écrit au fur et à mesure.
+- Faux export : secondes écrites en texte, comme dans le vrai.
+- Calculs de la vue par défaut (`app/stats/vue_defaut.py`) : résumé (temps total, minutes par jour, nombre d'artistes) et classements complets des artistes, sons et albums (rang, temps, écoutes, date de découverte), logique de la V1 corrigée (featurings séparés, son = titre nettoyé + artiste principal).
+- Mise en forme des durées (`app/stats/formats.py`) : « 45 s », « 42 min », « 2 h 22 », « 152 h », arrondi à l'unité inférieure, espaces insécables.
+- Règles précisées : un son ou un album sans écoute valide n'entre pas dans les classements ; égalités départagées par les écoutes puis la découverte.
+- Tables Supabase du lot 2 (`supabase/migrations/0001_lot2.sql`) : imports, catalogue commun (sons, identifiants, artistes, albums, liens), résumé et classements ; espaces de stockage privés `exports` et `historiques`. RLS sur chaque table : chacun ne lit que ses lignes, catalogue en lecture pour les connectés, aucune écriture depuis le navigateur ; tout part avec l'utilisateur supprimé.
+- `scripts/verifier_rls.py` : vérifie qu'avec la clé publique seule on ne lit et n'écrit rien ; un test refuse toute table sans RLS.
+- Rattachement des écoutes au catalogue (`app/historique/catalogue.py`) : par ISRC, sinon titre nettoyé + artiste principal, sinon création ; artistes, albums et liens ; taux de sons déjà connus (mesure de l'étape 7).
+- Import en arrière-plan (`app/imports/`) : lecture par morceaux déposés dans le stockage, dédoublonnage avec l'historique existant, catalogue, historique .parquet, précalcul du résumé et des classements, puis effacement de l'export et des fichiers de travail. Étape et avancement notés dans la table imports : un import coupé reprend où il en était. Un import à la fois, dans l'ordre d'arrivée ; une erreur ne bloque pas les suivants et ne note aucun titre ni artiste.
+- Serveur : un seul processus et 4 fils (`gunicorn.conf.py`) ; l'ouvrier des imports tourne dans un fil à part.
+- `tests/test_import_reprise.py` : une coupure avant chaque action donne le même résultat qu'un import d'un coup ; réimporter le même fichier ne change rien (base et stockage simulés).
+- `scripts/importer_test.py` : importe le faux export dans Supabase pour l'utilisateur de test (options `--lent`, `--reprendre`, `--vider`).
+- Fichier qui n'est pas un classeur Excel : message « Ce fichier ne ressemble pas à un export Deezer. ».
+- Clés de comparaison : les lettres de tous les alphabets sont gardées (japonais, coréen, cyrillique…) ; avant, ces titres avaient tous la même clé vide.
+- Page `/stats` (vue par défaut) : rappel des filtres, résumé en 3 chiffres encadrés, podiums top artistes, sons et albums (n°1 au centre), photos et pochettes du catalogue ou emplacement gris, état vide « Ay caramba ». Affiche l'utilisateur de test jusqu'au lot 3. Trois podiums côte à côte sur ordinateur.
+- Page de développement `/dev/import` (seulement avec `OUTILS_DEV=1`, sinon introuvable) : le navigateur envoie l'export directement dans l'espace privé avec une autorisation pour un seul fichier, au nom impossible à deviner, sans droit d'écraser ; suivi de l'avancement de l'import.
+- Noms d'artistes avec une virgule : liste fixe + ceux déjà dans le catalogue, relevés au début de chaque import et gardés en cas de reprise. Le faux export ajoute « Ciel, Mon Mari » au catalogue avant son import.
+- `tests/test_pages_stats.py` : la page affiche les valeurs attendues du faux export, état vide, page d'envoi introuvable sans `OUTILS_DEV`.
+- `scripts/precharger_catalogue.py` : catalogue rempli depuis l'API publique de Deezer (artistes du classement puis leurs artistes similaires, et leurs sons les plus écoutés), adresses des photos et pochettes seulement, 6 appels par seconde au plus, relançable sans doublon.
+- `scripts/mesurer_import.py` : import complet d'un vrai historique pour l'utilisateur de test, avec durée et mémoire de chaque étape, taux de sons déjà connus et temps d'affichage de `/stats` ; n'affiche que des totaux.
+- `scripts/effacer_donnees_test.py` : efface les données de l'utilisateur de test, les envois abandonnés et tout le catalogue de développement (traces du vrai historique et du faux export comprises).
+- `scripts/importer_test.py --vider` efface aussi les fichiers de travail laissés par un import coupé.
+- Conditions de l'API Deezer et décision de garder le préchargement notées dans `architecture_v2.md`.
+- Mesures sur un vrai historique (142 602 lignes) dans `architecture_v2.md` : import en 130 s, mémoire maximale 415 Mo, `/stats` en 0,35 s ; catalogue d'environ 900 octets par son ; 35 % des sons (39 % du temps) trouvés dans le catalogue préchargé.
+- Points reportés (`developpement_v2.md`) : photos Deezer à signaler dans la politique de confidentialité (étape 11) ; poids des classements d'un gros historique (lot 5).
+- Après relecture :
+  - un import en erreur efface aussi l'export envoyé et ses fichiers de travail (y compris un morceau déposé juste avant une panne) ;
+  - le dédoublonnage et le précalcul ne relisent que les colonnes utiles de l'historique (4 et 6 sur 12) ;
+  - `/dev/import/lancer` répond 400 à un contenu mal formé au lieu de planter ;
+  - `.gitignore` n'autorise plus que le faux export de `tests/donnees` par son nom exact, et bloque le dossier `mesure/` ;
+  - phrases en double retirées de `cadrage_v2.md` ;
+  - points reportés : titres personnels dans le catalogue commun à signaler dans la politique de confidentialité (étape 11), ménage des envois abandonnés (lot 3), limite de reprises d'un import (avant l'étape 12), tops sons par identifiant interne (lot 5).
+- Nouvelles bibliothèques : requests (API Deezer) ; psutil (mesure de la mémoire, développement seulement).
+
 ## Lot 1 – Fondations (06/12/2026)
 
 - Ancien code de la V1 retiré de `main` (conservé dans la branche `archive-v1`).
