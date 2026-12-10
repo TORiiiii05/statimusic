@@ -19,6 +19,8 @@ from app.imports import traitement
 from app.imports.traitement import ESPACE_EXPORTS, ESPACE_HISTORIQUES, traiter_suivants
 
 EXPORT = Path(__file__).parent / "donnees" / "export_deezer_test.xlsx"
+EXPORT_SPOTIFY = Path(__file__).parent / "donnees" / "export_spotify_test.zip"
+EXTENSIONS = {"deezer": ".xlsx", "spotify": ".zip", "youtube": ".html"}
 EXCEPTIONS = regles.ARTISTES_AVEC_VIRGULE | {"Ciel, Mon Mari"}
 UTILISATEUR = "utilisateur-test"
 DEBUT = datetime(2026, 12, 9, tzinfo=timezone.utc)   # horloge des simulations
@@ -201,8 +203,10 @@ class Site:
         self.magasin = MagasinMemoire()
 
     def envoyer(self, contenu=None, plateforme="deezer"):
-        chemin = f"{UTILISATEUR}/envoi-{len(self.base.imports) + 1}.xlsx"
-        self.stockage.fichiers[(ESPACE_EXPORTS, chemin)] = EXPORT.read_bytes() if contenu is None else contenu
+        chemin = f"{UTILISATEUR}/envoi-{len(self.base.imports) + 1}{EXTENSIONS[plateforme]}"
+        if contenu is None:
+            contenu = (EXPORT_SPOTIFY if plateforme == "spotify" else EXPORT).read_bytes()
+        self.stockage.fichiers[(ESPACE_EXPORTS, chemin)] = contenu
         return self.base.creer_import(chemin, plateforme)
 
     def tourner(self, coupure_a=None):
@@ -418,7 +422,7 @@ def test_effacement_apres_erreur_meme_d_un_morceau_non_note():
 
 def test_plateforme_pas_encore_prise_en_charge():
     site = Site()
-    import_id = site.envoyer(plateforme="spotify")
+    import_id = site.envoyer(contenu=b"<html></html>", plateforme="youtube")
     site.tourner()
     assert site.base.imports[import_id]["statut"] == "erreur"
 

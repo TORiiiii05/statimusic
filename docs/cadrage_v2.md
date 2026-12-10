@@ -87,7 +87,7 @@ Objectif : site utilisable 5 minutes au plus après le dépôt de l'historique (
 - **Skip** : écoute de moins de 30 s. Le taux de skip ne s'affiche que pour les titres lancés au moins 10 fois.
 - **Ce que comptent les skips** (décidé le 06/12/2026) : leurs secondes comptent dans le temps total et dans les minutes des tops ; ils ne comptent pas dans le nombre d'écoutes ; un artiste n'est compté que s'il a au moins une écoute valide. De même, un son ou un album n'entre dans les classements qu'avec au moins une écoute valide ; à égalité de temps, le plus d'écoutes passe devant, puis la découverte la plus ancienne (décidé le 06/12/2026).
 - **Minutes par jour** (décidé le 06/12/2026) : temps total ÷ nombre de jours calendaires, du jour de la première écoute à celui de la dernière, inclus (la V1 divisait par les jours avec écoute).
-- **Mix** : sur YouTube, une vidéo de plus de 10 min est un mix. Comptée dans le temps total, exclue des tops titres, avec ses propres indicateurs. Règle non appliquée à Deezer et Spotify.
+- **Mix** : sur YouTube, une vidéo de plus de 10 min est un mix. Comptée dans le temps total, exclue de tous les tops (artistes, sons, albums, décidé le 10/12/2026), avec ses propres indicateurs. Règle non appliquée à Deezer et Spotify, qui n'ont pas de mix.
 
 ### Musique uniquement (YouTube)
 

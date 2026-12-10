@@ -1,7 +1,9 @@
-"""Mesures de l'import sur un vrai historique Deezer (lot 2, développement).
+"""Mesures de l'import sur un vrai historique Deezer ou Spotify (lots 2 et 4, développement).
 
 Lancer depuis la racine du projet, `flask run` arrêté :
     .venv\\Scripts\\python scripts\\mesurer_import.py C:\\statimusic_donnees\\<ton fichier>.xlsx
+    .venv\\Scripts\\python scripts\\mesurer_import.py C:\\statimusic_donnees\\my_spotify_data.zip
+La plateforme se déduit de l'extension (.xlsx : Deezer ; .zip ou .json : Spotify), comme sur le site.
 
 Ce que fait le script, pour l'utilisateur de test du projet de développement :
 1. vide d'abord ses données (historique, imports, résultats) ;
@@ -32,12 +34,13 @@ sys.path.insert(0, str(RACINE))
 from app import create_app  # noqa: E402
 from app.config import Config  # noqa: E402
 from app.comptes.donnees import vider_utilisateur  # noqa: E402
-from app.historique import deezer  # noqa: E402
+from app.envoi import PLATEFORME_PAR_EXTENSION  # noqa: E402
 from app.imports.supabase import BaseSupabase, MagasinSupabase, StockageSupabase  # noqa: E402
 from app.imports.traitement import ESPACE_EXPORTS, ETAPES, ErreurImport, Import  # noqa: E402
 from app.supabase_client import client_serveur  # noqa: E402
 
-TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+TYPES = {"xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+         "json": "application/json", "zip": "application/zip"}
 LIMITE_MEMOIRE = 512 * 1024 * 1024
 OUVERTURES_STATS = 6
 
@@ -86,10 +89,11 @@ class Memoire:
 
 def envoyer(client, fichier: Path) -> str:
     """Envoi direct dans l'espace privé, sans tout charger en mémoire (comme le navigateur)."""
-    chemin = f"{uuid.uuid4()}.xlsx"
+    extension = fichier.suffix.lower().lstrip(".")
+    chemin = f"{Config.UTILISATEUR_TEST_ID}/{uuid.uuid4()}.{extension}"
     adresse = client.storage.from_(ESPACE_EXPORTS).create_signed_upload_url(chemin)["signed_url"]
     with fichier.open("rb") as contenu:
-        reponse = requests.put(adresse, data=contenu, headers={"Content-Type": TYPE_XLSX}, timeout=300)
+        reponse = requests.put(adresse, data=contenu, headers={"Content-Type": TYPES[extension]}, timeout=300)
     if not reponse.ok:
         raise SystemExit(f"Échec : envoi refusé par le stockage ({reponse.status_code}).")
     return chemin
@@ -125,7 +129,7 @@ def mesurer_stats() -> list[float]:
 
 def main() -> int:
     parametres = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parametres.add_argument("fichier", type=Path, help="export Deezer (.xlsx)")
+    parametres.add_argument("fichier", type=Path, help="export Deezer (.xlsx) ou Spotify (.zip, .json)")
     options = parametres.parse_args()
 
     if not Config.OUTILS_DEV or not Config.UTILISATEUR_TEST_ID:
@@ -133,6 +137,10 @@ def main() -> int:
         return 1
     if not options.fichier.is_file():
         print("Échec : fichier introuvable.")
+        return 1
+    plateforme = PLATEFORME_PAR_EXTENSION.get(options.fichier.suffix.lower().lstrip("."))
+    if plateforme is None:
+        print("Échec : extension inconnue (.xlsx, .zip ou .json).")
         return 1
     uid = Config.UTILISATEUR_TEST_ID
     client = client_serveur()
@@ -142,11 +150,11 @@ def main() -> int:
         print("Échec : un import attend déjà ou est en cours. Laisse-le finir (ou vide l'utilisateur de test).")
         return 1
 
-    print(f"Fichier : {mo(options.fichier.stat().st_size)}")
+    print(f"Fichier {plateforme} : {mo(options.fichier.stat().st_size)}")
     vider_utilisateur(client, uid)
     chemin = envoyer(client, options.fichier)
     client.table("imports").insert({
-        "utilisateur_id": uid, "plateforme": deezer.PLATEFORME, "chemin_export": chemin,
+        "utilisateur_id": uid, "plateforme": plateforme, "chemin_export": chemin,
     }).execute()
     print("Fichier envoyé, import lancé.\n")
 

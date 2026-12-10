@@ -177,7 +177,32 @@ a.reglage:hover .reglage__libelle { color: var(--rose); }
   color: var(--texte-doux);
   word-spacing: 1em;
 }
-.depot__fichier { margin: var(--e-3) 0 0; font-weight: 600; overflow-wrap: anywhere; }
+/* Fichiers choisis, avec leur plateforme détectée (ou la raison du refus) */
+.depot__liste { list-style: none; margin: var(--e-4) 0 0; padding: 0; text-align: left; }
+.depot__ligne {
+  display: flex;
+  gap: var(--e-2);
+  align-items: flex-start;
+  justify-content: space-between;
+  border-top: 1px solid var(--texte-doux);
+  padding: var(--e-2) 0;
+}
+.depot__ligne:last-child { border-bottom: 1px solid var(--texte-doux); }
+.depot__infos { min-width: 0; }
+.depot__nom { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.depot__plateforme { margin: var(--e-1) 0 0; font-size: var(--t-legende); color: var(--texte-doux); }
+.depot__refus { margin: var(--e-1) 0 0; border-left: 3px solid var(--rose); padding-left: var(--e-2); }
+.depot__refus-titre { margin: 0; font-weight: 600; }
+.depot__refus-texte { margin: var(--e-1) 0 0; font-size: var(--t-legende); }
+.depot__retirer {
+  flex: none;
+  background: none;
+  border: 0;
+  padding: var(--e-1);
+  color: var(--texte);
+  cursor: pointer;
+}
+.depot .depot__retirer .icone { width: 20px; height: 20px; margin: 0; }
 .depot__case {
   display: flex;
   gap: var(--e-2);
