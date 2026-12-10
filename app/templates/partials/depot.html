@@ -1,14 +1,27 @@
 {# Zone de dépôt et suivi de l'import (Importer, Mes imports). Script : js/envoi.js.
-   Deezer seulement jusqu'au lot 4 (Spotify, YouTube, YouTube Music). #}
+   Deezer et Spotify, plusieurs fichiers à la fois (lot 4). YouTube et YouTube Music : lot 4b. #}
 {% from 'partials/icones.html' import icone %}
 <form id="envoi" class="depot" novalidate>
   {{ icone('envoi') }}
   <label class="bouton bouton--principal">
     Choisir mes fichiers
-    <input class="visuellement-cache" type="file" name="fichier" accept=".xlsx">
+    <input class="visuellement-cache" type="file" name="fichier" accept=".xlsx,.json,.zip" multiple>
   </label>
-  <p class="depot__formats">.xlsx</p>
-  <p class="depot__fichier" hidden></p>
+  <p class="depot__formats">.xlsx .json .zip</p>
+  <ul class="depot__liste" hidden></ul>
+  <template id="depot-ligne">
+    <li class="depot__ligne">
+      <div class="depot__infos">
+        <p class="depot__nom"></p>
+        <p class="depot__plateforme"></p>
+        <div class="depot__refus" hidden>
+          <p class="depot__refus-titre">Aïe, le site n'aime pas trop cette musique-là</p>
+          <p class="depot__refus-texte"></p>
+        </div>
+      </div>
+      <button class="depot__retirer" type="button" aria-label="Retirer ce fichier">{{ icone('croix') }}</button>
+    </li>
+  </template>
   {% if config.OUTILS_DEV %}
     <label class="depot__case">
       <input type="checkbox" name="faux_export">

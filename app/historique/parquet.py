@@ -8,6 +8,10 @@ l'a apportée ; `autres_imports` liste, séparés par des virgules, les imports 
 qui la contenaient aussi (écoute gardée une seule fois au dédoublonnage). Retirer un
 import ne retire une écoute que si aucun autre import ne la contenait.
 Les historiques écrits avant cette colonne se relisent avec « aucun autre import ».
+
+`id_plateforme` (lot 4) : l'identifiant du son chez la plateforme d'écoute (son Spotify ;
+vidéo YouTube au lot 4b). Rattaché au son du catalogue, jamais sa clé. Vide pour Deezer,
+qui donne l'ISRC, et pour les historiques écrits avant cette colonne.
 """
 
 from pathlib import Path
@@ -30,13 +34,17 @@ SCHEMA = pa.schema([
     ("mix", pa.bool_()),           # vidéo YouTube de plus de 10 min (jamais pour Deezer)
     ("import_id", pa.string()),
     ("autres_imports", pa.string()),   # « id1,id2 », vide s'il n'y en a pas
+    ("id_plateforme", pa.string()),    # identifiant du son chez la plateforme (Spotify…), ou vide
 ])
+# Colonnes ajoutées après coup : valeur donnée aux historiques écrits avant elles.
+_PAR_DEFAUT = {"autres_imports": "", "id_plateforme": None}
 COLONNES = SCHEMA.names
 
 
 def vers_table(morceau: pd.DataFrame) -> pa.Table:
-    if "autres_imports" not in morceau:   # morceaux tout juste lus d'un export
-        morceau = morceau.assign(autres_imports="")
+    manquantes = {c: v for c, v in _PAR_DEFAUT.items() if c not in morceau}
+    if manquantes:   # morceaux tout juste lus d'un export, historiques plus anciens
+        morceau = morceau.assign(**manquantes)
     return pa.Table.from_pandas(morceau[COLONNES], schema=SCHEMA, preserve_index=False)
 
 
@@ -74,6 +82,7 @@ def lire(chemin, colonnes: list[str] | None = None) -> pd.DataFrame:
     voulues = COLONNES if colonnes is None else colonnes
     table = pq.read_table(source, columns=[c for c in voulues if c in presentes])
     tableau = table.to_pandas(types_mapper={pa.int64(): pd.Int64Dtype()}.get)
-    if "autres_imports" in voulues and "autres_imports" not in presentes:
-        tableau["autres_imports"] = ""   # historique écrit avant la colonne
+    for colonne, valeur in _PAR_DEFAUT.items():
+        if colonne in voulues and colonne not in presentes:
+            tableau[colonne] = valeur   # historique écrit avant la colonne
     return tableau

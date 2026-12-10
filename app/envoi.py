@@ -1,11 +1,16 @@
-"""Importer (page provisoire jusqu'au lot 6) et envoi d'un export, pour le compte connecté.
+"""Importer (page provisoire jusqu'au lot 6) et envoi des exports, pour le compte connecté.
 
 Envoi (décidé le 09/12/2026) : le serveur donne au navigateur une autorisation d'envoi
-pour un seul fichier, rangé dans le dossier du compte (exports/<compte>/<nom au hasard>.xlsx),
+par fichier, rangé dans le dossier du compte (exports/<compte>/<nom au hasard>.<extension>),
 sans droit d'écraser. Le navigateur envoie le fichier directement dans l'espace privé
 « exports » : il ne passe pas par le serveur (limite des 30 secondes). Supabase fixe la
 durée de l'autorisation à 2 heures. La clé secrète et le jeton de connexion Supabase ne
 quittent jamais le serveur. Seul un fichier autorisé dans cette session peut être importé.
+
+Plusieurs fichiers à la fois (lot 4) : une autorisation par fichier, 10 au plus par envoi,
+puis un import par fichier, traités l'un après l'autre. La plateforme est déduite par le
+serveur de l'extension autorisée, jamais de ce que dit le navigateur ; le lecteur de la
+plateforme revérifie ensuite le contenu (un faux fichier finit en erreur, avec un message).
 """
 
 import uuid
@@ -14,7 +19,7 @@ from flask import Blueprint, abort, current_app, jsonify, render_template, reque
 
 from app import services
 from app.comptes.session import connexion_requise, limiteur, uid
-from app.historique import deezer, regles
+from app.historique import deezer, regles, spotify
 from app.imports.traitement import ESPACE_EXPORTS, ETAPES
 from app.stats.formats import nombre
 
@@ -23,6 +28,9 @@ envoi = Blueprint("envoi", __name__)
 # Artistes à virgule du faux export : ajoutés au catalogue avant son import (outils de dev).
 ARTISTES_FAUX_EXPORT = ["Ciel, Mon Mari"]
 NOM_FICHIER_MAX = 200
+FICHIERS_MAX = 10   # par envoi
+# Extension autorisée → plateforme. YouTube (.html, .json de Google Takeout) : lot 4b.
+PLATEFORME_PAR_EXTENSION = {"xlsx": deezer.PLATEFORME, "zip": spotify.PLATEFORME, "json": spotify.PLATEFORME}
 
 TEXTES_ETAPES = {
     "lecture": "Lecture du fichier",
@@ -42,6 +50,28 @@ def _json_seulement() -> None:
     # Un formulaire d'un autre site ne peut pas envoyer de JSON : double protection avec le jeton CSRF.
     if not request.is_json:
         abort(415)
+
+
+def etat_envoi(imports: list[dict]) -> dict:
+    """Avancement de plusieurs imports lancés ensemble, en mots.
+
+    En cours tant qu'un fichier attend ou tourne (« Fichier 2 sur 3 : … »). À la fin :
+    « termine » si au moins un fichier est passé (l'erreur des autres est montrée à côté),
+    « erreur » si aucun n'est passé.
+    """
+    if len(imports) == 1:
+        return etat_import(imports[0])
+    etats = [etat_import(imp) for imp in imports]
+    part = round(sum(e["part"] if e["statut"] != "erreur" else 100 for e in etats) / len(etats))
+    for numero, (imp, etat) in enumerate(zip(imports, etats), start=1):
+        if etat["statut"] in ("en_attente", "en_cours"):
+            return {"statut": "en_cours", "texte": f"Fichier {numero} sur {len(imports)} : {etat['texte']}",
+                    "part": part, "erreur": None}
+    erreurs = [f"« {imp.get('nom_fichier') or 'Fichier sans nom'} » : {etat['erreur']}"
+               for imp, etat in zip(imports, etats) if etat["statut"] == "erreur"]
+    if len(erreurs) == len(imports):
+        return {"statut": "erreur", "texte": "", "part": 0, "erreur": " ".join(erreurs)}
+    return {"statut": "termine", "texte": "C'est prêt !", "part": 100, "erreur": " ".join(erreurs) or None}
 
 
 def etat_import(imp: dict) -> dict:
@@ -68,23 +98,34 @@ def importer():
     return render_template("importer.html", reprendre=import_en_cours())
 
 
+def _imports_suivis() -> list[dict]:
+    """Imports du dernier envoi de cette session (ceux qui n'existent plus sont ignorés)."""
+    base = services.base()
+    imports = [base.import_de(uid(), i) for i in session.get("envoi_imports") or []]
+    return [imp for imp in imports if imp]
+
+
 def import_en_cours() -> bool:
-    """Le dernier import lancé dans cette session tourne encore : la page reprend son suivi."""
-    import_id = session.get("envoi_import")
-    imp = services.base().import_de(uid(), import_id) if import_id else None
-    return bool(imp) and imp["statut"] in ("en_attente", "en_cours")
+    """Un import du dernier envoi de cette session tourne encore : la page reprend son suivi."""
+    return any(imp["statut"] in ("en_attente", "en_cours") for imp in _imports_suivis())
 
 
 @envoi.post("/envoi/autorisation")
 @connexion_requise
 def autorisation():
+    """Autorisation d'envoi pour un fichier. Réponse : l'adresse d'envoi et le nom donné au fichier."""
     _json_seulement()
+    donnees = request.get_json(silent=True)
+    extension = donnees.get("extension") if isinstance(donnees, dict) else None
+    if extension not in PLATEFORME_PAR_EXTENSION:
+        abort(400)
     if not limiteur("envoi").essayer(uid()):
         abort(429)
-    chemin = f"{uid()}/{uuid.uuid4()}.xlsx"
-    signe = services.client_stockage().storage.from_(ESPACE_EXPORTS).create_signed_upload_url(chemin)
-    session["envoi_chemin"] = chemin
-    return jsonify(adresse=signe["signed_url"])
+    fichier = f"{uuid.uuid4()}.{extension}"
+    signe = services.client_stockage().storage.from_(ESPACE_EXPORTS).create_signed_upload_url(f"{uid()}/{fichier}")
+    # Les dernières autorisations seulement : un envoi compte 10 fichiers au plus.
+    session["envoi_fichiers"] = (session.get("envoi_fichiers") or [])[-(FICHIERS_MAX - 1):] + [fichier]
+    return jsonify(adresse=signe["signed_url"], fichier=fichier)
 
 
 @envoi.post("/envoi/lancer")
@@ -92,16 +133,26 @@ def autorisation():
 def lancer():
     _json_seulement()
     donnees = request.get_json(silent=True)
-    if not isinstance(donnees, dict):
+    fichiers = donnees.get("fichiers") if isinstance(donnees, dict) else None
+    if not isinstance(fichiers, list) or not 1 <= len(fichiers) <= FICHIERS_MAX:
         abort(400)
-    chemin = session.pop("envoi_chemin", None)
-    if not chemin or not chemin.startswith(f"{uid()}/"):
-        abort(400)
-    nom = str(donnees.get("nom_fichier") or "")[:NOM_FICHIER_MAX] or None
+    autorises = list(session.get("envoi_fichiers") or [])
+    choisis = []
+    for element in fichiers:
+        fichier = element.get("fichier") if isinstance(element, dict) else None
+        # Seul un fichier autorisé dans cette session, et une seule fois.
+        if not isinstance(fichier, str) or fichier not in autorises or fichier in (f for f, _ in choisis):
+            abort(400)
+        choisis.append((fichier, str(element.get("nom_fichier") or "")[:NOM_FICHIER_MAX] or None))
+    session["envoi_fichiers"] = [f for f in autorises if f not in {f for f, _ in choisis}]
     if donnees.get("faux_export") and current_app.config.get("OUTILS_DEV"):
         preparer_faux_export(services.magasin())
-    imp = services.base().ajouter_import(uid(), deezer.PLATEFORME, chemin, nom)
-    session["envoi_import"] = imp["id"]
+    base = services.base()
+    ids = []
+    for fichier, nom in choisis:
+        plateforme = PLATEFORME_PAR_EXTENSION[fichier.rsplit(".", 1)[1]]
+        ids.append(base.ajouter_import(uid(), plateforme, f"{uid()}/{fichier}", nom)["id"])
+    session["envoi_imports"] = ids
     from app.imports import ouvrier
 
     ouvrier.signaler()
@@ -111,8 +162,7 @@ def lancer():
 @envoi.route("/envoi/suivi")
 @connexion_requise
 def suivi():
-    import_id = session.get("envoi_import")
-    imp = services.base().import_de(uid(), import_id) if import_id else None
-    if imp is None:
+    imports = _imports_suivis()
+    if not imports:
         abort(404)
-    return jsonify(etat_import(imp))
+    return jsonify(etat_envoi(imports))

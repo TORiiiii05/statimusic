@@ -375,36 +375,111 @@ def sans_ouvrier(monkeypatch):
     monkeypatch.setattr(ouvrier, "signaler", lambda: None)
 
 
+def autoriser(client, extension="xlsx"):
+    return client.post("/envoi/autorisation", json={"extension": extension}).get_json()
+
+
+def lancer(client, *fichiers, **autres):
+    corps = {"fichiers": [{"fichier": f, "nom_fichier": f"mon_export.{f.rsplit('.', 1)[1]}"} for f in fichiers]}
+    return client.post("/envoi/lancer", json={**corps, **autres})
+
+
 def test_envoi_dans_le_dossier_du_compte(site, sans_ouvrier):
     app, simule, _, autorisations, lea, _ = site
     client = client_de(app, lea)
-    adresse = client.post("/envoi/autorisation", json={}).get_json()["adresse"]
+    reponse = autoriser(client)
     (espace, chemin), = autorisations.autorisations
     assert espace == ESPACE_EXPORTS
     assert re.fullmatch(rf"{lea}/[0-9a-f-]{{36}}\.xlsx", chemin)
-    assert adresse.endswith(f"{chemin}?token=jeton")
-    assert client.post("/envoi/lancer", json={"nom_fichier": "mon_export.xlsx"}).get_json() == {"ok": True}
+    assert reponse["adresse"].endswith(f"{chemin}?token=jeton")
+    assert reponse["fichier"] == chemin.split("/")[1]   # l'identifiant du compte ne va pas au navigateur
+    assert lancer(client, reponse["fichier"]).get_json() == {"ok": True}
     imp, = simule.base.imports.values()
     assert (imp["utilisateur_id"], imp["chemin_export"], imp["nom_fichier"]) == (lea, chemin, "mon_export.xlsx")
+    assert imp["plateforme"] == "deezer"
     assert client.get("/envoi/suivi").get_json()["texte"] == "Dans la file d'attente"
     # Une autorisation ne sert qu'une fois.
-    assert client.post("/envoi/lancer", json={}).status_code == 400
+    assert lancer(client, reponse["fichier"]).status_code == 400
+
+
+def test_plusieurs_fichiers_un_import_chacun(site, sans_ouvrier):
+    app, simule, _, autorisations, lea, _ = site
+    client = client_de(app, lea)
+    deezer = autoriser(client, "xlsx")["fichier"]
+    spotify_zip = autoriser(client, "zip")["fichier"]
+    spotify_json = autoriser(client, "json")["fichier"]
+    assert lancer(client, deezer, spotify_zip, spotify_json).get_json() == {"ok": True}
+    imports = sorted(simule.base.imports.values(), key=lambda i: i["cree_le"])
+    assert [(i["plateforme"], i["chemin_export"].rsplit(".", 1)[1]) for i in imports] == [
+        ("deezer", "xlsx"), ("spotify", "zip"), ("spotify", "json")]
+    assert all(i["chemin_export"].startswith(f"{lea}/") for i in imports)
+    assert client.get("/envoi/suivi").get_json()["texte"] == "Fichier 1 sur 3 : Dans la file d'attente"
+
+
+@pytest.mark.parametrize("extension", ["html", "exe", "", None, "../xlsx", "xlsx/../x"])
+def test_extension_inconnue_refusee(site, sans_ouvrier, extension):
+    app, _, _, autorisations, lea, _ = site
+    client = client_de(app, lea)
+    assert client.post("/envoi/autorisation", json={"extension": extension}).status_code == 400
+    assert not autorisations.autorisations
+
+
+def test_seul_un_fichier_autorise_dans_cette_session_peut_etre_importe(site, sans_ouvrier):
+    app, simule, _, _, lea, tom = site
+    client_lea, client_tom = client_de(app, lea), client_de(app, tom)
+    fichier_tom = autoriser(client_tom)["fichier"]
+    fichier_lea = autoriser(client_lea)["fichier"]
+    assert lancer(client_lea, fichier_tom).status_code == 400
+    assert lancer(client_lea, "../" + fichier_lea).status_code == 400
+    assert lancer(client_lea, fichier_lea, fichier_lea).status_code == 400       # deux fois le même
+    assert lancer(client_lea, fichier_lea, fichier_tom).status_code == 400       # un seul mauvais : rien
+    assert not simule.base.imports
+    assert lancer(client_lea, fichier_lea).status_code == 200
+
+
+def test_dix_fichiers_au_plus_par_envoi(site, sans_ouvrier):
+    app, simule, _, _, lea, _ = site
+    app.extensions["limiteurs"]["envoi"].essayer = lambda *_: True
+    client = client_de(app, lea)
+    fichiers = [autoriser(client)["fichier"] for _ in range(11)]
+    assert lancer(client, *fichiers).status_code == 400
+    assert lancer(client, fichiers[0]).status_code == 400   # seules les 10 dernières autorisations comptent
+    assert lancer(client, *fichiers[1:]).status_code == 200
+    assert len(simule.base.imports) == 10
 
 
 def test_envoi_en_json_seulement(site, sans_ouvrier):
     client = client_de(site[0], site[4])
     assert client.post("/envoi/autorisation", data={"x": "1"}).status_code == 415
-    client.post("/envoi/autorisation", json={})
-    for contenu in ("{pas du json", "[1, 2]", "null"):
+    autoriser(client)
+    for contenu in ("{pas du json", "[1, 2]", "null", '{"fichiers": []}', '{"fichiers": "x"}',
+                    '{"fichiers": [1]}', '{"fichiers": [{"fichier": 3}]}'):
         assert client.post("/envoi/lancer", data=contenu, content_type="application/json").status_code == 400
 
 
 def test_faux_export_seulement_avec_les_outils_de_dev(site, sans_ouvrier):
     app, simule, _, _, lea, _ = site
     client = client_de(app, lea)
-    client.post("/envoi/autorisation", json={})
-    client.post("/envoi/lancer", json={"faux_export": True})
+    lancer(client, autoriser(client)["fichier"], faux_export=True)
     assert not simule.magasin.tables.get("artistes")
+
+
+def test_suivi_de_plusieurs_fichiers():
+    from app.envoi import etat_envoi
+
+    def imp(statut, etape=None, erreur=None, nom="a.zip"):
+        return {"statut": statut, "etape": etape, "erreur": erreur, "nom_fichier": nom, "avancement": {}}
+
+    en_cours = etat_envoi([imp("termine"), imp("en_cours", "catalogue"), imp("en_attente")])
+    assert en_cours["statut"] == "en_cours"
+    assert en_cours["texte"] == "Fichier 2 sur 3 : Reconnaissance des sons"
+    # Un fichier en erreur, les autres passés : c'est prêt, avec l'erreur du fichier concerné.
+    fin = etat_envoi([imp("termine"), imp("erreur", erreur="Ce fichier ne ressemble pas à un export Spotify.",
+                                           nom="photo.zip")])
+    assert (fin["statut"], fin["texte"]) == ("termine", "C'est prêt !")
+    assert fin["erreur"] == "« photo.zip » : Ce fichier ne ressemble pas à un export Spotify."
+    assert etat_envoi([imp("erreur", erreur="x"), imp("erreur", erreur="y")])["statut"] == "erreur"
+    assert etat_envoi([imp("termine")])["texte"] == "C'est prêt !"
 
 
 # Un utilisateur ne peut rien atteindre d'un autre --------------------------------------
@@ -417,7 +492,7 @@ def test_lea_ne_voit_ni_ne_retire_les_imports_de_tom(site, sans_ouvrier):
     assert client.post("/parametres/imports/retirer", data={"import_id": import_tom}).status_code == 404
     assert import_tom in simule.base.imports
     with client.session_transaction() as session:
-        session["envoi_import"] = import_tom      # même en forçant son numéro dans la session
+        session["envoi_imports"] = [import_tom]     # même en forçant son numéro dans la session
     assert client.get("/envoi/suivi").status_code == 404
 
 
@@ -551,7 +626,7 @@ def test_retour_sur_importer_pendant_un_import_reprend_le_suivi(site):
     assert "data-reprendre" not in client.get("/importer").get_data(as_text=True)
     imp = simule.base.ajouter_import(lea, "deezer", f"{lea}/export.xlsx", "export.xlsx")
     with client.session_transaction() as session:
-        session["envoi_import"] = imp["id"]
+        session["envoi_imports"] = [imp["id"]]
     assert "data-reprendre" in client.get("/importer").get_data(as_text=True)
     assert "data-reprendre" in client.get("/parametres/imports").get_data(as_text=True)
     simule.base.imports[imp["id"]]["statut"] = "termine"

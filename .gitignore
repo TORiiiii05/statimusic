@@ -31,6 +31,7 @@ search-history.*
 # Faux export fabriqué pour les tests : seulement lui, par son nom exact
 # (un vrai export posé dans tests/donnees par erreur reste bloqué)
 !tests/donnees/export_deezer_test.xlsx
+!tests/donnees/export_spotify_test.zip
 
 # Éditeur et système
 .vscode/

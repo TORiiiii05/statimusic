@@ -1,5 +1,16 @@
 # Journal des changements
 
+## Lot 4 – Spotify, plusieurs fichiers, fusion (10/12/2026)
+
+- Lot 4 coupé en deux (décidé le 10/12/2026) : Spotify, dépôt de plusieurs fichiers et fusion ici ; YouTube, YouTube Music et règle des mix au lot 4b.
+- Import Spotify, historique étendu seulement (`app/historique/spotify.py`) : zip ou .json seul, seuls les fichiers `Streaming_History_Audio_*` lus, podcasts, livres audio et vidéos écartés. Adresse IP, pays et appareil jamais lus. Heure de début gardée (fin − durée écoutée). Featurings du titre (« feat. », « with ») ajoutés aux artistes. Export rapide d'un an refusé avec un message qui dit quoi demander. Taille décompressée plafonnée (« bombe zip »), rien extrait sur le disque.
+- Historique : colonne `id_plateforme` (identifiant du son Spotify) ; les anciens historiques se relisent avec une colonne vide.
+- Catalogue : rattachement par ISRC, puis identifiant Spotify, puis titre nettoyé + artiste principal. L'identifiant Spotify est rattaché au son, il n'en est pas la clé. Un même son sur Deezer et Spotify compte une fois dans les tops.
+- Importer et Mes imports : plusieurs fichiers à la fois (10 au plus), listés avec leur plateforme détectée ; fichier refusé signalé, « Lancer l'import » grisé tant qu'il n'est pas retiré. Une autorisation d'envoi par fichier, plateforme déduite par le serveur ; un import par fichier, suivi « Fichier 2 sur 3 : … ».
+- `supabase/migrations/0005_lot4.sql` : l'espace privé `exports` accepte aussi .json et .zip. Aucune nouvelle table.
+- `scripts/mesurer_import.py` accepte un export Spotify. Mesuré sur le vrai export de Jules (en local) : 23 692 écoutes lues, 4 s, 200 Mo de mémoire au plus.
+- Tests : faux export Spotify inventé (`tests/donnees/fabriquer_export_spotify.py`, valeurs attendues dans `spotify_test_attendu.md`), `tests/test_lecture_spotify.py`, `tests/test_fusion_plateformes.py` (totaux fusionnés, ordre des imports, réimport, coupure à chaque étape), envoi de plusieurs fichiers.
+
 ## Lot 3 – Comptes (10/12/2026)
 
 Après relecture :

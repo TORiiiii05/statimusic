@@ -33,8 +33,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from app.catalogue import file
-from app.historique import catalogue, deezer, parquet, regles
+from app.historique import catalogue, deezer, parquet, regles, spotify
 from app.historique.dedoublonnage import Dedoublonneur, cles
+from app.historique.erreurs import ExportInvalide
 from app.stats import vue_defaut
 
 journal = logging.getLogger(__name__)
@@ -42,6 +43,11 @@ journal = logging.getLogger(__name__)
 ESPACE_EXPORTS = "exports"
 ESPACE_HISTORIQUES = "historiques"
 ETAPES = ["lecture", "dedoublonnage", "catalogue", "historique", "precalcul", "nettoyage"]
+# Lecteur de l'export de chaque plateforme. YouTube et YouTube Music : lot 4b.
+LECTEURS = {
+    deezer.PLATEFORME: deezer.lire_morceaux,
+    spotify.PLATEFORME: spotify.lire_morceaux,
+}
 
 
 class BaseImports(Protocol):
@@ -114,7 +120,7 @@ def _depuis_octets(contenu: bytes | None, colonnes: list[str] | None = None) -> 
 _TYPES_VIDES = {
     "date_utc": "datetime64[s, UTC]", "plateforme": object, "son_id": "Int64", "titre": object,
     "artiste": object, "album": object, "isrc": object, "secondes": "int32", "valide": bool,
-    "skip": bool, "mix": bool, "import_id": object, "autres_imports": object,
+    "skip": bool, "mix": bool, "import_id": object, "autres_imports": object, "id_plateforme": object,
 }
 
 # Seules colonnes relues par le dédoublonnage et par le précalcul.
@@ -158,7 +164,7 @@ class Import:
     def traiter(self) -> None:
         if self.imp.get("statut") == "termine":
             return
-        if self.imp.get("plateforme") != deezer.PLATEFORME:
+        if self.imp.get("plateforme") not in LECTEURS:
             raise ErreurImport("Cette plateforme n'est pas encore prise en charge.")
         if self.exceptions is None:
             self.exceptions = self._exceptions_du_catalogue()
@@ -195,12 +201,13 @@ class Import:
         contenu = self.stockage.telecharger(ESPACE_EXPORTS, self.imp["chemin_export"])
         if contenu is None:
             raise ErreurImport("Le fichier envoyé est introuvable : renvoie-le.")
+        lire_morceaux = LECTEURS[self.imp["plateforme"]]
         with tempfile.TemporaryDirectory() as dossier:
-            fichier = Path(dossier) / "export.xlsx"
+            fichier = Path(dossier) / ("export" + Path(self.imp["chemin_export"]).suffix.lower())
             fichier.write_bytes(contenu)
             del contenu
             try:
-                morceaux = deezer.lire_morceaux(fichier, self.id, self.avancement["taille_morceau"])
+                morceaux = lire_morceaux(fichier, self.id, self.avancement["taille_morceau"])
                 # closing : le fichier est fermé même si la lecture s'arrête en route
                 # (sous Windows, un fichier ouvert ne peut pas être effacé).
                 with closing(morceaux):
@@ -213,7 +220,7 @@ class Import:
                         self.avancement["morceaux"] = numero + 1
                         self.avancement["lues"] = self.avancement.get("lues", 0) + len(morceau)
                         self.noter()
-            except deezer.ExportInvalide as erreur:
+            except ExportInvalide as erreur:
                 raise ErreurImport(str(erreur)) from erreur
         self.avancement.setdefault("morceaux", 0)
         self.avancement.setdefault("lues", 0)

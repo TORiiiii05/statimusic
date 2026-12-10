@@ -15,6 +15,7 @@ import pandas as pd
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
+from app.historique.erreurs import ExportInvalide
 from app.historique.parquet import COLONNES
 from app.historique.regles import est_valide
 
@@ -29,10 +30,6 @@ COLONNES_UTILES = {
     "Date": "date_utc",
 }
 TAILLE_MORCEAU = 5000
-
-
-class ExportInvalide(ValueError):
-    """Le fichier n'a pas la forme d'un export Deezer."""
 
 
 def _texte(valeur) -> str:
@@ -111,4 +108,5 @@ def _vers_tableau(paquet: list[tuple], import_id: str) -> pd.DataFrame:
     morceau["mix"] = False
     morceau["import_id"] = import_id
     morceau["autres_imports"] = ""
+    morceau["id_plateforme"] = None   # Deezer donne l'ISRC
     return morceau[COLONNES]

@@ -3,8 +3,10 @@
 Un son = titre nettoyé + artiste principal (sa « clé »). L'ISRC et les autres
 identifiants sont rattachés au son ; aucun n'est la clé. Pour chaque écoute :
 1. son déjà connu par son ISRC → ce son ;
-2. sinon, son déjà connu par sa clé → ce son ;
-3. sinon, le son est créé dans le catalogue.
+2. sinon, son déjà connu par son identifiant chez la plateforme (son Spotify) → ce son ;
+3. sinon, son déjà connu par sa clé → ce son ;
+4. sinon, le son est créé dans le catalogue.
+Un même son écouté sur plusieurs plateformes a la même clé : il est le même son.
 Les artistes (séparés) et l'album (titre + artiste principal) sont créés et
 liés au son de la même façon.
 
@@ -50,7 +52,9 @@ class Rattachement:
         return self.secondes_trouvees / self.secondes if self.secondes else 0.0
 
 
-_COLONNES_SON = ["titre", "artiste", "album", "isrc"]
+_COLONNES_SON = ["titre", "artiste", "album", "isrc", "plateforme", "id_plateforme"]
+# Type d'identifiant du catalogue pour la colonne id_plateforme de chaque plateforme.
+TYPE_IDENTIFIANT = {"spotify": "spotify"}
 
 
 def rattacher(historique: pd.DataFrame, magasin: MagasinCatalogue, exceptions=None):
@@ -59,17 +63,18 @@ def rattacher(historique: pd.DataFrame, magasin: MagasinCatalogue, exceptions=No
     if resultat.empty:
         return resultat, Rattachement()
 
-    cles_lignes = resultat[_COLONNES_SON].fillna("").astype(str)
+    # reindex : un tableau sans plateforme ou sans id_plateforme (ancien historique) les lit vides.
+    cles_lignes = resultat.reindex(columns=_COLONNES_SON).astype(object).fillna("").astype(str)
     combos = cles_lignes.drop_duplicates()
     combos = combos[combos["titre"].str.strip() != ""]
 
     infos = []
-    for titre, champ_artiste, album, isrc in combos.itertuples(index=False):
+    for titre, champ_artiste, album, isrc, plateforme, id_plateforme in combos.itertuples(index=False):
         artistes = regles.separer_artistes(champ_artiste, exceptions)
         principal = artistes[0] if artistes else ""
         titre_propre = regles.nettoyer_titre(titre)
         infos.append({
-            "combo": (titre, champ_artiste, album, isrc),
+            "combo": (titre, champ_artiste, album, isrc, plateforme, id_plateforme),
             "cle": f"{regles.normaliser(titre_propre)}|{regles.normaliser(principal)}",
             "titre_propre": titre_propre,
             "principal": principal,
@@ -77,13 +82,20 @@ def rattacher(historique: pd.DataFrame, magasin: MagasinCatalogue, exceptions=No
             "album": album.strip(),
             "cle_album": f"{regles.normaliser(album)}|{regles.normaliser(principal)}",
             "isrc": isrc.strip(),
+            "identifiant": (TYPE_IDENTIFIANT[plateforme], id_plateforme.strip())
+            if plateforme in TYPE_IDENTIFIANT and id_plateforme.strip() else None,
         })
 
     # 1 et 2 : sons déjà connus
     par_isrc = magasin.ids_par_identifiants("isrc", sorted({i["isrc"] for i in infos if i["isrc"]}))
+    par_identifiant = {}
+    for type_ in sorted({i["identifiant"][0] for i in infos if i["identifiant"]}):
+        valeurs = sorted({i["identifiant"][1] for i in infos if i["identifiant"] and i["identifiant"][0] == type_})
+        par_identifiant.update({(type_, v): son for v, son in magasin.ids_par_identifiants(type_, valeurs).items()})
     par_cle = magasin.ids_par_cles("sons", sorted({i["cle"] for i in infos}))
     for info in infos:
-        info["son_id"] = par_isrc.get(info["isrc"]) or par_cle.get(info["cle"])
+        info["son_id"] = (par_isrc.get(info["isrc"]) or par_identifiant.get(info["identifiant"])
+                          or par_cle.get(info["cle"]))
     connus = {i["cle"] for i in infos if i["son_id"] is not None}
 
     # 3 : sons nouveaux (titre affiché = version nettoyée la plus fréquente)
@@ -104,6 +116,9 @@ def rattacher(historique: pd.DataFrame, magasin: MagasinCatalogue, exceptions=No
 
     magasin.ajouter_identifiants([
         {"type": "isrc", "valeur": i["isrc"], "son_id": i["son_id"]} for i in infos if i["isrc"]
+    ] + [
+        {"type": i["identifiant"][0], "valeur": i["identifiant"][1], "son_id": i["son_id"]}
+        for i in infos if i["identifiant"]
     ])
     _rattacher_artistes_et_albums(infos, magasin)
 
