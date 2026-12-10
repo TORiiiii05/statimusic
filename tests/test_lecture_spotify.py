@@ -84,7 +84,7 @@ def test_featurings_du_titre_ajoutes_aux_artistes():
     tableau = lire_tout()
     artistes = dict(zip(tableau["titre"], tableau["artiste"]))
     assert artistes["Feu de camp (feat. Mira Sol)"] == "Kalo, Mira Sol"
-    assert artistes["Plage (with Kalo & DJ Opale)"] == "Orage Doux, Kalo, DJ Opale"
+    assert artistes["Plage (with Kalo, DJ Opale)"] == "Orage Doux, Kalo, DJ Opale"
     assert artistes["Brume"] == "Orage Doux"
 
 
@@ -94,6 +94,9 @@ def test_featurings_du_titre_ajoutes_aux_artistes():
     ("Kalo", "Feu de camp [ft. Mira Sol, Opale]", "Kalo, Mira Sol, Opale"),
     ("Kalo", "Feu de camp (Remix)", "Kalo"),
     ("", "Feu de camp (feat. Mira Sol)", "Mira Sol"),
+    # Coupure aux virgules seulement, comme pour Deezer : un groupe n'est jamais coupé en deux.
+    ("Kalo", "Feu de camp (feat. Mumford & Sons)", "Kalo, Mumford & Sons"),
+    ("Kalo", "Feu de camp (with Simon and Garfunkel)", "Kalo, Simon and Garfunkel"),
 ])
 def test_artistes_avec_featurings(artiste, titre, attendu):
     assert spotify.artistes_avec_featurings(artiste, titre) == attendu
@@ -164,6 +167,11 @@ def test_fichier_trop_gros_une_fois_decompresse(tmp_path, monkeypatch):
     archive = _zip(tmp_path, {"Streaming_History_Audio_2025_0.json": "[" + " " * 5000 + "]"})
     with pytest.raises(ExportInvalide):
         lire_tout(archive)
+
+
+def test_plafond_d_un_fichier_sous_la_memoire_du_serveur():
+    # Un fichier lu prend environ deux fois sa taille en mémoire (relecture du lot 4).
+    assert spotify.TAILLE_MAX_JSON <= 30 * 1024 * 1024
 
 
 def test_historique_vide_aucune_ecoute(tmp_path):

@@ -2,6 +2,12 @@
 
 ## Lot 4 – Spotify, plusieurs fichiers, fusion (10/12/2026)
 
+Après relecture :
+- Fichier de l'historique Spotify plafonné à 30 Mo (au lieu de 100) et mémoire libérée plus tôt pendant la lecture : un fichier piégé ne peut plus faire planter le serveur en boucle. Pire cas mesuré : + 119 Mo pour un fichier inventé de 30 Mo.
+- Featurings coupés seulement aux virgules, comme pour Deezer (option A) : « feat. Mumford & Sons » reste un seul artiste.
+- Zip de plus de 50 Mo : le message propose de déposer ses fichiers .json un par un.
+
+Du lot :
 - Lot 4 coupé en deux (décidé le 10/12/2026) : Spotify, dépôt de plusieurs fichiers et fusion ici ; YouTube, YouTube Music et règle des mix au lot 4b.
 - Import Spotify, historique étendu seulement (`app/historique/spotify.py`) : zip ou .json seul, seuls les fichiers `Streaming_History_Audio_*` lus, podcasts, livres audio et vidéos écartés. Adresse IP, pays et appareil jamais lus. Heure de début gardée (fin − durée écoutée). Featurings du titre (« feat. », « with ») ajoutés aux artistes. Export rapide d'un an refusé avec un message qui dit quoi demander. Taille décompressée plafonnée (« bombe zip »), rien extrait sur le disque.
 - Historique : colonne `id_plateforme` (identifiant du son Spotify) ; les anciens historiques se relisent avec une colonne vide.

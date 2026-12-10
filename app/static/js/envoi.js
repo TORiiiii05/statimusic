@@ -56,7 +56,11 @@
   // Renvoie { plateforme } ou { refus }.
   function detecter(fichier) {
     var ext = extension(fichier.name);
-    if (fichier.size > TAILLE_MAX) return Promise.resolve({ refus: 'Fichier trop lourd : 50 Mo au plus.' });
+    if (fichier.size > TAILLE_MAX) {
+      return Promise.resolve({ refus: ext === 'zip'
+        ? 'Fichier trop lourd : 50 Mo au plus. Ouvre le zip et dépose plutôt ses fichiers .json : ils passent un par un.'
+        : 'Fichier trop lourd : 50 Mo au plus.' });
+    }
     if (ext === 'html' || ext === 'htm') return Promise.resolve({ refus: REFUS_YOUTUBE });
     if (ext === 'xlsx') return Promise.resolve({ plateforme: 'Deezer' });
     if (ext === 'json') {

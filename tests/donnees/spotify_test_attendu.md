@@ -9,7 +9,7 @@ Valeurs calculées à la main. Les tests vérifient que le site trouve exactemen
 - `ts` est l'heure de **fin** d'écoute, en UTC. L'historique garde l'heure de début : `ts` moins la durée écoutée, sans les fractions de seconde.
 - Durée : millisecondes ÷ 1 000, arrondi à la seconde inférieure (29 999 ms → 29 s).
 - Écartés : podcasts, livres audio, lignes sans titre, fichier vidéo.
-- Featurings : les artistes d'un « (feat. …) » ou « (with …) » du titre sont ajoutés après l'artiste de l'export.
+- Featurings : les artistes d'un « (feat. …) » ou « (with …) » du titre sont ajoutés après l'artiste de l'export, séparés seulement aux virgules, comme pour Deezer (« feat. Mumford & Sons » reste un seul artiste).
 
 ## Cas piégeux et ce qui doit se passer
 
@@ -24,7 +24,7 @@ Valeurs calculées à la main. Les tests vérifient que le site trouve exactemen
 | Fraction de seconde | n°18 : fin 20:07:20, 200 500 ms | 200 s, début 20:03:59 |
 | Écoute à cheval sur minuit | n°7 : fin 22:02 UTC le 02/05 | début 23:58 le 02/05 à Paris |
 | Featuring dans le titre | « Feu de camp (feat. Mira Sol) » de Kalo | artistes « Kalo, Mira Sol » : même son que sur Deezer |
-| « with » dans le titre | « Plage (with Kalo & DJ Opale) » d'Orage Doux | artistes « Orage Doux, Kalo, DJ Opale » ; titre nettoyé « Plage » |
+| « with » dans le titre | « Plage (with Kalo, DJ Opale) » d'Orage Doux | artistes « Orage Doux, Kalo, DJ Opale » ; titre nettoyé « Plage » |
 | Fichier local | n°13 « Démo maison » | gardé, sans identifiant Spotify |
 | Même instant sur deux plateformes | Spotify n°1 (Néons) et Deezer n°7 (Dimanche), début 30/03/2025 01:05:00 UTC | 2 écoutes : des plateformes différentes ne se comparent jamais |
 | Même son sur deux plateformes | Néons, Feu de camp | un seul son dans les tops |

@@ -20,7 +20,7 @@ RACINE = "Spotify Extended Streaming History/"
 NEONS = ("Néons", "Lune Rousse", "Ville Basse", "0000000000000000000001")          # aussi sur Deezer
 FEU = ("Feu de camp (feat. Mira Sol)", "Kalo", "Braises", "0000000000000000000002")  # aussi sur Deezer
 BRUME = ("Brume", "Orage Doux", "Ciel Gris", "0000000000000000000003")
-PLAGE = ("Plage (with Kalo & DJ Opale)", "Orage Doux", "Ciel Gris", "0000000000000000000004")
+PLAGE = ("Plage (with Kalo, DJ Opale)", "Orage Doux", "Ciel Gris", "0000000000000000000004")
 DEMO = ("Démo maison", "Orage Doux", None, None)                                     # fichier local
 
 # Écoutes : (n°, fin d'écoute « ts » en UTC, son, millisecondes écoutées).

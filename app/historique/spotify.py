@@ -35,14 +35,18 @@ TAILLE_MORCEAU = 5000
 # Spotify découpe l'historique en fichiers d'environ 12 Mo. Au-delà de ce plafond, ce
 # n'est pas un export Spotify (ou c'est une « bombe zip » : un petit fichier qui se
 # décompresse en plusieurs gigaoctets). Rien n'est jamais extrait sur le disque.
-TAILLE_MAX_JSON = 100 * 1024 * 1024
+# Un fichier lu prend en mémoire environ deux fois sa taille : 30 Mo laisse de la marge
+# sous les 512 Mo du serveur (relecture du lot 4), avec plus du double d'un vrai fichier.
+TAILLE_MAX_JSON = 30 * 1024 * 1024
 NB_MAX_FICHIERS = 1000
 
 _AUDIO = re.compile(r"^Streaming_History_Audio_.*\.json$", re.IGNORECASE)
 _EXPORT_RAPIDE = re.compile(r"^StreamingHistory.*\.json$", re.IGNORECASE)
 _PREFIXE_SON = "spotify:track:"
 _FEAT_DANS_TITRE = re.compile(r"[\(\[]\s*(?:feat\.?|ft\.?|featuring|with)\s+([^\)\]]+)[\)\]]", re.IGNORECASE)
-_SEPARATEURS_FEAT = re.compile(r"\s*,\s*|\s+&\s+|\s+and\s+|\s+et\s+", re.IGNORECASE)
+# Seulement la virgule, comme pour le champ artiste de Deezer (relecture du lot 4, option A) :
+# « feat. Mumford & Sons » reste un seul artiste, au prix de « feat. X & Y » compté comme un seul.
+_SEPARATEURS_FEAT = re.compile(r"\s*,\s*")
 
 MESSAGE_INVALIDE = "Ce fichier ne ressemble pas à un export Spotify."
 MESSAGE_EXPORT_RAPIDE = (
@@ -71,7 +75,7 @@ def _millisecondes(valeur) -> int:
 
 
 def artistes_avec_featurings(artiste: str, titre: str) -> str:
-    """« Kalo » + « Feu de camp (feat. Mira Sol & Opale) » → « Kalo, Mira Sol, Opale »."""
+    """« Kalo » + « Feu de camp (feat. Mira Sol, Opale) » → « Kalo, Mira Sol, Opale »."""
     noms = [artiste] if artiste else []
     vus = {regles.normaliser(artiste)} if artiste else set()
     for groupe in _FEAT_DANS_TITRE.findall(titre or ""):
@@ -135,11 +139,25 @@ def _lire_borne(fichier, taille_annoncee: int) -> bytes:
     return contenu
 
 
+def _fichiers(source: Path) -> Iterator[list]:
+    """Écoutes de chaque fichier d'historique audio, un fichier à la fois (mémoire).
+
+    Le contenu brut est libéré dès qu'il est déchiffré, avant de passer la main : un seul
+    fichier est en mémoire à la fois, jamais sous ses deux formes en même temps.
+    """
+    for contenu in _contenus(source):
+        entrees = _entrees(contenu)
+        del contenu
+        yield entrees
+        del entrees
+
+
 def _contenus(source: Path) -> Iterator[bytes]:
-    """Contenu de chaque fichier d'historique audio, un à la fois (mémoire)."""
+    """Contenu de chaque fichier d'historique audio, un à la fois."""
     if not zipfile.is_zipfile(source):
         with open(source, "rb") as fichier:
-            yield _lire_borne(fichier, source.stat().st_size)
+            contenu = _lire_borne(fichier, source.stat().st_size)
+        yield contenu
         return
     try:
         archive = zipfile.ZipFile(source)
@@ -162,6 +180,7 @@ def _contenus(source: Path) -> Iterator[bytes]:
             except (zipfile.BadZipFile, RuntimeError, NotImplementedError, OSError) as erreur:
                 raise ExportInvalide(MESSAGE_INVALIDE) from erreur   # zip abîmé ou chiffré
             yield contenu
+            del contenu
 
 
 def lire_morceaux(source: Path | str, import_id: str, taille: int = TAILLE_MORCEAU) -> Iterator[pd.DataFrame]:
@@ -170,11 +189,10 @@ def lire_morceaux(source: Path | str, import_id: str, taille: int = TAILLE_MORCE
     Le dédoublonnage se fait ensuite, comme pour Deezer (plateforme + instant + titre).
     """
     paquet = []
-    for contenu in _contenus(Path(source)):
-        entrees = _entrees(contenu)
-        del contenu
-        for entree in entrees:
-            ecoute = _ecoute(entree)
+    for entrees in _fichiers(Path(source)):
+        entrees.reverse()
+        while entrees:
+            ecoute = _ecoute(entrees.pop())   # chaque entrée est libérée dès qu'elle est lue
             if ecoute is None:
                 continue
             paquet.append(ecoute)
