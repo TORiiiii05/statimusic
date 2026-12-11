@@ -22,6 +22,10 @@ class Config:
     IMAGES_SPOTIFY = os.environ.get("IMAGES_SPOTIFY", "1") != "0"
     IMAGES_DEEZER = os.environ.get("IMAGES_DEEZER", "1") != "0"
 
+    # YouTube (lot 4b) : clé de l'API YouTube Data, côté serveur seulement. Vide : les
+    # imports YouTube trient les vidéos sans l'API (YouTube Music, chaînes « Topic », catalogue).
+    YOUTUBE_API_KEY = os.environ.get("YOUTUBE_API_KEY")
+
     # Cookie de session (lot 3) : envoyé seulement en https (les navigateurs l'acceptent
     # aussi sur http://localhost et http://127.0.0.1), illisible par le JavaScript de la page,
     # pas envoyé par les formulaires d'autres sites. Connexion gardée 30 jours.

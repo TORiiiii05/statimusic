@@ -1,8 +1,12 @@
 """Déroulé d'un import, étape par étape (architecture_v2.md, « Import »).
 
 Étapes, enregistrées dans la table imports :
-1. lecture        : l'export est téléchargé puis lu morceau par morceau ; chaque
-                    morceau terminé est déposé dans le stockage et noté ;
+1. lecture        : l'export est téléchargé, sa plateforme reconnue d'après son contenu,
+                    puis il est lu morceau par morceau ; chaque morceau terminé est
+                    déposé dans le stockage et noté ;
+1b. youtube       : YouTube seulement (rien à faire pour les autres) : infos des vidéos
+                    (API YouTube Data, avec son cache), durée écoutée, musique ou pas,
+                    mix ; seules les écoutes de musique continuent ;
 2. dedoublonnage  : écoutes déjà présentes (dans l'historique ou dans le fichier) retirées ;
                     celles de l'historique sont notées, pour leur ajouter cet import ;
 3. catalogue      : chaque écoute est rattachée à un son du catalogue commun, et les
@@ -33,7 +37,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from app.catalogue import file
-from app.historique import catalogue, deezer, parquet, regles, spotify
+from app.historique import catalogue, deezer, parquet, regles, spotify, youtube, youtube_musique
+from app.historique.detection import plateforme_du_fichier
+from app.historique.youtube_api import CacheMemoire, SourceYouTube
 from app.historique.dedoublonnage import Dedoublonneur, cles
 from app.historique.erreurs import ExportInvalide
 from app.stats import vue_defaut
@@ -42,11 +48,13 @@ journal = logging.getLogger(__name__)
 
 ESPACE_EXPORTS = "exports"
 ESPACE_HISTORIQUES = "historiques"
-ETAPES = ["lecture", "dedoublonnage", "catalogue", "historique", "precalcul", "nettoyage"]
-# Lecteur de l'export de chaque plateforme. YouTube et YouTube Music : lot 4b.
+ETAPES = ["lecture", "youtube", "dedoublonnage", "catalogue", "historique", "precalcul", "nettoyage"]
+# Lecteur de l'export de chaque plateforme. YouTube : entrées « brutes » (toutes les
+# entrées de l'historique, pubs comprises), triées ensuite à l'étape youtube.
 LECTEURS = {
     deezer.PLATEFORME: deezer.lire_morceaux,
     spotify.PLATEFORME: spotify.lire_morceaux,
+    youtube.PLATEFORME: lambda fichier, _import_id, taille: youtube.lire_brut(fichier, taille),
 }
 
 
@@ -102,6 +110,10 @@ def _chemin_morceau(imp: dict, numero: int) -> str:
     return f"{_dossier_travail(imp)}/morceau_{numero:05d}.parquet"
 
 
+def _chemin_brut(imp: dict, numero: int) -> str:
+    return f"{_dossier_travail(imp)}/brut_{numero:05d}.parquet"
+
+
 def _en_octets(tableau: pd.DataFrame) -> bytes:
     tampon = io.BytesIO()
     with parquet.EcrivainHistorique(tampon) as ecrivain:
@@ -125,7 +137,7 @@ _TYPES_VIDES = {
 
 # Seules colonnes relues par le dédoublonnage et par le précalcul.
 _COLONNES_DEDOUBLONNAGE = ["plateforme", "date_utc", "titre", "import_id", "autres_imports"]
-_COLONNES_PRECALCUL = ["date_utc", "titre", "artiste", "album", "secondes", "valide"]
+_COLONNES_PRECALCUL = ["date_utc", "titre", "artiste", "album", "secondes", "valide", "mix"]
 
 
 class Import:
@@ -133,13 +145,15 @@ class Import:
 
     def __init__(self, imp: dict, base: BaseImports, stockage: Stockage,
                  magasin: catalogue.MagasinCatalogue, taille_morceau: int = deezer.TAILLE_MORCEAU,
-                 fuseau: str | None = None, exceptions=None):
+                 fuseau: str | None = None, exceptions=None, youtube: SourceYouTube | None = None):
         self.imp = imp
         self.base = base
         self.stockage = stockage
         self.magasin = magasin
         self.fuseau = fuseau  # None : celui de l'utilisateur
         self.exceptions = exceptions  # None : liste fixe + noms à virgule du catalogue
+        # Infos des vidéos YouTube. None : aucune (tri sans l'API, durée plafonnée).
+        self.youtube = youtube or SourceYouTube(CacheMemoire(), None)
         self.avancement = dict(imp.get("avancement") or {})
         # Même découpage qu'au premier passage : sinon les morceaux notés ne correspondent plus.
         self.avancement.setdefault("taille_morceau", taille_morceau)
@@ -170,6 +184,7 @@ class Import:
             self.exceptions = self._exceptions_du_catalogue()
         etapes: dict[str, Callable[[], None]] = {
             "lecture": self.lecture,
+            "youtube": self.tri_youtube,
             "dedoublonnage": self.dedoublonnage,
             "catalogue": self.rattachement,
             "historique": self.historique,
@@ -196,33 +211,43 @@ class Import:
 
     # 1. Lecture -------------------------------------------------------------
 
+    @property
+    def est_youtube(self) -> bool:
+        return self.imp.get("plateforme") == youtube.PLATEFORME
+
     def lecture(self) -> None:
-        deja = self.avancement.get("morceaux", 0)
         contenu = self.stockage.telecharger(ESPACE_EXPORTS, self.imp["chemin_export"])
         if contenu is None:
             raise ErreurImport("Le fichier envoyé est introuvable : renvoie-le.")
-        lire_morceaux = LECTEURS[self.imp["plateforme"]]
         with tempfile.TemporaryDirectory() as dossier:
             fichier = Path(dossier) / ("export" + Path(self.imp["chemin_export"]).suffix.lower())
             fichier.write_bytes(contenu)
             del contenu
+            plateforme = plateforme_du_fichier(fichier)
+            if plateforme != self.imp.get("plateforme"):
+                # Un .zip ou un .json : Spotify ou Google, d'après ce qu'il contient.
+                self.imp["plateforme"] = plateforme
+                self.noter(plateforme=plateforme)
+            # YouTube : morceaux « bruts », triés à l'étape suivante.
+            cle, chemin, en_octets = (("morceaux_bruts", _chemin_brut, youtube.brut_en_octets) if self.est_youtube
+                                      else ("morceaux", _chemin_morceau, _en_octets))
+            deja = self.avancement.get(cle, 0)
             try:
-                morceaux = lire_morceaux(fichier, self.id, self.avancement["taille_morceau"])
+                morceaux = LECTEURS[plateforme](fichier, self.id, self.avancement["taille_morceau"])
                 # closing : le fichier est fermé même si la lecture s'arrête en route
                 # (sous Windows, un fichier ouvert ne peut pas être effacé).
                 with closing(morceaux):
                     for numero, morceau in enumerate(morceaux):
                         if numero < deja:
                             continue
-                        self.stockage.deposer(ESPACE_HISTORIQUES, _chemin_morceau(self.imp, numero),
-                                              _en_octets(morceau))
+                        self.stockage.deposer(ESPACE_HISTORIQUES, chemin(self.imp, numero), en_octets(morceau))
                         self._noter_periode(morceau)
-                        self.avancement["morceaux"] = numero + 1
+                        self.avancement[cle] = numero + 1
                         self.avancement["lues"] = self.avancement.get("lues", 0) + len(morceau)
                         self.noter()
             except ExportInvalide as erreur:
                 raise ErreurImport(str(erreur)) from erreur
-        self.avancement.setdefault("morceaux", 0)
+        self.avancement.setdefault(cle, 0)
         self.avancement.setdefault("lues", 0)
         self.noter(premiere_ecoute=self.avancement.get("premiere"),
                    derniere_ecoute=self.avancement.get("derniere"))
@@ -238,6 +263,38 @@ class Import:
             self.avancement["premiere"] = premiere
         if derniere > self.avancement.get("derniere", ""):
             self.avancement["derniere"] = derniere
+
+    # 1b. YouTube : musique ou pas, durée écoutée --------------------------
+
+    def tri_youtube(self) -> None:
+        """Toutes les entrées brutes → écoutes de musique, au format commun.
+
+        Peut être refait sans changer le résultat : les infos déjà reçues de l'API
+        sont dans le cache, et les morceaux sont réécrits en entier.
+        """
+        if not self.est_youtube:
+            return
+        bruts = [youtube.brut_depuis_octets(self.stockage.telecharger(ESPACE_HISTORIQUES, _chemin_brut(self.imp, n)))
+                 for n in range(self.avancement.get("morceaux_bruts", 0))]
+        brut = (pd.concat(bruts, ignore_index=True) if bruts
+                else youtube.vers_tableau_brut([]))
+        del bruts
+        ids = sorted(set(brut.loc[brut["garder"], "video_id"]))
+        infos, bilan_api = self.youtube.infos(ids)
+        ecoutes, bilan = youtube_musique.convertir(brut, infos, self.magasin, self.id, self.exceptions)
+        del brut, infos
+        taille = self.avancement["taille_morceau"]
+        nombre = 0
+        for nombre, debut in enumerate(range(0, len(ecoutes), taille), start=1):
+            self.stockage.deposer(ESPACE_HISTORIQUES, _chemin_morceau(self.imp, nombre - 1),
+                                  _en_octets(ecoutes.iloc[debut:debut + taille]))
+        self.avancement["morceaux"] = nombre
+        self.avancement["youtube"] = {
+            **bilan.en_dict(),
+            "api_demandees": bilan_api.demandees, "api_demandes": bilan_api.demandes,
+            "quota_epuise": bilan_api.quota_epuise, "sans_api": bilan_api.sans_api,
+        }
+        self.noter()
 
     # 2. Dédoublonnage -------------------------------------------------------
 
@@ -281,11 +338,15 @@ class Import:
     def rattachement(self) -> None:
         nouvelles = _depuis_octets(self.stockage.telecharger(
             ESPACE_HISTORIQUES, f"{_dossier_travail(self.imp)}/nouvelles.parquet"))
-        rattachees, bilan = catalogue.rattacher(nouvelles, self.magasin, self.exceptions)
+        # Un mix YouTube n'est pas un son : il n'entre pas dans le catalogue.
+        sons = ~nouvelles["mix"].astype(bool)
+        rattachees = nouvelles.copy()
+        partie, bilan = catalogue.rattacher(nouvelles[sons], self.magasin, self.exceptions)
+        rattachees.loc[partie.index, "son_id"] = partie["son_id"]
         self.stockage.deposer(ESPACE_HISTORIQUES, f"{_dossier_travail(self.imp)}/rattachees.parquet",
                               _en_octets(rattachees))
         # Sons à chercher dans MusicBrainz, en arrière-plan : les stats ne l'attendent pas.
-        file.mettre_en_file(rattachees[["son_id", "secondes"]], self.magasin)
+        file.mettre_en_file(partie[["son_id", "secondes"]], self.magasin)
         # Si l'étape est refaite après une coupure, les sons créés au premier passage
         # sont « trouvés » : on garde le bilan du premier passage.
         self.avancement.setdefault("catalogue", {
@@ -323,6 +384,8 @@ class Import:
     def nettoyage(self) -> None:
         # + 1 : un morceau peut avoir été déposé juste avant une panne, sans être noté.
         travail = [_chemin_morceau(self.imp, n) for n in range(self.avancement.get("morceaux", 0) + 1)]
+        travail += [_chemin_brut(self.imp, n) for n in range(self.avancement.get("morceaux_bruts", 0) + 1)
+                    if self.est_youtube or self.avancement.get("morceaux_bruts")]
         travail += [f"{_dossier_travail(self.imp)}/{nom}"
                     for nom in ("nouvelles.parquet", "communes.parquet", "rattachees.parquet")]
         self.stockage.effacer(ESPACE_HISTORIQUES, travail)
@@ -371,8 +434,9 @@ def precalculer(base: BaseImports, magasin: catalogue.MagasinCatalogue, utilisat
     lignes = []
     for categorie, table, classement in (
         ("artiste", "artistes", vue.artistes), ("son", "sons", vue.sons), ("album", "albums", vue.albums),
+        ("mix", None, vue.mix),   # mix YouTube : pas dans le catalogue
     ):
-        ids = magasin.ids_par_cles(table, list(classement["cle"])) if len(classement) else {}
+        ids = magasin.ids_par_cles(table, list(classement["cle"])) if table and len(classement) else {}
         for ligne in classement.itertuples(index=False):
             lignes.append({
                 "categorie": categorie,

@@ -1,13 +1,13 @@
 {# Zone de dépôt et suivi de l'import (Importer, Mes imports). Script : js/envoi.js.
-   Deezer et Spotify, plusieurs fichiers à la fois (lot 4). YouTube et YouTube Music : lot 4b. #}
+   Deezer, Spotify (lot 4), YouTube et YouTube Music (lot 4b), plusieurs fichiers à la fois. #}
 {% from 'partials/icones.html' import icone %}
 <form id="envoi" class="depot" novalidate>
   {{ icone('envoi') }}
   <label class="bouton bouton--principal">
     Choisir mes fichiers
-    <input class="visuellement-cache" type="file" name="fichier" accept=".xlsx,.json,.zip" multiple>
+    <input class="visuellement-cache" type="file" name="fichier" accept=".xlsx,.json,.zip,.html,.htm" multiple>
   </label>
-  <p class="depot__formats">.xlsx .json .zip</p>
+  <p class="depot__formats">.xlsx .json .zip .html</p>
   <ul class="depot__liste" hidden></ul>
   <template id="depot-ligne">
     <li class="depot__ligne">

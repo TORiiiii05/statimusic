@@ -9,7 +9,10 @@ règles de la V2 (cadrage_v2.md) :
 - un son = titre nettoyé + artiste principal (la V1 prenait l'ISRC) ;
 - un album = titre de l'album + artiste principal ;
 - minutes par jour = temps total ÷ jours calendaires de la première à la
-  dernière écoute, inclus, dans le fuseau de l'utilisateur.
+  dernière écoute, inclus, dans le fuseau de l'utilisateur ;
+- un mix YouTube (vidéo musicale de plus de 10 min) compte dans le temps total et
+  dans les écoutes, mais dans aucun top (artistes, sons, albums) : il a son propre
+  classement, par titre de la vidéo et chaîne (décidé le 10/12/2026).
 """
 
 from dataclasses import dataclass
@@ -38,29 +41,34 @@ class VueDefaut:
     artistes: pd.DataFrame
     sons: pd.DataFrame
     albums: pd.DataFrame
+    mix: pd.DataFrame
 
 
 def calculer(historique: pd.DataFrame, fuseau: str = FUSEAU_DEFAUT, exceptions=None) -> VueDefaut:
     """Résumé et classements complets. `exceptions` : noms d'artistes avec une virgule."""
     if historique.empty:
         vide = pd.DataFrame(columns=COLONNES_CLASSEMENT)
-        return VueDefaut(None, vide, vide.copy(), vide.copy())
+        return VueDefaut(None, vide, vide.copy(), vide.copy(), vide.copy())
 
     df = _preparer(historique, exceptions)
+    tops = df[~df["mix"]]
     separer = lambda champ: regles.separer_artistes(champ, exceptions)  # noqa: E731
-    sons = _classer(df, "cle_son", "titre_propre", artistes=("artiste", separer))
-    albums = _classer(df[df["album"] != ""], "cle_album", "album", artistes=("principal", _seul))
+    sons = _classer(tops, "cle_son", "titre_propre", artistes=("artiste", separer))
+    albums = _classer(tops[tops["album"] != ""], "cle_album", "album", artistes=("principal", _seul))
 
-    par_artiste = df.explode("artistes")
+    par_artiste = tops.explode("artistes")
     par_artiste = par_artiste[par_artiste["artistes"].notna()]
     par_artiste = par_artiste.assign(cle_artiste=par_artiste["artistes"].map(regles.normaliser))
     artistes = _classer(par_artiste, "cle_artiste", "artistes", artistes=None)
+    mix = _classer(df[df["mix"]], "cle_mix", "titre", artistes=("artiste", _seul))
 
-    return VueDefaut(_resumer(df, fuseau, artistes, sons), artistes, sons, albums)
+    return VueDefaut(_resumer(df, fuseau, artistes, sons), artistes, sons, albums, mix)
 
 
 def _preparer(historique: pd.DataFrame, exceptions) -> pd.DataFrame:
     df = historique[["date_utc", "titre", "artiste", "album", "secondes", "valide"]].copy()
+    # Historiques sans la colonne (tests anciens) : aucun mix.
+    df["mix"] = historique["mix"].fillna(False).astype(bool) if "mix" in historique else False
     for colonne in ("titre", "artiste", "album"):
         df[colonne] = df[colonne].fillna("").astype(str).str.strip()
     df["secondes"] = df["secondes"].astype("int64")
@@ -81,6 +89,7 @@ def _preparer(historique: pd.DataFrame, exceptions) -> pd.DataFrame:
     df["titre_propre"] = df["titre"].map(titres)
     df["cle_son"] = [f"{norme(t)}|{norme(p)}" for t, p in zip(df["titre_propre"], df["principal"])]
     df["cle_album"] = [f"{norme(a)}|{norme(p)}" for a, p in zip(df["album"], df["principal"])]
+    df["cle_mix"] = [f"{norme(t)}|{norme(a)}" for t, a in zip(df["titre"], df["artiste"])]
     return df
 
 
@@ -97,6 +106,8 @@ def _seul(nom: str) -> list[str]:
 
 def _classer(df: pd.DataFrame, cle: str, nom: str, artistes) -> pd.DataFrame:
     """Classement complet. `artistes` : (colonne, fonction qui en tire la liste des noms)."""
+    if df.empty:
+        return pd.DataFrame(columns=COLONNES_CLASSEMENT)
     groupes = df.groupby(cle, sort=False)
     resultat = pd.DataFrame({
         "secondes": groupes["secondes"].sum(),

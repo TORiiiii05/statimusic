@@ -4,7 +4,7 @@ import os
 # jamais le vrai .env (ni la vraie base). Une variable déjà définie, même vide,
 # n'est pas remplacée par celles de .env.
 for nom in ("FLASK_SECRET_KEY", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY",
-            "UTILISATEUR_TEST_ID", "OUTILS_DEV"):
+            "UTILISATEUR_TEST_ID", "OUTILS_DEV", "YOUTUBE_API_KEY"):
     os.environ[nom] = ""
 
 import pytest  # noqa: E402
