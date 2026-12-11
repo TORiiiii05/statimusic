@@ -105,7 +105,7 @@ Validation à l'étape 9 : Jules étiquette à la main un échantillon de 200 vi
 
 - **Versions** : single, album, remaster d'un même morceau regroupés en une seule chanson (titre nettoyé + artiste principal). Live, remix et versions accélérées restent séparés.
 - **Featurings** : l'écoute compte en entier pour chaque artiste crédité.
-- **Doublons** : dédoublonnage automatique sur plateforme + horodatage + titre lors d'un nouvel import. L'utilisateur en est prévenu au moment d'ajouter un export (une période déjà importée ne compte pas deux fois). Des plateformes utilisées pendant la même période ne se gênent pas : chaque écoute garde sa plateforme.
+- **Doublons** : dédoublonnage automatique sur plateforme + horodatage + titre lors d'un nouvel import (pour YouTube et YouTube Music, l'identifiant de la vidéo remplace le titre, décidé le 11/12/2026). L'utilisateur en est prévenu au moment d'ajouter un export (une période déjà importée ne compte pas deux fois). Des plateformes utilisées pendant la même période ne se gênent pas : chaque écoute garde sa plateforme.
 - **Sons non reconnus** : gardés, avec le titre de la vidéo et le nom de la chaîne comme artiste.
 
 ### Temps et affichage

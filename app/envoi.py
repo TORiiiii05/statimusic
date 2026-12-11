@@ -102,7 +102,7 @@ def etat_import(imp: dict) -> dict:
 
 def plateforme_notee(extension: str, devinee) -> str:
     """Plateforme notée à la création de l'import (corrigée à la lecture si besoin)."""
-    if devinee in PLATEFORMES_POSSIBLES.get(extension, ()):
+    if isinstance(devinee, str) and devinee in PLATEFORMES_POSSIBLES.get(extension, ()):
         return devinee
     return PLATEFORME_PAR_EXTENSION[extension]
 

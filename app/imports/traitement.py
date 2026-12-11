@@ -136,7 +136,7 @@ _TYPES_VIDES = {
 }
 
 # Seules colonnes relues par le dédoublonnage et par le précalcul.
-_COLONNES_DEDOUBLONNAGE = ["plateforme", "date_utc", "titre", "import_id", "autres_imports"]
+_COLONNES_DEDOUBLONNAGE = ["plateforme", "date_utc", "titre", "id_plateforme", "import_id", "autres_imports"]
 _COLONNES_PRECALCUL = ["date_utc", "titre", "artiste", "album", "secondes", "valide", "mix"]
 
 
@@ -383,7 +383,10 @@ class Import:
 
     def nettoyage(self) -> None:
         # + 1 : un morceau peut avoir été déposé juste avant une panne, sans être noté.
-        travail = [_chemin_morceau(self.imp, n) for n in range(self.avancement.get("morceaux", 0) + 1)]
+        # YouTube : l'étape youtube peut avoir écrit plus de morceaux à un passage coupé qu'au
+        # suivant (quota épuisé entre-temps) ; il n'y en a jamais plus que de morceaux bruts.
+        nombre = max(self.avancement.get("morceaux", 0), self.avancement.get("morceaux_bruts", 0))
+        travail = [_chemin_morceau(self.imp, n) for n in range(nombre + 1)]
         travail += [_chemin_brut(self.imp, n) for n in range(self.avancement.get("morceaux_bruts", 0) + 1)
                     if self.est_youtube or self.avancement.get("morceaux_bruts")]
         travail += [f"{_dossier_travail(self.imp)}/{nom}"

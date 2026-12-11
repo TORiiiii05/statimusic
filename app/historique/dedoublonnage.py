@@ -2,6 +2,11 @@
 
 Deux écoutes sont des doublons si elles ont la même plateforme, le même instant
 (en UTC) et le même titre. Des plateformes différentes ne se comparent jamais.
+
+YouTube et YouTube Music (décidé le 11/12/2026, relecture du lot 4b, option B) :
+l'identifiant de la vidéo remplace le titre. Le titre gardé dépend de ce qu'a répondu
+l'API (un mix garde le titre entier, sinon il est découpé) et l'auteur peut renommer
+sa vidéo entre deux exports : le même historique réimporté compterait deux fois.
 Comparer l'instant UTC, et pas l'heure affichée, garde les deux écoutes de
 la nuit du retour à l'heure d'hiver (02:30 vécu deux fois).
 
@@ -14,10 +19,19 @@ from collections.abc import Iterable
 import pandas as pd
 
 
+PLATEFORMES_PAR_VIDEO = {"youtube", "youtube_music"}
+
+
 def cles(tableau: pd.DataFrame) -> Iterable[tuple]:
     # Toujours en secondes : un .parquet relu peut rendre des nanosecondes.
     instants = tableau["date_utc"].dt.as_unit("s").astype("int64")
-    return zip(tableau["plateforme"], instants, tableau["titre"])
+    titres = tableau["titre"]
+    if "id_plateforme" in tableau:
+        videos = tableau["id_plateforme"].fillna("").astype(str)
+        par_video = tableau["plateforme"].isin(PLATEFORMES_PAR_VIDEO) & (videos != "")
+        if par_video.any():
+            titres = titres.where(~par_video, "video:" + videos)
+    return zip(tableau["plateforme"], instants, titres)
 
 
 class Dedoublonneur:

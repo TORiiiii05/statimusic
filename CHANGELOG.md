@@ -13,6 +13,12 @@
 - `scripts/mesurer_import.py` : YouTube, et /stats ouverte avec le compte de test connecté. Vrai export de Jules (66 916 entrées) : 306 s au premier import (973 demandes à l'API), 197 s au réimport, 269 Mo de mémoire au plus.
 - Tests : faux export Takeout inventé, en .html et en .json (`tests/donnees/fabriquer_export_youtube.py`, valeurs attendues dans `youtube_test_attendu.md`), `tests/test_lecture_youtube.py` (lecture, API simulée, cache, quota, coupure à chaque étape), fusion Deezer + Spotify + YouTube.
 
+Après relecture :
+- Doublons YouTube et YouTube Music reconnus par plateforme + instant + identifiant de la vidéo, plus par le titre (décidé le 11/12/2026, option B) : un réimport avec puis sans l'API (ou l'inverse) ne compte plus rien deux fois. Règle reportée dans `CLAUDE.md`, `architecture_v2.md` et `cadrage_v2.md`.
+- Une plateforme proposée par le navigateur dans un format inattendu ne fait plus planter le lancement de l'import.
+- Plus aucun fichier de travail oublié quand un import YouTube coupé reprend avec le quota épuisé.
+- Tests de ces trois cas.
+
 ## Lot 4 – Spotify, plusieurs fichiers, fusion (10/12/2026)
 
 Après relecture :

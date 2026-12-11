@@ -378,3 +378,62 @@ def test_coupure_a_chaque_action_d_un_import_youtube():
         assert not site.tourner(coupure_a=coupure), coupure
         assert site.tourner(), coupure          # redémarrage : l'import reprend
         assert site.resultat() == attendu, f"coupure avant l'action {coupure}"
+
+
+# Relecture du lot 4b : doublons reconnus par l'identifiant de la vidéo (option B) ------
+
+def test_youtube_doublons_par_identifiant_de_video_pas_par_titre():
+    from app.historique.dedoublonnage import cles
+
+    instant = pd.Timestamp("2025-07-14 21:00:00", tz="UTC")
+    tableau = pd.DataFrame({
+        "plateforme": ["youtube_music", "youtube_music", "spotify", "spotify"],
+        "date_utc": [instant] * 4,
+        "titre": ["Kalo - Long Voyage (Official Video)", "Long Voyage", "Néons", "Néons (Remaster)"],
+        "id_plateforme": ["longvoyage1", "longvoyage1", "0000000000000000000001", "0000000000000000000001"],
+    })
+    resultat = list(cles(tableau))
+    assert resultat[0] == resultat[1]   # même vidéo, titre différent : doublon
+    assert resultat[2] != resultat[3]   # Spotify : toujours plateforme + instant + titre
+
+
+def sans_doublon_de_video(site):
+    h = site.historique()
+    videos = h[h["plateforme"].isin(["youtube", "youtube_music"])]
+    assert not videos.duplicated(["plateforme", "date_utc", "id_plateforme"]).any()
+
+
+def test_reimport_avec_puis_sans_l_api_ne_compte_rien_deux_fois():
+    site, _ = importer("youtube")
+    site.api_youtube.quota_epuise = True
+    site.cache_youtube.lignes.clear()
+    second = site.envoyer(plateforme="youtube")
+    assert site.tourner()
+    av = site.base.imports[second]["avancement"]
+    # Seul le podcast de YouTube Music entre : sans l'API, rien ne dit que ce n'est pas de la musique.
+    assert av["gardees"] == 1
+    sans_doublon_de_video(site)
+
+
+def test_reimport_sans_puis_avec_l_api_ne_compte_rien_deux_fois():
+    site, _ = importer("youtube", api=ApiYouTubeSimulee(quota_epuise=True))
+    site.api_youtube.quota_epuise = False
+    site.envoyer(plateforme="youtube")
+    assert site.tourner()
+    sans_doublon_de_video(site)
+
+
+def test_quota_epuise_apres_une_coupure_aucun_fichier_de_travail_ne_reste():
+    reference = Site()
+    reference.envoyer(plateforme="youtube")
+    assert reference.tourner()
+    for coupure in range(reference.pannes.actions):
+        site = Site()
+        import_id = site.envoyer(plateforme="youtube")
+        if site.tourner(coupure_a=coupure):
+            continue
+        site.api_youtube.quota_epuise = True   # le quota s'épuise pendant la coupure
+        site.cache_youtube.lignes.clear()
+        assert site.tourner(), coupure
+        restes = [c for (_, c) in site.stockage.fichiers if f"/imports/{import_id}/" in c]
+        assert not restes, f"coupure avant l'action {coupure} : {restes}"

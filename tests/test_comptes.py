@@ -435,6 +435,16 @@ def test_plateforme_devinee_par_le_navigateur_seulement_si_possible(site, sans_o
     assert [i["plateforme"] for i in imports] == ["youtube", "youtube", "spotify", "deezer", "spotify"]
 
 
+def test_plateforme_devinee_bizarre_refusee_sans_planter(site, sans_ouvrier):
+    app, simule, _, _, lea, _ = site
+    client = client_de(app, lea)
+    fichier = autoriser(client, "zip")["fichier"]
+    corps = {"fichiers": [{"fichier": fichier, "nom_fichier": "a.zip", "plateforme": ["youtube"]}]}
+    assert client.post("/envoi/lancer", json=corps).get_json() == {"ok": True}
+    imp, = simule.base.imports.values()
+    assert imp["plateforme"] == "spotify"   # valeur par défaut : le contenu tranchera à la lecture
+
+
 @pytest.mark.parametrize("extension", ["htm", "exe", "pdf", "", None, "../xlsx", "xlsx/../x"])
 def test_extension_inconnue_refusee(site, sans_ouvrier, extension):
     app, _, _, autorisations, lea, _ = site

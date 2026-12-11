@@ -106,7 +106,7 @@ Remplace la décision du 06/12/2026 (catalogue préchargé depuis l'API Deezer),
 **2. Imports et historique**
 - imports (table) : plateforme, nom du fichier, période couverte, date, statut, avancement. La période couverte (première et dernière écoute du fichier) sert seulement à l'affichage dans Mes imports, jamais aux calculs.
 - historique (fichier .parquet privé, un par utilisateur) : une ligne par écoute avec date et heure, plateforme, son reconnu ou non, titre et artiste d'origine, secondes écoutées, écoute valide, skip, mix, import d'origine, autres imports qui la contenaient.
-- Le dédoublonnage ne compare que des écoutes d'une même plateforme (plateforme + date et heure + titre). Des plateformes utilisées en même temps ne se gênent pas.
+- Le dédoublonnage ne compare que des écoutes d'une même plateforme (plateforme + date et heure + titre). Pour YouTube et YouTube Music, l'identifiant de la vidéo remplace le titre (décidé le 11/12/2026, relecture du lot 4b, option B) : le titre d'une même vidéo change selon que l'API a répondu ou non (quota épuisé, vidéo devenue introuvable), alors que son identifiant ne change jamais. Des plateformes utilisées en même temps ne se gênent pas.
 
 **3. Catalogue commun** (tables, partagées, rien de personnel)
 - sons : identifiant interne, titre nettoyé, artiste principal, durée, date de sortie, adresse de la pochette (Cover Art Archive).
