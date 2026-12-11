@@ -42,7 +42,7 @@ Lire seulement les documents utiles au lot en cours. Si `docs/wireframes_v2.md` 
 - Chaque son a un identifiant interne. L'ISRC et les identifiants Deezer, Spotify et YouTube sont rattachés au son ; aucun n'est la clé.
 - Le champ artiste peut contenir plusieurs artistes : toujours les séparer avant de compter ou de filtrer.
 - Les durées d'écoute sont stockées en secondes.
-- Le dédoublonnage ne compare que des écoutes d'une même plateforme (plateforme + date et heure + titre).
+- Le dédoublonnage ne compare que des écoutes d'une même plateforme (plateforme + date et heure + titre ; pour YouTube et YouTube Music, l'identifiant de la vidéo remplace le titre, décidé le 11/12/2026).
 - La période couverte d'un import sert seulement à l'affichage, jamais aux calculs.
 - Les indicateurs ont été audités en V1 (branche `archive-v1`) : reprendre leur logique et les tester contre des valeurs attendues.
 

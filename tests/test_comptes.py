@@ -416,7 +416,36 @@ def test_plusieurs_fichiers_un_import_chacun(site, sans_ouvrier):
     assert client.get("/envoi/suivi").get_json()["texte"] == "Fichier 1 sur 3 : Dans la file d'attente"
 
 
-@pytest.mark.parametrize("extension", ["html", "exe", "", None, "../xlsx", "xlsx/../x"])
+def test_plateforme_devinee_par_le_navigateur_seulement_si_possible(site, sans_ouvrier):
+    """Lot 4b : .zip et .json peuvent venir de Google. Le navigateur propose, pour l'affichage
+    pendant l'attente ; le serveur tranche à la lecture, d'après le contenu."""
+    app, simule, _, _, lea, _ = site
+    client = client_de(app, lea)
+    html, zip_google, json_spotify, xlsx, zip_bizarre = (
+        autoriser(client, e)["fichier"] for e in ("html", "zip", "json", "xlsx", "zip"))
+    corps = {"fichiers": [
+        {"fichier": html, "nom_fichier": "watch-history.html"},
+        {"fichier": zip_google, "nom_fichier": "takeout.zip", "plateforme": "youtube"},
+        {"fichier": json_spotify, "nom_fichier": "a.json", "plateforme": "spotify"},
+        {"fichier": xlsx, "nom_fichier": "deezer.xlsx", "plateforme": "youtube"},     # impossible
+        {"fichier": zip_bizarre, "nom_fichier": "b.zip", "plateforme": "deezer"},     # impossible
+    ]}
+    assert client.post("/envoi/lancer", json=corps).get_json() == {"ok": True}
+    imports = sorted(simule.base.imports.values(), key=lambda i: i["cree_le"])
+    assert [i["plateforme"] for i in imports] == ["youtube", "youtube", "spotify", "deezer", "spotify"]
+
+
+def test_plateforme_devinee_bizarre_refusee_sans_planter(site, sans_ouvrier):
+    app, simule, _, _, lea, _ = site
+    client = client_de(app, lea)
+    fichier = autoriser(client, "zip")["fichier"]
+    corps = {"fichiers": [{"fichier": fichier, "nom_fichier": "a.zip", "plateforme": ["youtube"]}]}
+    assert client.post("/envoi/lancer", json=corps).get_json() == {"ok": True}
+    imp, = simule.base.imports.values()
+    assert imp["plateforme"] == "spotify"   # valeur par défaut : le contenu tranchera à la lecture
+
+
+@pytest.mark.parametrize("extension", ["htm", "exe", "pdf", "", None, "../xlsx", "xlsx/../x"])
 def test_extension_inconnue_refusee(site, sans_ouvrier, extension):
     app, _, _, autorisations, lea, _ = site
     client = client_de(app, lea)

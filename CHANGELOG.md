@@ -1,5 +1,24 @@
 # Journal des changements
 
+## Lot 4b – YouTube et YouTube Music (11/12/2026)
+
+- Import Google Takeout (`app/historique/youtube.py`) : le .zip de Google tel quel, ou `watch-history` seul en .html ou .json. Lecture en continu, jamais le fichier entier en mémoire. Dans le zip, seul l'historique des vidéos regardées est lu (recherches, commentaires, abonnements jamais ouverts). Dates du .html en français et en anglais ; « CET » = UTC+1 toute l'année (vérifié sur le vrai export). Pubs, publications et vidéos supprimées écartées.
+- Plateforme d'un .zip ou d'un .json reconnue au contenu par le serveur, à la lecture (`app/historique/detection.py`) ; le navigateur propose la sienne seulement pour l'affichage.
+- Nouvelle étape d'import « youtube » : infos des vidéos par l'API YouTube Data (`app/historique/youtube_api.py`, clé dans un en-tête, jamais dans l'adresse), table `cache_youtube` de 30 jours (serveur seulement, RLS) ; durée écoutée = plus petit entre la durée de la vidéo et le temps jusqu'à l'entrée suivante (4 min au plus si la durée est inconnue) ; détection musique par couches (`app/historique/youtube_musique.py`) ; vidéos non musicales jamais enregistrées. Quota épuisé ou clé absente : l'import continue sans l'API.
+- Artiste et titre d'une vidéo : chaîne « Topic », ou « Artiste - Titre (Official Video) » découpé, mentions YouTube retirées. Identifiant de la vidéo rattaché au son.
+- Mix (vidéo musicale de plus de 10 min) : dans le temps total et les écoutes, dans aucun top, classement « mix » à part, hors du catalogue.
+- Importer : YouTube et YouTube Music acceptés (.html en plus) ; messages pour un .html trop lourd et un zip Google sans historique.
+- `supabase/migrations/0006_lot4b.sql` : .html accepté dans `exports`, table `cache_youtube`. Ménage horaire du cache YouTube.
+- Détection mesurée sur 200 vidéos étiquetées par Jules (`scripts/etiqueter_youtube.py`, `scripts/mesurer_youtube.py`) : couche 4 réglée (rien sous 1 min, rien pour un titre de format « parlé »). 99 % des vues de musique reconnues, 4 % de vues non musicales gardées.
+- `scripts/mesurer_import.py` : YouTube, et /stats ouverte avec le compte de test connecté. Vrai export de Jules (66 916 entrées) : 306 s au premier import (973 demandes à l'API), 197 s au réimport, 269 Mo de mémoire au plus.
+- Tests : faux export Takeout inventé, en .html et en .json (`tests/donnees/fabriquer_export_youtube.py`, valeurs attendues dans `youtube_test_attendu.md`), `tests/test_lecture_youtube.py` (lecture, API simulée, cache, quota, coupure à chaque étape), fusion Deezer + Spotify + YouTube.
+
+Après relecture :
+- Doublons YouTube et YouTube Music reconnus par plateforme + instant + identifiant de la vidéo, plus par le titre (décidé le 11/12/2026, option B) : un réimport avec puis sans l'API (ou l'inverse) ne compte plus rien deux fois. Règle reportée dans `CLAUDE.md`, `architecture_v2.md` et `cadrage_v2.md`.
+- Une plateforme proposée par le navigateur dans un format inattendu ne fait plus planter le lancement de l'import.
+- Plus aucun fichier de travail oublié quand un import YouTube coupé reprend avec le quota épuisé.
+- Tests de ces trois cas.
+
 ## Lot 4 – Spotify, plusieurs fichiers, fusion (10/12/2026)
 
 Après relecture :

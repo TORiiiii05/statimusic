@@ -22,6 +22,7 @@ instance/
 data.json
 historiques/
 Takeout/
+takeout-*
 Streaming_History*
 StreamingHistory*
 Userdata*
@@ -32,6 +33,7 @@ search-history.*
 # (un vrai export posé dans tests/donnees par erreur reste bloqué)
 !tests/donnees/export_deezer_test.xlsx
 !tests/donnees/export_spotify_test.zip
+!tests/donnees/export_youtube_test.zip
 
 # Éditeur et système
 .vscode/

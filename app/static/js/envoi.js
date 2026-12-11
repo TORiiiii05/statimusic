@@ -18,11 +18,13 @@
     xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     json: 'application/json',
     zip: 'application/zip',
+    html: 'text/html',
   };
+  var CODES = { Deezer: 'deezer', Spotify: 'spotify', YouTube: 'youtube' };
   var TAILLE_MAX = 50 * 1024 * 1024;   // limite du stockage gratuit de Supabase
   var FICHIERS_MAX = 10;
   var REFUS = 'Ce fichier ne correspond pas à un historique d’écoute.';
-  var REFUS_YOUTUBE = 'YouTube et YouTube Music arrivent très bientôt. Retire ce fichier pour l’instant.';
+  var REFUS_GOOGLE_SANS_HISTORIQUE = 'Ce zip de Google ne contient pas ton historique YouTube. Dans Takeout, coche « YouTube et YouTube Music », avec « historique » dedans.';
   var REFUS_SPOTIFY_RAPIDE = 'C’est l’export rapide de Spotify (une seule année). Demande plutôt l’« historique de streaming étendu » : il contient tout, depuis tes débuts.';
 
   var champ = formulaire.fichier;
@@ -41,7 +43,8 @@
 
   function extension(nom) {
     var point = nom.lastIndexOf('.');
-    return point < 0 ? '' : nom.slice(point + 1).toLowerCase();
+    var ext = point < 0 ? '' : nom.slice(point + 1).toLowerCase();
+    return ext === 'htm' ? 'html' : ext;
   }
 
   function lireTexte(morceau) {
@@ -57,16 +60,19 @@
   function detecter(fichier) {
     var ext = extension(fichier.name);
     if (fichier.size > TAILLE_MAX) {
-      return Promise.resolve({ refus: ext === 'zip'
-        ? 'Fichier trop lourd : 50 Mo au plus. Ouvre le zip et dépose plutôt ses fichiers .json : ils passent un par un.'
-        : 'Fichier trop lourd : 50 Mo au plus.' });
+      var conseil = {
+        zip: ' Spotify : ouvre le zip et dépose plutôt ses fichiers .json, ils passent un par un. Google : refais l’export en ne cochant que l’historique YouTube.',
+        html: ' Dépose plutôt le .zip de Google tel quel : il est bien plus léger.',
+      };
+      return Promise.resolve({ refus: 'Fichier trop lourd : 50 Mo au plus.' + (conseil[ext] || '') });
     }
-    if (ext === 'html' || ext === 'htm') return Promise.resolve({ refus: REFUS_YOUTUBE });
+    if (ext === 'html') return Promise.resolve({ plateforme: 'YouTube' });
     if (ext === 'xlsx') return Promise.resolve({ plateforme: 'Deezer' });
     if (ext === 'json') {
       return lireTexte(fichier.slice(0, 64 * 1024)).then(function (debut) {
         if (debut.indexOf('"ms_played"') >= 0) return { plateforme: 'Spotify' };
         if (debut.indexOf('"msPlayed"') >= 0) return { refus: REFUS_SPOTIFY_RAPIDE };
+        if (debut.indexOf('"titleUrl"') >= 0 || debut.indexOf('"header"') >= 0) return { plateforme: 'YouTube' };
         return { refus: REFUS };
       });
     }
@@ -75,6 +81,8 @@
       return lireTexte(fichier.slice(Math.max(0, fichier.size - 256 * 1024))).then(function (fin) {
         if (fin.indexOf('Streaming_History_Audio_') >= 0) return { plateforme: 'Spotify' };
         if (fin.indexOf('StreamingHistory') >= 0) return { refus: REFUS_SPOTIFY_RAPIDE };
+        if (fin.indexOf('watch-history.') >= 0) return { plateforme: 'YouTube' };
+        if (fin.indexOf('Takeout/') >= 0) return { refus: REFUS_GOOGLE_SANS_HISTORIQUE };
         return { refus: REFUS };
       });
     }
@@ -180,7 +188,8 @@
         body: element.fichier,
       }).then(function (reponse) {
         if (!reponse.ok) throw new Error('« ' + element.fichier.name + ' » n’est pas passé. Réessaie dans un instant.');
-        return { fichier: autorisation.fichier, nom_fichier: element.fichier.name };
+        return { fichier: autorisation.fichier, nom_fichier: element.fichier.name,
+                 plateforme: CODES[element.plateforme] };
       });
     });
   }

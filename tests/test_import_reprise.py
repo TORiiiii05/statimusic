@@ -15,12 +15,15 @@ import pytest
 
 from app.historique import parquet, regles
 from app.historique.catalogue import MagasinMemoire
+from app.historique.youtube_api import CacheMemoire, InfosVideo, SourceYouTube
 from app.imports import traitement
 from app.imports.traitement import ESPACE_EXPORTS, ESPACE_HISTORIQUES, traiter_suivants
 
 EXPORT = Path(__file__).parent / "donnees" / "export_deezer_test.xlsx"
 EXPORT_SPOTIFY = Path(__file__).parent / "donnees" / "export_spotify_test.zip"
-EXTENSIONS = {"deezer": ".xlsx", "spotify": ".zip", "youtube": ".html"}
+EXPORT_YOUTUBE = Path(__file__).parent / "donnees" / "export_youtube_test.zip"
+EXPORTS = {"deezer": EXPORT, "spotify": EXPORT_SPOTIFY, "youtube": EXPORT_YOUTUBE}
+EXTENSIONS = {"deezer": ".xlsx", "spotify": ".zip", "youtube": ".zip"}
 EXCEPTIONS = regles.ARTISTES_AVEC_VIRGULE | {"Ciel, Mon Mari"}
 UTILISATEUR = "utilisateur-test"
 DEBUT = datetime(2026, 12, 9, tzinfo=timezone.utc)   # horloge des simulations
@@ -193,19 +196,43 @@ class StockageMemoire:
         return list(entrees.values())
 
 
+class ApiYouTubeSimulee:
+    """L'API YouTube Data, simulée avec les infos du faux export (aucun appel réseau)."""
+
+    disponible = True
+
+    def __init__(self, infos=None, quota_epuise=False):
+        if infos is None:
+            from donnees.fabriquer_export_youtube import INFOS_API
+            infos = INFOS_API
+        self.infos = {i: InfosVideo(*v) for i, v in infos.items()}
+        self.quota_epuise = quota_epuise
+        self.demandes = []
+
+    def paquet(self, ids):
+        from app.historique.youtube_api import QuotaEpuise
+
+        self.demandes.append(list(ids))
+        if self.quota_epuise:
+            raise QuotaEpuise
+        return {i: self.infos.get(i, InfosVideo(duree=None)) for i in ids}
+
+
 class Site:
     """Base, stockage et catalogue d'un site simulé."""
 
-    def __init__(self):
+    def __init__(self, api_youtube=None):
         self.pannes = Pannes()
         self.base = BaseMemoire(self.pannes)
         self.stockage = StockageMemoire(self.pannes)
         self.magasin = MagasinMemoire()
+        self.api_youtube = api_youtube or ApiYouTubeSimulee()
+        self.cache_youtube = CacheMemoire()
 
-    def envoyer(self, contenu=None, plateforme="deezer"):
-        chemin = f"{UTILISATEUR}/envoi-{len(self.base.imports) + 1}{EXTENSIONS[plateforme]}"
+    def envoyer(self, contenu=None, plateforme="deezer", extension=None):
+        chemin = f"{UTILISATEUR}/envoi-{len(self.base.imports) + 1}{extension or EXTENSIONS[plateforme]}"
         if contenu is None:
-            contenu = (EXPORT_SPOTIFY if plateforme == "spotify" else EXPORT).read_bytes()
+            contenu = EXPORTS[plateforme].read_bytes()
         self.stockage.fichiers[(ESPACE_EXPORTS, chemin)] = contenu
         return self.base.creer_import(chemin, plateforme)
 
@@ -213,7 +240,8 @@ class Site:
         """Un démarrage du serveur. Renvoie False si une coupure l'a arrêté."""
         self.pannes.armer(coupure_a)
         try:
-            traiter_suivants(self.base, self.stockage, self.magasin, **REGLAGES)
+            traiter_suivants(self.base, self.stockage, self.magasin, **REGLAGES,
+                             youtube=SourceYouTube(self.cache_youtube, self.api_youtube))
             return True
         except Coupure:
             return False

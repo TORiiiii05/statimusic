@@ -3,7 +3,8 @@
 Un son = titre nettoyé + artiste principal (sa « clé »). L'ISRC et les autres
 identifiants sont rattachés au son ; aucun n'est la clé. Pour chaque écoute :
 1. son déjà connu par son ISRC → ce son ;
-2. sinon, son déjà connu par son identifiant chez la plateforme (son Spotify) → ce son ;
+2. sinon, son déjà connu par son identifiant chez la plateforme (son Spotify, vidéo
+   YouTube) → ce son ;
 3. sinon, son déjà connu par sa clé → ce son ;
 4. sinon, le son est créé dans le catalogue.
 Un même son écouté sur plusieurs plateformes a la même clé : il est le même son.
@@ -54,7 +55,7 @@ class Rattachement:
 
 _COLONNES_SON = ["titre", "artiste", "album", "isrc", "plateforme", "id_plateforme"]
 # Type d'identifiant du catalogue pour la colonne id_plateforme de chaque plateforme.
-TYPE_IDENTIFIANT = {"spotify": "spotify"}
+TYPE_IDENTIFIANT = {"spotify": "spotify", "youtube": "youtube", "youtube_music": "youtube"}
 
 
 def rattacher(historique: pd.DataFrame, magasin: MagasinCatalogue, exceptions=None):

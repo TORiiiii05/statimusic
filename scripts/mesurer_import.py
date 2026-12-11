@@ -1,9 +1,11 @@
-"""Mesures de l'import sur un vrai historique Deezer ou Spotify (lots 2 et 4, développement).
+"""Mesures de l'import sur un vrai historique Deezer, Spotify ou YouTube (lots 2, 4 et 4b, développement).
 
 Lancer depuis la racine du projet, `flask run` arrêté :
     .venv\\Scripts\\python scripts\\mesurer_import.py C:\\statimusic_donnees\\<ton fichier>.xlsx
     .venv\\Scripts\\python scripts\\mesurer_import.py C:\\statimusic_donnees\\my_spotify_data.zip
-La plateforme se déduit de l'extension (.xlsx : Deezer ; .zip ou .json : Spotify), comme sur le site.
+    .venv\\Scripts\\python scripts\\mesurer_import.py C:\\statimusic_donnees\\takeout-xxx.zip
+La plateforme se reconnaît au contenu du fichier, comme sur le site. YouTube : l'API est
+appelée avec YOUTUBE_API_KEY (les infos reçues vont dans le cache de 30 jours).
 
 Ce que fait le script, pour l'utilisateur de test du projet de développement :
 1. vide d'abord ses données (historique, imports, résultats) ;
@@ -34,13 +36,14 @@ sys.path.insert(0, str(RACINE))
 from app import create_app  # noqa: E402
 from app.config import Config  # noqa: E402
 from app.comptes.donnees import vider_utilisateur  # noqa: E402
-from app.envoi import PLATEFORME_PAR_EXTENSION  # noqa: E402
+from app.historique.detection import plateforme_du_fichier  # noqa: E402
+from app.historique.youtube_api import CacheSupabase, ClientYouTube, SourceYouTube  # noqa: E402
 from app.imports.supabase import BaseSupabase, MagasinSupabase, StockageSupabase  # noqa: E402
 from app.imports.traitement import ESPACE_EXPORTS, ETAPES, ErreurImport, Import  # noqa: E402
 from app.supabase_client import client_serveur  # noqa: E402
 
 TYPES = {"xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-         "json": "application/json", "zip": "application/zip"}
+         "json": "application/json", "zip": "application/zip", "html": "text/html"}
 LIMITE_MEMOIRE = 512 * 1024 * 1024
 OUVERTURES_STATS = 6
 
@@ -101,8 +104,8 @@ def envoyer(client, fichier: Path) -> str:
 
 def chronometrer(travail: Import, memoire: Memoire, mesures: dict) -> None:
     """Chaque étape de l'import note sa durée et sa mémoire maximale."""
-    for nom_etape, attribut in zip(ETAPES, ["lecture", "dedoublonnage", "rattachement", "historique",
-                                            "precalcul", "nettoyage"]):
+    for nom_etape, attribut in zip(ETAPES, ["lecture", "tri_youtube", "dedoublonnage", "rattachement",
+                                            "historique", "precalcul", "nettoyage"]):
         etape = getattr(travail, attribut)
 
         def chrono(etape=etape, nom_etape=nom_etape):
@@ -117,6 +120,16 @@ def chronometrer(travail: Import, memoire: Memoire, mesures: dict) -> None:
 def mesurer_stats() -> list[float]:
     app = create_app({"TESTING": True})  # sans l'ouvrier des imports
     client = app.test_client()
+    # /stats demande une connexion depuis le lot 3 : session du compte de test, comme après « Se connecter ».
+    with app.app_context():
+        from app import services
+
+        utilisateur = services.comptes().utilisateur(Config.UTILISATEUR_TEST_ID)
+    if utilisateur is None:
+        raise SystemExit("Échec : le compte de test n'existe pas dans la table utilisateurs.")
+    with client.session_transaction() as session:
+        session["uid"] = Config.UTILISATEUR_TEST_ID
+        session["v"] = utilisateur["version_session"]
     durees = []
     for _ in range(OUVERTURES_STATS):
         debut = time.perf_counter()
@@ -129,7 +142,8 @@ def mesurer_stats() -> list[float]:
 
 def main() -> int:
     parametres = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parametres.add_argument("fichier", type=Path, help="export Deezer (.xlsx) ou Spotify (.zip, .json)")
+    parametres.add_argument("fichier", type=Path,
+                            help="export Deezer (.xlsx), Spotify ou Google Takeout (.zip, .json, .html)")
     options = parametres.parse_args()
 
     if not Config.OUTILS_DEV or not Config.UTILISATEUR_TEST_ID:
@@ -138,10 +152,10 @@ def main() -> int:
     if not options.fichier.is_file():
         print("Échec : fichier introuvable.")
         return 1
-    plateforme = PLATEFORME_PAR_EXTENSION.get(options.fichier.suffix.lower().lstrip("."))
-    if plateforme is None:
-        print("Échec : extension inconnue (.xlsx, .zip ou .json).")
+    if options.fichier.suffix.lower().lstrip(".") not in TYPES:
+        print("Échec : extension inconnue (.xlsx, .zip, .json ou .html).")
         return 1
+    plateforme = plateforme_du_fichier(options.fichier)
     uid = Config.UTILISATEUR_TEST_ID
     client = client_serveur()
     en_cours = (client.table("imports").select("id").in_("statut", ["en_attente", "en_cours"])
@@ -162,7 +176,8 @@ def main() -> int:
     imp = base.prendre_suivant()
     memoire = Memoire()
     depart = memoire.actuelle()
-    travail = Import(imp, base, StockageSupabase(client), MagasinSupabase(client))
+    travail = Import(imp, base, StockageSupabase(client), MagasinSupabase(client),
+                     youtube=SourceYouTube(CacheSupabase(client), ClientYouTube(Config.YOUTUBE_API_KEY)))
     mesures = {}
     chronometrer(travail, memoire, mesures)
     debut = time.perf_counter()
@@ -190,6 +205,13 @@ def main() -> int:
           f"-> {'sous' if pic < LIMITE_MEMOIRE else 'AU-DESSUS de'} la limite de 512 Mo")
 
     av = travail.avancement
+    if "youtube" in av:
+        yt = av["youtube"]
+        print(f"\nYouTube : {yt['entrees']} entrées, {yt['videos']} vidéos, {yt['musique']} écoutes de musique "
+              f"({yt['mix']} mix, {yt['sans_duree']} sans durée), {yt['ignorees']} vidéos écartées")
+        print(f"  couches : {yt['couches']}")
+        print(f"  API : {yt['api_demandees']} vidéos demandées, {yt['api_demandes']} demandes (unités de quota)"
+              f"{', QUOTA ÉPUISÉ' if yt['quota_epuise'] else ''}{', PAS DE CLÉ' if yt['sans_api'] else ''}")
     print(f"\nLignes lues {av['lues']}, gardées {av['gardees']}, doublons retirés {av['doublons']}, "
           f"écoutes valides {av['valides']}, skips {av['skips']}")
     cat = av["catalogue"]

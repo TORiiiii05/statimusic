@@ -8,9 +8,13 @@ durée de l'autorisation à 2 heures. La clé secrète et le jeton de connexion 
 quittent jamais le serveur. Seul un fichier autorisé dans cette session peut être importé.
 
 Plusieurs fichiers à la fois (lot 4) : une autorisation par fichier, 10 au plus par envoi,
-puis un import par fichier, traités l'un après l'autre. La plateforme est déduite par le
-serveur de l'extension autorisée, jamais de ce que dit le navigateur ; le lecteur de la
-plateforme revérifie ensuite le contenu (un faux fichier finit en erreur, avec un message).
+puis un import par fichier, traités l'un après l'autre.
+
+Plateforme (lot 4b) : un .zip ou un .json peut venir de Spotify ou de Google Takeout. Le
+navigateur propose la plateforme qu'il a devinée, seulement pour l'affichage dans Mes
+imports pendant l'attente, et seulement parmi celles possibles pour l'extension. C'est le
+serveur qui tranche à la lecture, d'après le contenu (app/historique/detection.py), puis
+le lecteur de la plateforme revérifie tout (un faux fichier finit en erreur, avec un message).
 """
 
 import uuid
@@ -19,7 +23,7 @@ from flask import Blueprint, abort, current_app, jsonify, render_template, reque
 
 from app import services
 from app.comptes.session import connexion_requise, limiteur, uid
-from app.historique import deezer, regles, spotify
+from app.historique import deezer, regles, spotify, youtube
 from app.imports.traitement import ESPACE_EXPORTS, ETAPES
 from app.stats.formats import nombre
 
@@ -29,11 +33,15 @@ envoi = Blueprint("envoi", __name__)
 ARTISTES_FAUX_EXPORT = ["Ciel, Mon Mari"]
 NOM_FICHIER_MAX = 200
 FICHIERS_MAX = 10   # par envoi
-# Extension autorisée → plateforme. YouTube (.html, .json de Google Takeout) : lot 4b.
-PLATEFORME_PAR_EXTENSION = {"xlsx": deezer.PLATEFORME, "zip": spotify.PLATEFORME, "json": spotify.PLATEFORME}
+# Extension autorisée → plateforme notée par défaut, et celles possibles (corrigée à la lecture).
+PLATEFORME_PAR_EXTENSION = {"xlsx": deezer.PLATEFORME, "zip": spotify.PLATEFORME, "json": spotify.PLATEFORME,
+                            "html": youtube.PLATEFORME}
+PLATEFORMES_POSSIBLES = {"zip": {spotify.PLATEFORME, youtube.PLATEFORME},
+                         "json": {spotify.PLATEFORME, youtube.PLATEFORME}}
 
 TEXTES_ETAPES = {
     "lecture": "Lecture du fichier",
+    "youtube": "Tri entre musique et vidéos de chats",
     "dedoublonnage": "Chasse aux doublons",
     "catalogue": "Reconnaissance des sons",
     "historique": "Rangement de ton historique",
@@ -92,6 +100,13 @@ def etat_import(imp: dict) -> dict:
     return {"statut": imp["statut"], "texte": texte, "part": part, "erreur": imp.get("erreur")}
 
 
+def plateforme_notee(extension: str, devinee) -> str:
+    """Plateforme notée à la création de l'import (corrigée à la lecture si besoin)."""
+    if isinstance(devinee, str) and devinee in PLATEFORMES_POSSIBLES.get(extension, ()):
+        return devinee
+    return PLATEFORME_PAR_EXTENSION[extension]
+
+
 @envoi.route("/importer")
 @connexion_requise
 def importer():
@@ -141,16 +156,17 @@ def lancer():
     for element in fichiers:
         fichier = element.get("fichier") if isinstance(element, dict) else None
         # Seul un fichier autorisé dans cette session, et une seule fois.
-        if not isinstance(fichier, str) or fichier not in autorises or fichier in (f for f, _ in choisis):
+        if not isinstance(fichier, str) or fichier not in autorises or fichier in (f for f, _, _ in choisis):
             abort(400)
-        choisis.append((fichier, str(element.get("nom_fichier") or "")[:NOM_FICHIER_MAX] or None))
-    session["envoi_fichiers"] = [f for f in autorises if f not in {f for f, _ in choisis}]
+        choisis.append((fichier, str(element.get("nom_fichier") or "")[:NOM_FICHIER_MAX] or None,
+                        element.get("plateforme")))
+    session["envoi_fichiers"] = [f for f in autorises if f not in {f for f, _, _ in choisis}]
     if donnees.get("faux_export") and current_app.config.get("OUTILS_DEV"):
         preparer_faux_export(services.magasin())
     base = services.base()
     ids = []
-    for fichier, nom in choisis:
-        plateforme = PLATEFORME_PAR_EXTENSION[fichier.rsplit(".", 1)[1]]
+    for fichier, nom, devinee in choisis:
+        plateforme = plateforme_notee(fichier.rsplit(".", 1)[1], devinee)
         ids.append(base.ajouter_import(uid(), plateforme, f"{uid()}/{fichier}", nom)["id"])
     session["envoi_imports"] = ids
     from app.imports import ouvrier
