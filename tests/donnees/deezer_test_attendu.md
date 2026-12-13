@@ -133,3 +133,45 @@ Sons : aucun (Néons a 11 lancements et aucun skip ; les autres sons ont moins d
 ### Course des artistes
 
 213 jours, donc par semaine (du lundi au dimanche) : 32 semaines, la première commençant au premier jour écouté (samedi 29/03/2025), puis du lundi 31/03/2025 au lundi 27/10/2025. Artistes passés dans le top 7 à un moment (top du moment, design_v2.md), rangés selon leur place finale : Lune Rousse, Kalo, Mira Sol, Ciel, Mon Mari, DJ Opale. Cumul de Lune Rousse : 709 s, 919 s… 4 429 s ; de Kalo : 45 s, 455 s… 2 565 s.
+
+## Lot 5c : pages détail
+
+Valeurs vérifiées par tests/test_details.py. Les tops d'une page détail reprennent les lignes du classement complet (temps, écoutes), renumérotées à partir de 1.
+
+### Lune Rousse (artiste)
+
+- #1 de tes artistes, 4 429 s, 19 écoutes.
+- Découverte : 29/03/2025 00:10 (Paris) avec Néons.
+- Top titres : Néons 2 580 s, Marée 1 229 s, Néons (Live) 620 s.
+- Albums (artiste principale) : Ville Basse 2 909 s, Live à la Cigale 620 s, Ville Basse (Deluxe) 480 s, Néons - Single 420 s.
+- Courbe : par semaine, 32 semaines (comme la course), première semaine 709 s, total 4 429 s.
+- Mai 2025 seulement : #1, 980 s, courbe par jour (31 jours), découverte inchangée (29/03/2025). Ciel, Mon Mari n'a rien en mai : pas de fiche.
+
+### Kalo et Mira Sol (featurings)
+
+- Kalo : découvert le 30/03/2025 03:00 avec Feu de camp (le skip n°3 du 29/03 ne compte pas). Titres : Feu de camp 1 360 s, Escale 780 s, Feu de camp - Remix 425 s.
+- Mira Sol, créditée sur Feu de camp et le remix : Feu de camp 1 360 s, Sans titre 465 s, Feu de camp - Remix 425 s. Albums : Démos seulement (les autres ont Kalo pour artiste principal).
+
+### Ville Basse (album)
+
+- #1 de tes albums, #1 des albums de Lune Rousse, 2 909 s, 13 écoutes.
+- Titres : Néons 1 680 s (7 × 240 s, seulement les écoutes sur cet album), Marée 1 229 s.
+- Ville Basse (Deluxe) : #5 de tes albums, #3 des albums de Lune Rousse.
+
+### Feu de camp (son)
+
+- #2 de tes sons, #1 des sons de Kalo, 1 360 s, 7 écoutes ; artistes Kalo et Mira Sol ; album Braises.
+- Escale : #5 de tes sons, #2 des sons de Kalo.
+
+### Recommandations « À la même période »
+
+Calculées sur un petit historique inventé (tests/test_details.py, `histoire`), plus lisible que l'export : A écouté les jours 1 à 3 ; B seulement ces jours-là ; C tous les jours (1 à 10) ; D le jour 3 puis du 4 au 9 ; E un seul jour avec A. 100 s par écoute.
+
+| Artiste | Ces jours-là (sans A) | En tout (sans A) | Part ces jours-là | Part habituelle | Proposé ? |
+|---|---|---|---|---|---|
+| B | 300 s | 300 s | 37,5 % | 14,3 % | oui |
+| C | 300 s | 1 000 s | 37,5 % | 47,6 % | non (pas plus que d'habitude) |
+| D | 100 s | 700 s | 12,5 % | 33,3 % | non |
+| E | 100 s | 100 s | 12,5 % | 4,8 % | non (un seul jour en commun) |
+
+Totaux : 800 s ces jours-là, 2 100 s en tout. Sur la page d'un son, ses artistes et leurs autres sons ne sont jamais proposés.

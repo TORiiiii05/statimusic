@@ -1,5 +1,10 @@
 # Journal des changements
 
+## Lot 5c – Stats complètes : recherche et pages détail (en cours)
+
+- Étape 1 : calcul des pages détail artiste, album et son (`app/stats/details.py`). Rang (et rang parmi les sons ou albums de l'artiste), temps et écoutes, découverte sur tout l'historique, top titres et albums, titres d'un album, courbe au fil du temps (jours, semaines ou mois), temps d'écoute par plateforme, recommandations « À la même période ». Les recommandations portent sur le même jour et suivent la période choisie (décidé le 13/12/2026). Elles excluent l'élément, ses artistes et leurs sons et albums. Il faut au moins 2 jours en commun.
+- Tests : `tests/test_details.py`, valeurs attendues dans `tests/donnees/deezer_test_attendu.md` (section « Lot 5c »).
+
 ## Lot 5b – Stats complètes : filtres (13/12/2026)
 
 - Page Paramètres › Filtres (`/parametres/filtres`, maquette « Filtres ») : période (tout l'historique, 30 derniers jours, cette année, l'année dernière, dates choisies), unité (temps d'écoute ou nombre d'écoutes), plateformes (seulement celles importées, au moins une). Filtres rangés sur le compte, jamais dans l'adresse des pages.
