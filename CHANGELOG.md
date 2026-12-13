@@ -22,6 +22,9 @@ Après les premiers retours de Jules (13/12/2026) :
 - Plus skippés : les sons de moins de 30 s (intros, interludes) n'y comptent plus, ni pour leurs artistes.
 - Mémoire du précalcul divisée par deux (clés partagées, featurings séparés sur les seules colonnes utiles) : +98 Mo au lieu de +188 Mo sur un gros historique inventé.
 
+Après relecture :
+- Test « aucun script dans les pages » : accepte seulement les blocs de données JSON (jamais exécutés), refuse toujours tout vrai script.
+
 ## Lot 4b – YouTube et YouTube Music (11/12/2026)
 
 - Import Google Takeout (`app/historique/youtube.py`) : le .zip de Google tel quel, ou `watch-history` seul en .html ou .json. Lecture en continu, jamais le fichier entier en mémoire. Dans le zip, seul l'historique des vidéos regardées est lu (recherches, commentaires, abonnements jamais ouverts). Dates du .html en français et en anglais ; « CET » = UTC+1 toute l'année (vérifié sur le vrai export). Pubs, publications et vidéos supprimées écartées.
