@@ -139,6 +139,37 @@
 </svg>
 {%- endmacro %}
 
-{% macro rappel_filtres() -%}
-<p class="rappel-filtres">{{ icone('filtres', 'rappel-filtres__icone') }}<span>Tout l'historique – en heures – toutes plateformes</span></p>
+{# Rappel des filtres actifs : ouvre la page Filtres #}
+{% macro rappel_filtres(texte) -%}
+<a class="rappel-filtres" href="{{ url_for('parametres.filtres') }}">{{ icone('filtres', 'rappel-filtres__icone') }}<span>{{ texte }}</span></a>
+{%- endmacro %}
+
+{# Nouveau filtre en cours de calcul : logo qui tourne, puis la page se recharge (js/attente.js,
+   chargé par la page).
+   Après un échec : un message et « Réessayer ». #}
+{% macro attente_filtre(etat) -%}
+{% if etat == 'erreur' %}
+  <div class="vide" role="alert">
+    {% with classe_logo = 'vide__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
+    <h2 class="vide__titre">Ça a calé</h2>
+    <p class="vide__texte">Le calcul de tes stats s'est pris les pieds dans le tapis.</p>
+    <a class="bouton bouton--secondaire" href="?relancer=1">Réessayer</a>
+  </div>
+{% else %}
+  <div class="vide attente" data-attente="{{ url_for('pages.etat_filtre') }}" role="status">
+    {% with classe_logo = 'attente__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
+    <h2 class="vide__titre">On recompte tout ça…</h2>
+    <p class="vide__texte">Quelques secondes, le temps de refaire les maths.</p>
+  </div>
+{% endif %}
+{%- endmacro %}
+
+{# Filtre sans aucune écoute (maquette « État vide ») #}
+{% macro vide_filtre() -%}
+<div class="vide">
+  {% with classe_logo = 'vide__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
+  <h2 class="vide__titre">Ay caramba</h2>
+  <p class="vide__texte">Pas assez de données sur la période. Élargis-la pour voir tes stats.</p>
+  <a class="bouton bouton--secondaire" href="{{ url_for('parametres.filtres') }}">Changer les filtres</a>
+</div>
 {%- endmacro %}

@@ -43,6 +43,8 @@
   margin: 0 0 var(--e-3);
 }
 .rappel-filtres__icone { width: 16px; height: 16px; }
+a.rappel-filtres { width: fit-content; text-decoration: none; }
+a.rappel-filtres:hover { color: var(--texte); }
 
 /* Titre de section avec « Tout voir » ou une bascule à droite */
 .titre-ligne {
@@ -454,6 +456,18 @@ a:hover .graphique__axe { fill: var(--rose); }
   margin: var(--e-3) 0 var(--e-2);
 }
 .vide__texte { margin: 0 0 var(--e-5); }
+
+/* Nouveau filtre en cours de calcul : le logo tourne sans fin (maquettes du son roulette) */
+@keyframes tourne { to { transform: rotate(360deg); } }
+.attente__logo {
+  width: 104px;
+  height: 104px;
+  isolation: isolate;
+  animation: tourne 3s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .attente__logo { animation: none; }
+}
 
 /* Ordinateur : grille de 1 120 px ; chiffres sur une ligne, trois podiums côte à côte,
    graphiques deux par deux, skips et mix sur une ligne, récap en pleine largeur.

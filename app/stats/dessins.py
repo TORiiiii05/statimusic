@@ -3,15 +3,22 @@
 Les pages s'affichent tout de suite, graphiques compris ; un peu de JavaScript
 (static/js/stats.js) ajoute seulement les interactions et les animations.
 Proportions et couleurs : maquettes de design_v2.md (« Stats générales »).
+
+Unité (filtre du lot 5b) : « temps » (temps d'écoute, par défaut) ou « ecoutes »
+(nombre d'écoutes valides). Elle change les valeurs dessinées et leurs libellés.
 """
 
 import math
 
 from app.stats import formats
 
+TEMPS, ECOUTES = "temps", "ecoutes"
+
 # Pas possibles des graduations, en secondes (1 min … 5 000 h).
 _PAS = [60, 120, 300, 600, 900, 1200, 1800, 3600, 7200, 3 * 3600, 5 * 3600, 10 * 3600, 20 * 3600, 30 * 3600,
         50 * 3600, 100 * 3600, 200 * 3600, 300 * 3600, 500 * 3600, 1000 * 3600, 2000 * 3600, 5000 * 3600]
+_PAS_ECOUTES = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000,
+                500000, 1000000]
 ANNEES_VISIBLES = 5   # bascule Années / Mois : 5 dernières années, 5 derniers mois (prototype validé)
 MOIS_VISIBLES = 5
 MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
@@ -23,11 +30,23 @@ DEGRADE_HORLOGE = ["#2F5BEA", "#405EE6", "#5160E0", "#6463D9", "#7865D1", "#8D66
                    "#CA62AA", "#DB5EA1", "#F0609B", "#FC669B", "#FF6FA0"]
 
 
-def graduations(maximum: float, lignes: int = 3) -> tuple[float, list[tuple[float, str]]]:
+def champ(unite: str) -> str:
+    """Colonne des valeurs dans les blocs précalculés."""
+    return "ecoutes" if unite == ECOUTES else "secondes"
+
+
+def quantite(valeur: float, unite: str = TEMPS) -> str:
+    """« 3 h 25 » ou « 214 écoutes »."""
+    return formats.ecoutes(valeur) if unite == ECOUTES else formats.duree(valeur)
+
+
+def graduations(maximum: float, lignes: int = 3, unite: str = TEMPS) -> tuple[float, list[tuple[float, str]]]:
     """Haut de l'échelle et graduations (valeur, libellé), au plus `lignes` traits."""
-    pas = next((p for p in _PAS if p * lignes >= maximum), _PAS[-1])
+    liste = _PAS_ECOUTES if unite == ECOUTES else _PAS
+    pas = next((p for p in liste if p * lignes >= maximum), liste[-1])
     nombre = max(1, math.ceil(maximum / pas))
-    return pas * nombre, [(pas * i, formats.duree(pas * i)) for i in range(1, nombre + 1)]
+    libelle = formats.nombre if unite == ECOUTES else formats.duree
+    return pas * nombre, [(pas * i, libelle(pas * i)) for i in range(1, nombre + 1)]
 
 
 # --- Écoute au fil du temps ---------------------------------------------------------
@@ -45,15 +64,16 @@ def _echelles(*series: list[int]) -> list[float]:
     return [(sum(s) / len(s)) / commun if s and max(s) > 0 else 1 for s in series]
 
 
-def _barres(valeurs: list[tuple[str, str, str, int]], lien, echelle: float | None = None) -> dict:
+def _barres(valeurs: list[tuple[str, str, str, int]], lien, echelle: float | None = None,
+            unite: str = TEMPS) -> dict:
     """Barres pleines, toutes bleues (décidé le 13/12/2026 : aucune mise en avant). valeurs : (clé, libellé, 2e ligne, secondes).
     `echelle` : secondes en haut du dessin (par défaut, la plus haute barre arrondie)."""
     largeur, gauche, base, haut = 350, 52, BARRES_BASE, BARRES_HAUT
     maximum = max((v[3] for v in valeurs), default=0) or 1
     if echelle is None:
-        echelle, traits = graduations(maximum)
+        echelle, traits = graduations(maximum, unite=unite)
     else:
-        _, traits = graduations(echelle)
+        _, traits = graduations(echelle, unite=unite)
         traits = [(v, t) for v, t in traits if v <= echelle * 1.001]
     pas = (largeur - gauche) / max(len(valeurs), 1)
     epaisseur = min(58, pas * 0.64)
@@ -65,18 +85,18 @@ def _barres(valeurs: list[tuple[str, str, str, int]], lien, echelle: float | Non
             "x": round(x, 1), "y": round(base - hauteur, 1), "largeur": round(epaisseur, 1),
             "hauteur": round(hauteur, 1), "centre": round(x + epaisseur / 2, 1),
             "libelle": libelle, "ligne2": ligne2, "lien": lien(cle),
-            "texte": f"{libelle} {ligne2}".strip() + f" : {formats.duree(secondes)}",
+            "texte": f"{libelle} {ligne2}".strip() + f" : {quantite(secondes, unite)}",
         })
     return {"barres": barres, "traits": [{"y": round(base - (base - haut) * v / echelle, 1), "libelle": t}
                                          for v, t in traits],
             "gauche": gauche, "base": base, "largeur": largeur}
 
 
-def evolution(lignes: list[dict], lien, libelle_periode) -> dict:
+def evolution(lignes: list[dict], lien, libelle_periode, unite: str = TEMPS) -> dict:
     """Barres par année (5 dernières) et par mois (5 derniers, mois sans écoute compris)."""
     par_mois = {}
     for ligne in lignes:
-        par_mois[ligne["mois"]] = par_mois.get(ligne["mois"], 0) + ligne["secondes"]
+        par_mois[ligne["mois"]] = par_mois.get(ligne["mois"], 0) + ligne[champ(unite)]
     par_annee = {}
     for mois, secondes in par_mois.items():
         par_annee[mois[:4]] = par_annee.get(mois[:4], 0) + secondes
@@ -94,8 +114,8 @@ def evolution(lignes: list[dict], lien, libelle_periode) -> dict:
     echelle_annees, echelle_mois = _echelles([v[3] for v in valeurs_annees], [v[3] for v in valeurs_mois])
     # Un mois sans écoute n'a pas de récap : sa barre (vide) ne mène nulle part.
     return {
-        "annees": _barres(valeurs_annees, lien, echelle_annees),
-        "mois": _barres(valeurs_mois, lambda c: lien(c) if par_mois.get(c) else None, echelle_mois),
+        "annees": _barres(valeurs_annees, lien, echelle_annees, unite),
+        "mois": _barres(valeurs_mois, lambda c: lien(c) if par_mois.get(c) else None, echelle_mois, unite),
     }
 
 
@@ -159,16 +179,17 @@ def _mois_entre(premier: str, dernier: str) -> list[str]:
     return liste
 
 
-def plateformes(lignes: list[dict], noms: dict[str, str]) -> dict:
+def plateformes(lignes: list[dict], noms: dict[str, str], unite: str = TEMPS) -> dict:
     """Aires empilées mois par mois, la plateforme la plus écoutée en bas, avec une échelle
     en heures à gauche et les mois ou les années dessous."""
     largeur, gauche, droite, base, haut = 350, 52, 340, 150, 20
     totaux, par_mois = {}, {}
     for ligne in lignes:
         p = ligne["plateforme"] or "autre"
-        totaux[p] = totaux.get(p, 0) + ligne["secondes"]
+        valeur = ligne[champ(unite)]
+        totaux[p] = totaux.get(p, 0) + valeur
         par_mois.setdefault(ligne["mois"], {})
-        par_mois[ligne["mois"]][p] = par_mois[ligne["mois"]].get(p, 0) + ligne["secondes"]
+        par_mois[ligne["mois"]][p] = par_mois[ligne["mois"]].get(p, 0) + valeur
     ordre = sorted(totaux, key=lambda p: (-totaux[p], p))
     mois = _mois_entre(min(par_mois), max(par_mois))
     seul = len(mois) == 1
@@ -176,7 +197,7 @@ def plateformes(lignes: list[dict], noms: dict[str, str]) -> dict:
         mois = mois * 2   # un seul mois : une bande sur toute la largeur
     xs = [round(gauche + (droite - gauche) * i / (len(mois) - 1), 1) for i in range(len(mois))]
     piles = [sum(par_mois.get(m, {}).values()) for m in mois]
-    echelle, traits = graduations(max(piles) or 1)
+    echelle, traits = graduations(max(piles) or 1, unite=unite)
 
     def y(valeur):
         return round(base - (base - haut) * valeur / echelle, 1)
@@ -254,7 +275,7 @@ def _segments(tops: list[list[int]], couleurs: list[dict[int, str]], j: int) -> 
     return segments
 
 
-def course(bloc: dict) -> dict:
+def course(bloc: dict, unite: str = TEMPS) -> dict:
     """Courbes du top du moment pour 3, 5 et 7 artistes ; la photo de chaque artiste suit
     le bout de sa courbe tant qu'il est dans le top."""
     largeur, hauteur, gauche, droite, base, haut = 350, 200, 10, 300, 176, 20
@@ -289,10 +310,10 @@ def course(bloc: dict) -> dict:
         vues[nombre] = {
             "nombre": nombre, "lignes": lignes,
             "legende": [{"nom": artistes[j]["nom"], "couleur": couleurs[-1][j],
-                         "duree": formats.duree(artistes[j]["cumul"][-1])} for j in finale],
+                         "duree": quantite(artistes[j]["cumul"][-1], unite)} for j in finale],
         }
         # Légende de chaque pas, pour qu'elle suive l'animation : [artiste, couleur, durée] dans l'ordre du top.
-        etapes[str(nombre)] = [[[j, couleurs[i][j], formats.duree(artistes[j]["cumul"][i])] for j in top]
+        etapes[str(nombre)] = [[[j, couleurs[i][j], quantite(artistes[j]["cumul"][i], unite)] for j in top]
                                for i, top in enumerate(tops)]
 
     liste_photos = []
@@ -355,8 +376,8 @@ def part_horloge(heure: int, debut: float | None = None, fin: float | None = Non
             f"L{point(RAYON_INTERIEUR, fin)} A{RAYON_INTERIEUR},{RAYON_INTERIEUR} 0 0 0 {point(RAYON_INTERIEUR, debut)} Z")
 
 
-def horloge(heures: list[dict]) -> dict | None:
-    secondes = [h["secondes"] for h in sorted(heures, key=lambda h: h["heure"])]
+def horloge(heures: list[dict], unite: str = TEMPS) -> dict | None:
+    secondes = [h[champ(unite)] for h in sorted(heures, key=lambda h: h["heure"])]
     total, maximum = sum(secondes), max(secondes, default=0)
     if not total:
         return None

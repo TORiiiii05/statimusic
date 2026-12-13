@@ -1,0 +1,69 @@
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton, erreur_generale, barre_retour %}
+
+{% block titre %}Filtres – Statimusic{% endblock %}
+
+{# Maquette « Filtres » (design_v2.md) : période en boutons radio ronds, unité en deux
+   segments, plateformes en cases carrées, « Appliquer » fixé en bas. #}
+{% block contenu %}
+  {{ barre_retour(url_for('pages.stats'), 'Stats') }}
+  <h1 class="titre-page">Filtres</h1>
+  <p class="mention">Ils s'appliquent à tout le site.</p>
+  {{ erreur_generale(erreur) }}
+
+  <form class="filtres" method="post" action="{{ url_for('parametres.filtres') }}">
+    {{ jeton() }}
+
+    <fieldset class="filtres__section">
+      <legend class="reglages__titre">Période</legend>
+      <div class="filtres__liste">
+        {% for code, libelle in periodes.items() %}
+          <label class="filtres__ligne">
+            <input class="filtres__radio" type="radio" name="periode" value="{{ code }}"
+                   {% if valeurs.periode == code %}checked{% endif %}>
+            <span>{{ libelle }}</span>
+          </label>
+          {% if code == 'dates' %}
+            {# Visibles seulement quand « Choisir des dates… » est coché (CSS) #}
+            <div class="filtres__dates">
+              <label class="champ__libelle" for="champ-debut">Du</label>
+              <input class="champ__saisie" id="champ-debut" type="date" name="debut" value="{{ valeurs.debut }}" min="{{ premier_jour }}" max="{{ aujourdhui }}">
+              <label class="champ__libelle" for="champ-fin">Au</label>
+              <input class="champ__saisie" id="champ-fin" type="date" name="fin" value="{{ valeurs.fin }}" min="{{ premier_jour }}" max="{{ aujourdhui }}">
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="filtres__section">
+      <legend class="reglages__titre">Unité</legend>
+      <div class="segments">
+        {% for code, libelle in unites.items() %}
+          <label class="segments__choix">
+            <input type="radio" name="unite" value="{{ code }}" {% if valeurs.unite == code %}checked{% endif %}>
+            <span>{{ libelle }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    {% if plateformes %}
+      <fieldset class="filtres__section">
+        <legend class="reglages__titre">Plateformes</legend>
+        <div class="filtres__liste">
+          {% for code, nom in plateformes %}
+            <label class="filtres__ligne">
+              <input class="filtres__case" type="checkbox" name="plateformes" value="{{ code }}"{% if code in valeurs.plateformes %} checked{% endif %}>
+              <span>{{ nom }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+    {% endif %}
+
+    <div class="filtres__appliquer">
+      <button class="bouton bouton--principal" type="submit">Appliquer</button>
+    </div>
+  </form>
+{% endblock %}

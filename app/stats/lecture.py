@@ -6,13 +6,16 @@ Les pages lisent seulement ce qu'elles montrent, puis les pochettes du catalogue
 (Cover Art Archive) ; les autres images sont demandées par le navigateur à /images.
 
 Les résultats viennent d'une « source » : Supabase sur le site, une source
-simulée dans les tests (aucune connexion à Supabase).
+simulée dans les tests (aucune connexion à Supabase). Avec un filtre (lot 5b), la
+source est SourceFiltree : les résultats du filtre, gardés dans le cache des filtres.
+L'unité (« temps » ou « ecoutes ») change les valeurs affichées.
 """
 
 from dataclasses import dataclass, field
 from typing import Protocol
 
 from app.stats import dessins, formats
+from app.stats.dessins import ECOUTES, TEMPS
 
 TAILLE_PODIUM = 3
 TAILLE_TOP = 50          # Top complet : « Les 50 premiers »
@@ -109,6 +112,7 @@ class Recaps:
 class PageStats:
     chiffres: list[Chiffre]
     podiums: list[Podium]
+    unite: str = TEMPS
     evolution: dict | None = None
     course: dict | None = None
     plateformes: dict | None = None
@@ -157,7 +161,15 @@ def pourcentage(part: float) -> str:
     return f"{int(part * 100 + 0.5)}{formats.ESPACE}%"
 
 
-def _chiffres(resume: dict) -> list[Chiffre]:
+def _chiffres(resume: dict, unite: str = TEMPS) -> list[Chiffre]:
+    if unite == ECOUTES:
+        jours = resume.get("jours") or (resume["secondes"] / resume["secondes_par_jour"]
+                                        if resume.get("secondes_par_jour") else 1)
+        return [
+            Chiffre(formats.nombre(resume["nb_ecoutes"]), "écoutes"),
+            Chiffre(formats.moyenne(resume["nb_ecoutes"] / jours), "par jour"),
+            Chiffre(formats.nombre(resume["nb_artistes"]), "artistes"),
+        ]
     return [
         Chiffre(formats.duree(resume["secondes"]), "temps total"),
         Chiffre(formats.duree(resume["secondes_par_jour"]), "par jour"),
@@ -182,8 +194,14 @@ def _images(source: SourceStats, categorie: str, lignes: list[dict]) -> dict[int
     return source.images(table, colonne, ids) if ids and colonne else {}
 
 
+def _quantite(ligne: dict, unite: str) -> str:
+    if unite == ECOUTES and "ecoutes" in ligne:
+        return formats.ecoutes(ligne["ecoutes"])
+    return formats.duree(ligne["secondes"]) if "secondes" in ligne else ""
+
+
 def elements(source: SourceStats, categorie: str, lignes: list[dict], note=None, valeur=None,
-             compte=None) -> list[Element]:
+             compte=None, unite: str = TEMPS) -> list[Element]:
     """Lignes de classement → éléments affichables, avec leur image ou leur emplacement gris."""
     images = _images(source, categorie, lignes)
     resultat = []
@@ -193,7 +211,7 @@ def elements(source: SourceStats, categorie: str, lignes: list[dict], note=None,
         resultat.append(Element(
             rang=ligne.get("rang", numero),
             nom=ligne["nom"],
-            duree=formats.duree(ligne["secondes"]) if "secondes" in ligne else "",
+            duree=_quantite(ligne, unite),
             artiste=_artiste(categorie, ligne),
             image=images.get(ident),
             element=demande,
@@ -204,17 +222,17 @@ def elements(source: SourceStats, categorie: str, lignes: list[dict], note=None,
     return resultat
 
 
-def _podium(source, categorie, lignes, lien=None, titre=None) -> Podium | None:
+def _podium(source, categorie, lignes, lien=None, titre=None, unite=TEMPS) -> Podium | None:
     haut = sorted(lignes, key=lambda l: l["rang"])[:TAILLE_PODIUM]
     if not haut:
         return None
     titre_podium, _, _, _, forme = CATEGORIES[categorie]
-    return Podium(titre or titre_podium, forme, elements(source, categorie, haut), lien)
+    return Podium(titre or titre_podium, forme, elements(source, categorie, haut, unite=unite), lien)
 
 
 # --- Page Stats générales ----------------------------------------------------------
 
-def lire(source: SourceStats, utilisateur_id: str | None, liens=None) -> PageStats | None:
+def lire(source: SourceStats, utilisateur_id: str | None, liens=None, unite: str = TEMPS) -> PageStats | None:
     """Ce qu'affiche la page Stats. None : aucune écoute (état vide).
 
     `liens` : fonction (nom, **valeurs) → adresse, pour ne pas dépendre de Flask ici.
@@ -230,22 +248,24 @@ def lire(source: SourceStats, utilisateur_id: str | None, liens=None) -> PageSta
     podiums = []
     for categorie in ("artiste", "son", "album"):
         podium = _podium(source, categorie, [l for l in lignes if l["categorie"] == categorie],
-                         lien=liens("top", categorie=SINGULIERS[categorie]))
+                         lien=liens("top", categorie=SINGULIERS[categorie]), unite=unite)
         if podium:
             podiums.append(podium)
-    page = PageStats(_chiffres(resume), podiums)
-    page.mix = _podium(source, "mix", [l for l in lignes if l["categorie"] == "mix"], lien=liens("mix"))
+    page = PageStats(_chiffres(resume, unite), podiums, unite)
+    page.mix = _podium(source, "mix", [l for l in lignes if l["categorie"] == "mix"], lien=liens("mix"),
+                       unite=unite)
 
     blocs = source.blocs(utilisateur_id, BLOCS_STATS)
     if "evolution" in blocs:
         lignes_evolution = blocs["evolution"]["lignes"]
-        page.evolution = dessins.evolution(lignes_evolution, lambda cle: liens("recap", periode=cle),
-                                           libelle_periode)
-        page.plateformes = dessins.plateformes(lignes_evolution, PLATEFORMES)
+        if lignes_evolution:
+            page.evolution = dessins.evolution(lignes_evolution, lambda cle: liens("recap", periode=cle),
+                                               libelle_periode, unite)
+            page.plateformes = dessins.plateformes(lignes_evolution, PLATEFORMES, unite)
     if "horloge" in blocs:
-        page.horloge = dessins.horloge(blocs["horloge"]["heures"])
+        page.horloge = dessins.horloge(blocs["horloge"]["heures"], unite)
     if "course" in blocs:
-        page.course = course(source, blocs["course"])
+        page.course = course(source, blocs["course"], unite)
     if "skips" in blocs:
         skips = blocs["skips"]
         page.skips_artistes = _skips(source, "artiste", skips["artistes"][:TAILLE_SKIPS_STATS])
@@ -265,11 +285,11 @@ def _skips(source, categorie, lignes) -> list[Element]:
                     compte=lambda l: f"{formats.nombre(l['skips'])}/{formats.nombre(l['lancements'])}")
 
 
-def course(source: SourceStats, bloc: dict) -> dict | None:
+def course(source: SourceStats, bloc: dict, unite: str = TEMPS) -> dict | None:
     """Course des artistes : courbes du top du moment, et photos au bout des courbes."""
     if not bloc.get("artistes"):
         return None
-    dessin = dessins.course(bloc)
+    dessin = dessins.course(bloc, unite)
     photos = elements(source, "artiste", [p["artiste"] for p in dessin["photos"]])
     for p, photo in zip(dessin["photos"], photos):
         p["photo"] = photo
@@ -278,16 +298,17 @@ def course(source: SourceStats, bloc: dict) -> dict | None:
 
 # --- Top complet, mix, skips ------------------------------------------------------
 
-def lire_top(source: SourceStats, utilisateur_id: str, categorie: str, liens) -> PageTop:
+def lire_top(source: SourceStats, utilisateur_id: str, categorie: str, liens, unite: str = TEMPS) -> PageTop:
     lignes = source.classement(utilisateur_id, categorie, TAILLE_TOP)
     onglets = [(CATEGORIES[c][1], liens("top", categorie=SINGULIERS[c]), c == categorie)
                for c in ("artiste", "son", "album")]
-    return PageTop("Top complet", onglets, CATEGORIES[categorie][4], elements(source, categorie, lignes))
+    return PageTop("Top complet", onglets, CATEGORIES[categorie][4],
+                   elements(source, categorie, lignes, unite=unite))
 
 
-def lire_mix(source: SourceStats, utilisateur_id: str) -> PageTop:
+def lire_mix(source: SourceStats, utilisateur_id: str, unite: str = TEMPS) -> PageTop:
     lignes = source.classement(utilisateur_id, "mix", TAILLE_TOP)
-    return PageTop("Mix les plus écoutés", [], "carree", elements(source, "mix", lignes))
+    return PageTop("Mix les plus écoutés", [], "carree", elements(source, "mix", lignes, unite=unite))
 
 
 def lire_skips(source: SourceStats, utilisateur_id: str, categorie: str, liens) -> PageTop | None:
@@ -326,6 +347,44 @@ def lire_recap_top(source: SourceStats, utilisateur_id: str, cle: str, categorie
                for c in ("artiste", "son", "album")]
     return PageTop(f"Top {libelle_periode(cle)}", onglets, CATEGORIES[categorie][4],
                    elements(source, categorie, bloc[SINGULIERS[categorie]]))
+
+
+# --- Filtres (lot 5b) ------------------------------------------------------------
+
+class SourceFiltree:
+    """Résultats d'un filtre (cache des filtres), lus comme ceux de la vue par défaut.
+
+    Récaps (qui ne suivent jamais les filtres) et images : demandés à la source d'origine.
+    """
+
+    def __init__(self, source: SourceStats, contenu: dict):
+        self.source = source
+        self.contenu = contenu
+
+    def _lignes(self, categorie, rang_max):
+        return [dict(l, categorie=categorie) for l in self.contenu.get("classements", {}).get(categorie, [])
+                if l["rang"] <= rang_max]
+
+    def resume(self, utilisateur_id):
+        return self.contenu.get("resume")
+
+    def podiums(self, utilisateur_id, rang_max):
+        return [l for c in CATEGORIES for l in self._lignes(c, rang_max)]
+
+    def classement(self, utilisateur_id, categorie, rang_max):
+        return self._lignes(categorie, rang_max)
+
+    def blocs(self, utilisateur_id, noms):
+        from app.stats.filtres import BLOCS
+
+        resultat = {n: self.contenu[n] for n in noms if n in BLOCS and self.contenu.get(n) is not None}
+        autres = [n for n in noms if n not in BLOCS]
+        if autres:
+            resultat.update(self.source.blocs(utilisateur_id, autres))
+        return resultat
+
+    def images(self, table, colonne, ids):
+        return self.source.images(table, colonne, ids)
 
 
 # --- Supabase ---------------------------------------------------------------------
