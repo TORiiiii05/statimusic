@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% from 'partials/stats.html' import podium, resume, titre, course %}
+{% from 'partials/icones.html' import icone %}
+{% set nav = 'stats' %}
+
+{% block titre %}Récap {{ page.periode.libelle }} – Statimusic{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ static_v('css/stats.css') }}">
+  <script src="{{ static_v('js/images.js') }}" defer
+          data-adresse="{{ url_for('pages.images') }}"
+          {% if deezer %}data-cadre-deezer="{{ static_v('deezer/cadre.html') }}"{% endif %}></script>
+  <script src="{{ static_v('js/stats.js') }}" defer></script>
+{% endblock %}
+
+{% block contenu %}
+  <a class="barre-retour" href="{{ url_for('pages.stats') }}#recap">{{ icone('retour') }}<span>Stats</span></a>
+
+  {# Haut de page en bloc bleu plein, les trois chiffres encadrés en crème dans le bloc #}
+  <section class="recap-haut">
+    <p class="recap-haut__surtitre">Ton récap</p>
+    <h1 class="recap-haut__titre">
+      {% if page.mois %}<span class="recap-haut__mois">{{ page.mois }}</span>{% endif %}
+      <span class="recap-haut__annee">{{ page.annee }}</span>
+    </h1>
+    {{ resume(page.chiffres, 'resume--recap') }}
+  </section>
+
+  {% for p in page.podiums %}{{ podium(p) }}{% endfor %}
+
+  {% if page.course %}
+    <section class="bloc">
+      {{ titre('Course des artistes') }}
+      {{ course(page.course, 'course-recap') }}
+    </section>
+  {% endif %}
+{% endblock %}

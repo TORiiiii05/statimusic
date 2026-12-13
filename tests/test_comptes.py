@@ -640,12 +640,17 @@ def test_en_tetes_de_securite():
 
 
 def test_aucun_script_dans_les_pages():
-    """Seuls nos fichiers .js tournent (CSP script-src 'self') : aucun script écrit dans une page."""
+    """Seuls nos fichiers .js tournent (CSP script-src 'self') : aucun script écrit dans une page.
+
+    Seule exception : un bloc de données JSON (type="application/json"), que le navigateur
+    n'exécute jamais (données de la course des artistes, lot 5a). Rien d'autre dans sa balise."""
     from pathlib import Path
 
     for gabarit in (Path(__file__).parent.parent / "app" / "templates").rglob("*.html"):
         html = gabarit.read_text(encoding="utf-8")
-        assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html), gabarit.name
+        for balise in re.findall(r"<script(?![^>]*\bsrc=)[^>]*>", html):
+            assert re.fullmatch(r'<script type="application/json"( class="[a-z_-]+")?>', balise), \
+                (gabarit.name, balise)
         assert not re.search(r"\son[a-z]+=", html), gabarit.name
 
 

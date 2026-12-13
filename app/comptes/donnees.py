@@ -32,7 +32,7 @@ class BaseDonnees(Protocol):
     def demander_recalcul(self, utilisateur_id: str) -> None: ...
 
     def effacer_tables(self, utilisateur_id: str) -> None:
-        """Imports (d'abord : l'import en cours s'arrête), résumé et classements."""
+        """Imports (d'abord : l'import en cours s'arrête), résumé, classements et blocs de résultats."""
 
     def chemins_exports_attendus(self) -> set[str]:
         """Exports des imports en attente ou en cours (à ne pas effacer)."""

@@ -6,6 +6,7 @@ une erreur ordinaire, donc l'import reste « en_cours » et reprend au passage s
 """
 
 import copy
+import json
 import io
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -54,13 +55,14 @@ class Pannes:
 
 
 class BaseMemoire:
-    """Tables imports, utilisateurs, resumes et classements, en mémoire."""
+    """Tables imports, utilisateurs, resumes, classements et resultats, en mémoire."""
 
     def __init__(self, pannes):
         self.pannes = pannes
         self.imports = {}
         self.resumes = {}
         self.classements = {}
+        self.blocs = {}
         self.utilisateurs = {UTILISATEUR: self.nouvel_utilisateur(UTILISATEUR, "testeur")}
         self.numero = 0
         self.horloge = 0
@@ -149,6 +151,7 @@ class BaseMemoire:
             del self.imports[i]
         self.resumes.pop(utilisateur_id, None)
         self.classements.pop(utilisateur_id, None)
+        self.blocs.pop(utilisateur_id, None)
 
     def chemins_exports_attendus(self):
         return {i["chemin_export"] for i in self.imports.values()
@@ -157,10 +160,12 @@ class BaseMemoire:
     def utilisateurs_existants(self, ids):
         return {i for i in ids if i in self.utilisateurs}
 
-    def remplacer_resultats(self, utilisateur_id, resume, classements):
+    def remplacer_resultats(self, utilisateur_id, resume, classements, blocs):
         self.pannes.action()
         self.resumes[utilisateur_id] = copy.deepcopy(resume)
         self.classements[utilisateur_id] = copy.deepcopy(classements)
+        # Comme dans Supabase : rangés en JSON (un type que JSON ne connaît pas ferait une erreur).
+        self.blocs[utilisateur_id] = json.loads(json.dumps(blocs))
 
 
 class StockageMemoire:
@@ -258,6 +263,7 @@ class Site:
             "historique": self.historique().to_dict("list"),
             "resume": self.base.resumes[UTILISATEUR],
             "classements": self.base.classements[UTILISATEUR],
+            "blocs": self.base.blocs[UTILISATEUR],
             "catalogue": {t: sorted(l, key=str) for t, l in self.magasin.tables.items()},
             "liens": {t: sorted(l, key=str) for t, l in self.magasin.liens.items()},
             "file": self.magasin.file,

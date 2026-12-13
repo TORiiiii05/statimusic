@@ -1,6 +1,6 @@
 # Statimusic V2 — Cadrage
 
-*Étape 2 du plan de refonte ✅ (20/11/2026). Mis à jour le 25/11/2026 avec les décisions de l'arborescence (`arborescence_v2.md`), le 26/11/2026 (délais d'export constatés) et le 06/12/2026 (hébergement, règle de rapidité ; voir `architecture_v2.md`).*
+*Étape 2 du plan de refonte ✅ (20/11/2026). Mis à jour le 25/11/2026 avec les décisions de l'arborescence (`arborescence_v2.md`), le 26/11/2026 (délais d'export constatés), le 06/12/2026 (hébergement, règle de rapidité ; voir `architecture_v2.md`) et le 07/12/2026 (sources du catalogue, discographie reportée en V3, idées de jeu sur les paroles et de playlist mise en avant).*
 
 ## Pour qui
 
@@ -25,12 +25,12 @@ Toutes ses écoutes, sur les principales plateformes, depuis toujours, gratuitem
 - Site responsive, conçu mobile d'abord, utilisable aussi sur ordinateur.
 - Installable en PWA (manifest + service worker), ajouté en fin de développement. Mise en avant pendant le traitement de l'import, avec un tuto selon le téléphone (décidé le 02/12/2026).
 - Pas d'application native.
-- Parcours d'import : la demande d'export sur les plateformes se fait sur ordinateur ; l'import du fichier est possible sur ordinateur et sur téléphone ; la consultation et les jeux se font surtout sur téléphone.
+- Parcours d'import : la demande d'export sur les plateformes se fait sur ordinateur (rappelé au-dessus des tutos, décidé le 07/12/2026) ; l'import du fichier est possible sur ordinateur et sur téléphone ; la consultation et les jeux se font surtout sur téléphone.
 
 ## Compte
 
 - Sans compte : compte démo avec l'historique d'exemple, accès à tout le site, y compris les jeux et la comparaison (contre des amis bots).
-- Compte obligatoire dès qu'on importe un historique (identifiant + mot de passe). Création du compte avant le tutoriel d'export. L'historique est enregistré : pas de nouvelle analyse à chaque visite, complété au fil des nouveaux exports (Paramètres > Mes imports).
+- Compte obligatoire dès qu'on importe un historique (e-mail + mot de passe ; prénom ou pseudo pour l'affichage, décidé au lot 3). Création du compte avant le tutoriel d'export. L'historique est enregistré : pas de nouvelle analyse à chaque visite, complété au fil des nouveaux exports (Paramètres > Mes imports).
 - Pas de partie de jeu sans historique importé.
 
 ## Social
@@ -44,11 +44,11 @@ Toutes ses écoutes, sur les principales plateformes, depuis toujours, gratuitem
 - V2 : gratuite, sans publicité.
 - V3 : bouton de soutien (Buy Me a Coffee).
 - Prévu dès la V2 pour plus tard : champ « formule » sur le compte, emplacement possible d'un bandeau dans les maquettes.
-- Fonctionnalités payantes : à trancher quand le nombre d'utilisateurs le justifie.
+- Fonctionnalités payantes : à trancher quand le nombre d'utilisateurs le justifie. Elles imposent de couper l'appoint Deezer (usage non commercial seulement, voir `architecture_v2.md`).
 
 ## Identité
 
-Définie à l'étape 3 (`plateforme_marque_v2.md`).
+Définie à l'étape 3 (`plateforme_marque_v2.md`). Les images (pochettes et photos d'artistes) comptent beaucoup dans l'expérience : un emplacement gris reste l'exception.
 
 ## Enjeu principal
 
@@ -65,14 +65,14 @@ L'export des données prend du temps : moins d'une semaine pour Deezer (qui ne p
 
 ### Import en 5 minutes maximum
 
-Objectif : site utilisable 5 minutes au plus après le dépôt de l'historique (100 000 écoutes). Sans optimisation, l'estimation est de 20 à 40 min, presque entièrement due aux appels API ; les calculs prennent quelques secondes. Leviers :
+Objectif : site utilisable 5 minutes au plus après le dépôt de l'historique (100 000 écoutes). Les stats n'attendent pas le catalogue : l'export donne déjà titres, artistes et secondes écoutées. Leviers :
 
-1. **Catalogue préchargé** : base commune de sons et d'artistes remplie en arrière-plan avant tout import, à partir des sons populaires (classements et albums Deezer) et des historiques déjà importés. Sons : identifiants, titre, artiste, album, durée, date de sortie, adresse de la pochette (jamais les images). Artistes : identifiant, nom, adresse de la photo, nombre d'albums et de sons sortis.
+1. **Catalogue commun** (décidé le 07/12/2026) : base partagée de sons et d'artistes construite avec MusicBrainz (infos des sons) et Cover Art Archive (pochettes), remplie au fil des imports, en arrière-plan. Plus de préchargement depuis les classements Deezer. Un son cherché une fois l'est pour tous les utilisateurs. Sons : identifiants, titre, artiste, album, durée, date de sortie, adresse de la pochette (jamais les images). Artistes : identifiant, nom, adresse de la photo. Détail des sources, dont l'appoint Deezer et les photos d'artistes, dans `architecture_v2.md`.
 2. **Rapprochement local d'abord** : titre et artiste nettoyés comparés au catalogue ; appel API seulement pour les sons absents.
 3. **Priorité aux sons les plus écoutés** : toutes plateformes confondues, les sons qui représentent l'essentiel du temps d'écoute sont identifiés en premier. Le site s'ouvre alors avec l'historique fusionné complet de toutes les plateformes. Les fonctionnalités qui demandent l'identification de tous les sons (liste dans `arborescence_v2.md`) sont signalées « bientôt disponible » et s'activent quand la longue traîne est terminée, en arrière-plan.
-4. **Artistes absents du catalogue** : leurs infos (photo, nombre d'albums et de sons) sont récupérées en arrière-plan juste après l'ouverture du site, pas pendant l'import ni à l'affichage de la page. Si la page d'un de ces artistes est ouverte avant la fin, ces éléments secondaires s'affichent dès qu'ils arrivent.
+4. **Artistes absents du catalogue** : leur photo est récupérée en arrière-plan juste après l'ouverture du site, pas pendant l'import ni à l'affichage de la page. Si la page d'un de ces artistes est ouverte avant la fin, la photo s'affiche dès qu'elle arrive.
 
-À l'étape 9 : taille du catalogue préchargé selon la limite de stockage gratuite, taux de sons trouvés sans appel API, conditions d'utilisation de l'API Deezer sur le stockage des données.
+Mesures faites (taille du catalogue, sons trouvés, conditions Deezer, couverture MusicBrainz) : voir `architecture_v2.md`, « Résultats des mesures ».
 
 - L'import tourne en arrière-plan : l'utilisateur peut quitter la page ou explorer le compte démo.
 - Pas d'e-mail en V2 pour signaler la fin du traitement ni pour rappeler l'export.
@@ -84,7 +84,7 @@ Objectif : site utilisable 5 minutes au plus après le dépôt de l'historique (
 - **Écoute valide** : à partir de 30 s réellement écoutées. Les écoutes plus courtes sont gardées et marquées (calcul des skips).
 - **Temps d'écoute** : temps réellement écouté, pas la durée du titre.
 - **Durée écoutée YouTube** : estimée par le plus petit de : durée de la vidéo (API), temps jusqu'à l'écoute suivante.
-- **Skip** : écoute de moins de 30 s. Le taux de skip ne s'affiche que pour les titres lancés au moins 10 fois.
+- **Skip** : écoute de moins de 30 s. Le taux de skip ne s'affiche que pour les titres lancés au moins 10 fois, et skippés au moins une fois. Les sons de moins de 30 s (intros, interludes) n'entrent pas dans les plus skippés, ni pour eux ni pour leurs artistes : on les reconnaît à l'historique (écoute la plus longue sous 30 s, et au moins la moitié des écoutes qui s'arrêtent à 2 s près au même endroit, la fin du son ; décidé le 13/12/2026). Décidé le 13/12/2026 : ces sons courts comptent partout comme des sons classiques (une écoute jusqu'au bout est une écoute valide) ; à appliquer au lot 5d, en attendant ils comptent comme des skips hors des plus skippés.
 - **Ce que comptent les skips** (décidé le 06/12/2026) : leurs secondes comptent dans le temps total et dans les minutes des tops ; ils ne comptent pas dans le nombre d'écoutes ; un artiste n'est compté que s'il a au moins une écoute valide. De même, un son ou un album n'entre dans les classements qu'avec au moins une écoute valide ; à égalité de temps, le plus d'écoutes passe devant, puis la découverte la plus ancienne (décidé le 06/12/2026).
 - **Minutes par jour** (décidé le 06/12/2026) : temps total ÷ nombre de jours calendaires, du jour de la première écoute à celui de la dernière, inclus (la V1 divisait par les jours avec écoute).
 - **Mix** : sur YouTube, une vidéo de plus de 10 min est un mix. Comptée dans le temps total, exclue de tous les tops (artistes, sons, albums, décidé le 10/12/2026), avec ses propres indicateurs. Règle non appliquée à Deezer et Spotify, qui n'ont pas de mix.
@@ -95,11 +95,11 @@ Vlogs, tutos et autres vidéos non musicales sont ignorés. Détection par couch
 
 1. Écoute venant de YouTube Music → musique (podcasts exclus).
 2. Chaîne « Artiste - Topic » → musique.
-3. Vidéo retrouvée dans un catalogue (recherche titre + artiste, de préférence dans le catalogue Deezer) → musique, avec l'identifiant du son.
+3. Vidéo retrouvée dans un catalogue (recherche titre + artiste dans le catalogue commun, MusicBrainz) → musique, avec l'identifiant du son.
 4. Sinon, combinaison d'indices : catégorie « Musique » ou thème musical (`topicDetails`), titre au format « Artiste - Titre (Official Video / Audio / Lyrics) », durée plausible → musique probable.
 5. Sinon → ignorée.
 
-Validation à l'étape 9 : Jules étiquette à la main un échantillon de 200 vidéos de son export Takeout ; mesure des sons ratés et des vidéos non musicales retenues ; réglage des couches 4 et 5.
+Validation au lot 4b : Jules étiquette à la main un échantillon de 200 vidéos de son export Takeout ; mesure des sons ratés et des vidéos non musicales retenues ; réglage des couches 4 et 5.
 
 ### Regroupement et rattachement
 
@@ -134,7 +134,7 @@ Développées par lots, dans cet ordre.
 
 - Import Deezer, Spotify, YouTube, YouTube Music, plusieurs fichiers en une fois.
 - Historique fusionné toutes plateformes.
-- Catalogue de sons et d'artistes préchargé en arrière-plan.
+- Catalogue commun de sons et d'artistes (MusicBrainz, Cover Art Archive), rempli en arrière-plan.
 - Répartition des écoutes par plateforme dans le temps.
 - Suivi de la progression pendant l'import.
 - Tutoriels d'export par plateforme (rédigés par Jules).
@@ -159,13 +159,13 @@ Développées par lots, dans cet ordre.
 
 ### Lot 3 — Pages détail
 
-**Artiste** : photo ; classement parmi ses artistes ; temps d'écoute ; bandeau nombre d'albums et de sons sortis + part de la discographie écoutée (son écouté au moins une fois, écoute de 30 s ou plus ; catalogue d'artistes préchargé, API Deezer) ; top titres et top albums (bascule) ; date de découverte et premier son écouté ; courbe du temps d'écoute ; discographie (albums de l'artiste, année de sortie, temps d'écoute). Plan B si les appels API sont trop lents : retirer le bandeau (reporté en V3) et limiter la discographie aux albums présents dans l'historique. Retirés : part des écoutes totales. Reporté en V3 : frise des écoutes (album le plus écouté par période).
+**Artiste** : photo ; classement parmi ses artistes ; temps d'écoute ; top titres et top albums (bascule) ; date de découverte et premier son écouté ; courbe du temps d'écoute ; albums de l'artiste présents dans l'historique (année de sortie, temps d'écoute). Reportés en V3 (décidé le 07/12/2026) : bandeau nombre d'albums et de sons sortis, part de la discographie écoutée et discographie complète, car aucune source ne donne un nombre d'albums fiable sans un tri à tester. Retirés : part des écoutes totales. Reporté en V3 : frise des écoutes (album le plus écouté par période).
 
 **Album** : durée ; date de sortie ; date de découverte ; temps d'écoute ; écoutes dans le temps ; titres triés par écoute ou dans l'ordre de l'album ; classement parmi tous ses albums ; classement parmi les albums de l'artiste. Plan B si les appels API sont trop lents : retirer l'ordre de l'album et la durée de l'album.
 
 **Son** : pochette ; durée ; date de sortie ; album ; artistes ; date de découverte ; temps d'écoute ; nombre d'écoutes ; courbe dans le temps ; classement parmi tous ses sons ; classement parmi les sons de l'artiste.
 
-**Recommandations sur chaque page « À la même période »** (décidé le 26/11/2026) : uniquement dans l'historique de l'utilisateur, pour naviguer dans le site. Ce que l'utilisateur écoutait pendant les mêmes périodes que l'élément affiché (avant comme après, pas seulement dans la même session). Artiste et son : artistes + sons ; album : artistes + sons + albums. Précalculées à l'import pour les éléments les plus écoutés, à la demande pour les autres (voir `architecture_v2.md`). Calcul à définir à l'étape 9 ; piste : comparer l'écoute mois par mois et corriger par la popularité, pour que les artistes les plus écoutés n'apparaissent pas partout. L'ancienne règle (enchaînements dans une session, lift) est remplacée.
+**Recommandations sur chaque page « À la même période »** (décidé le 26/11/2026) : uniquement dans l'historique de l'utilisateur, pour naviguer dans le site. Ce que l'utilisateur écoutait pendant les mêmes périodes que l'élément affiché (avant comme après, pas seulement dans la même session). Artiste et son : artistes + sons ; album : artistes + sons + albums. Précalculées à l'import pour les éléments les plus écoutés, à la demande pour les autres (voir `architecture_v2.md`). Calcul à définir au lot 5 ; piste : comparer l'écoute mois par mois et corriger par la popularité, pour que les artistes les plus écoutés n'apparaissent pas partout. L'ancienne règle (enchaînements dans une session, lift) est remplacée.
 
 **Courbes** : de la première écoute à la fin de l'historique ; avec une période plus courte, la courbe zoome sur la période, en jours (un mois ou moins), en semaines (jusqu'à un an), en mois au-delà.
 
@@ -177,7 +177,7 @@ Développées par lots, dans cet ordre.
 
 ### Lot 5 — Jeux
 
-- Tous les jeux musicaux font entendre des extraits des sons (source à confirmer en priorité à l'étape 9 : extraits Deezer).
+- Tous les jeux musicaux font entendre des extraits des sons. Source à trancher au lot 8 de développement : le widget Deezer fonctionne, mais les conditions Deezer excluent un jeu basé sur les enregistrements (voir `architecture_v2.md`).
 - Format écran partagé : le téléphone de l'hôte joue les extraits, affiche les questions et sert aussi à voter ; les joueurs rejoignent avec un code à 4 chiffres, un QR code ou un lien, et répondent sur leur téléphone, en temps réel, dans la même pièce.
 - Salon indépendant du jeu : l'hôte choisit le jeu et ses réglages, et peut enchaîner plusieurs jeux sans recréer de partie ; bots dans le compte démo.
 - Jeu V2 : son roulette seulement (règles et organisation technique dans `jeux_temps_reel_v2.md`). Roue du blind test (son au hasard parmi le top 1000) en V3.
@@ -194,6 +194,9 @@ Développées par lots, dans cet ordre.
 - V3 : mail de rappel quand l'export devrait être prêt (consentement explicite requis).
 - V3 : masquer un import. Retirer un import est tenté en V2 (avec confirmation et nouvelle analyse), reporté en V3 si trop complexe.
 - V3 : roue du blind test.
+- V3 : jeu « Complète les paroles » (idée du 07/12/2026). À vérifier avant de le prévoir : les paroles sont protégées par le droit d'auteur, il faut une source qui accorde le droit de les afficher (API de paroles sous licence, souvent payante ou limitée à des extraits).
+- V3 : playlist mise en avant (idée du 07/12/2026) : chaque utilisateur choisit une playlist de sons à faire écouter à ses amis, affichée sur son profil ; ses amis peuvent noter ou commenter chaque son. À préciser : comment écouter sans connexion aux plateformes (liens vers Spotify, Deezer ou YouTube grâce aux identifiants du catalogue), et qui voit les notes et commentaires.
+- V3 : bandeau de la discographie sur la page artiste (nombre d'albums et de sons sortis, part écoutée), avec un tri des sorties MusicBrainz à tester (sorties officielles, sans compilations ni lives).
 - Duel de blind test.
 - Questionnaire sur soi ou sur un ami (dont « artiste de la nuit », « ta dernière obsession », « devine ton son n°1 »).
 - Alphabet des artistes à deviner.
@@ -214,5 +217,6 @@ Développées par lots, dans cet ordre.
 - Score mainstream / originalité.
 - Chat IA / « roast ».
 - Connexion Spotify en direct.
+- Catalogue préchargé depuis les classements Deezer (07/12/2026 : contraire aux conditions de l'API Deezer).
 - Publicité en V2, poster payant.
 - Application native.

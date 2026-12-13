@@ -1,0 +1,144 @@
+{# Morceaux communs aux pages de stats. Valeurs : docs/design_v2.md uniquement. #}
+{% from 'partials/icones.html' import icone %}
+
+{# Image d'un élément : pochette du catalogue, sinon emplacement gris que le navigateur
+   remplit (js/images.js) s'il porte data-image. #}
+{% macro image(e, forme, classe) -%}
+  {%- if e.image -%}
+    <img class="{{ classe }} {{ classe }}--{{ forme }}" src="{{ e.image }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+  {%- else -%}
+    <span class="{{ classe }} {{ classe }}--{{ forme }} {{ classe }}--vide"{% if e.element %} data-image="{{ e.element }}"{% endif %}></span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro tout_voir(lien) -%}
+  {%- if lien %}<a class="tout-voir" href="{{ lien }}">Tout voir{{ icone('chevron') }}</a>{% endif -%}
+{%- endmacro %}
+
+{% macro titre(texte, lien=None, id=None) -%}
+<div class="titre-ligne">
+  <h2 class="titre-section"{% if id %} id="{{ id }}"{% endif %}>{{ texte }}</h2>
+  {{ tout_voir(lien) }}
+</div>
+{%- endmacro %}
+
+{% macro resume(chiffres, classe='') -%}
+<dl class="resume {{ classe }}">
+  {% for chiffre in chiffres %}
+    <div class="resume__case">
+      <dt class="resume__legende">{{ chiffre.legende }}</dt>
+      <dd class="resume__chiffre">{{ chiffre.valeur }}</dd>
+    </div>
+  {% endfor %}
+</dl>
+{%- endmacro %}
+
+{# Podium : n°1 au centre et plus grand ; nom sur une ligne, coupé par « … » #}
+{% macro podium(p) -%}
+<section class="podium">
+  {{ titre(p.titre, p.lien) }}
+  <ol class="podium__marches">
+    {% for marche in p.marches %}
+      <li class="marche marche--{{ loop.index }}">
+        {{ image(marche, p.forme, 'marche__image') }}
+        <span class="marche__rang">{{ marche.rang_texte }}</span>
+        <span class="marche__nom" title="{{ marche.nom }}">{{ marche.nom }}</span>
+        <span class="marche__duree">{{ marche.detail }}</span>
+      </li>
+    {% endfor %}
+  </ol>
+</section>
+{%- endmacro %}
+
+{# Liste numérotée (Top complet, Les plus skippés, mix) : lignes de 64 px #}
+{% macro liste(lignes, forme) -%}
+<ol class="liste">
+  {% for e in lignes %}
+    <li class="liste__ligne">
+      <span class="liste__rang{% if e.rang == 1 %} liste__rang--premier{% endif %}">{{ e.rang }}</span>
+      {{ image(e, forme, 'vignette') }}
+      <span class="liste__texte">
+        <span class="liste__nom">{{ e.nom }}</span>
+        {% if e.artiste or e.note %}<span class="liste__sous-titre">{{ e.note or e.artiste }}</span>{% endif %}
+      </span>
+      {% if e.valeur %}
+        <span class="liste__valeur{% if e.rang == 1 %} liste__valeur--premier{% endif %}">{{ e.valeur }}</span>
+      {% else %}
+        <span class="liste__duree">{{ e.duree }}</span>
+      {% endif %}
+    </li>
+  {% endfor %}
+</ol>
+{%- endmacro %}
+
+{# Course des artistes : courbes, photo au bout de chaque courbe, pastilles 3 / 5 / 7 #}
+{% macro course(c, id) -%}
+<div class="pastilles" role="radiogroup" aria-label="Nombre d'artistes" data-pastilles="{{ id }}">
+  {% for n in (3, 5, 7) %}
+    <button type="button" class="pastille" role="radio" aria-checked="{{ 'true' if n == 5 else 'false' }}" data-nombre="{{ n }}">{{ n }}</button>
+  {% endfor %}
+</div>
+{# Top du moment (design_v2.md) : une vue par nombre d'artistes, seule celle des pastilles est montrée.
+   Sans JavaScript, la course de 5 artistes s'affiche finie. #}
+<div class="course" id="{{ id }}" data-course data-gauche="{{ c.gauche }}" data-droite="{{ c.droite }}" data-largeur="{{ c.largeur }}" data-hauteur="{{ c.hauteur }}" data-base="{{ c.base }}">
+  <svg class="graphique" viewBox="0 0 {{ c.largeur }} {{ c.hauteur + 20 }}" aria-hidden="true" focusable="false">
+    <defs><clipPath id="{{ id }}-revele"><rect class="course__rideau" x="0" y="0" width="{{ c.largeur }}" height="{{ c.hauteur }}"/></clipPath></defs>
+    <path class="graphique__base" d="M{{ c.gauche }} {{ c.base }}H{{ c.droite + 20 }}"/>
+    <g class="course__courbes" clip-path="url(#{{ id }}-revele)">
+      {% for v in c.vues %}
+        <g data-vue="{{ v.nombre }}"{% if v.nombre != 5 %} hidden{% endif %}>
+          {% for l in v.lignes %}<polyline class="course__ligne" points="{{ l.points }}" stroke="{{ l.couleur }}"/>{% endfor %}
+        </g>
+      {% endfor %}
+    </g>
+    {% for r in c.reperes %}
+      <text class="graphique__axe" x="{{ r.x }}" y="{{ c.hauteur + 14 }}" text-anchor="{{ r.ancre }}">{{ r.texte }}</text>
+    {% endfor %}
+  </svg>
+  {% for p in c.photos %}
+    <span class="course__photo" data-points="{{ p.points }}"
+          {% for n, s in p.segments.items() %} data-segments-{{ n }}="{{ s }}"{% endfor %}
+          style="left: {{ p.photo_x }}%; top: {{ p.photo_y }}%; --couleur: {{ p.couleur }}"{% if not p.visible %} hidden{% endif %}>
+      {{- image(p.photo, 'ronde', 'vignette') -}}
+    </span>
+  {% endfor %}
+  <button type="button" class="bouton bouton--principal course__jouer" data-jouer hidden>Jouer</button>
+  {# Données de la légende pas à pas (lues par stats.js, jamais exécutées) #}
+  <script type="application/json" class="course__donnees">{{ c.donnees|tojson }}</script>
+</div>
+{% for v in c.vues %}
+  <ol class="course__legende" data-vue="{{ v.nombre }}"{% if v.nombre != 5 %} hidden{% endif %}>
+    {% for l in v.legende %}
+      <li>
+        <span class="carre" style="background: {{ l.couleur }}"></span>
+        <span class="course__nom">{{ l.nom }}</span>
+        <span class="course__duree">{{ l.duree }}</span>
+      </li>
+    {% endfor %}
+  </ol>
+{% endfor %}
+<button type="button" class="lien-bouton" data-rejouer="{{ id }}" hidden>Rejouer</button>
+{%- endmacro %}
+
+{# Barres de l'écoute au fil du temps : une barre ouvre son récap #}
+{% macro barres(d, etiquette) -%}
+<svg class="graphique" viewBox="0 0 {{ d.largeur }} 200" aria-label="{{ etiquette }}" focusable="false">
+  {% for t in d.traits %}
+    <path class="graphique__grille" d="M{{ d.gauche }} {{ t.y }}H{{ d.largeur }}"/>
+    <text class="graphique__axe" x="0" y="{{ t.y + 4 }}">{{ t.libelle }}</text>
+  {% endfor %}
+  {% for b in d.barres %}
+    {% if b.lien %}<a href="{{ b.lien }}" aria-label="{{ b.texte }}">{% endif %}
+    <rect class="graphique__zone" x="{{ b.x - 4 }}" y="0" width="{{ b.largeur + 8 }}" height="{{ d.base + 34 }}"/>
+    <rect class="graphique__barre" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.largeur }}" height="{{ b.hauteur }}"/>
+    <text class="graphique__axe" x="{{ b.centre }}" y="{{ d.base + 18 }}" text-anchor="middle">{{ b.libelle }}</text>
+    {% if b.ligne2 %}<text class="graphique__axe" x="{{ b.centre }}" y="{{ d.base + 32 }}" text-anchor="middle">{{ b.ligne2 }}</text>{% endif %}
+    {% if b.lien %}</a>{% endif %}
+  {% endfor %}
+  <path class="graphique__base" d="M{{ d.gauche }} {{ d.base }}H{{ d.largeur }}"/>
+</svg>
+{%- endmacro %}
+
+{% macro rappel_filtres() -%}
+<p class="rappel-filtres">{{ icone('filtres', 'rappel-filtres__icone') }}<span>Tout l'historique – en heures – toutes plateformes</span></p>
+{%- endmacro %}

@@ -75,8 +75,9 @@ class BaseImports(Protocol):
 
     def utilisateur_existe(self, utilisateur_id: str) -> bool: ...
 
-    def remplacer_resultats(self, utilisateur_id: str, resume: dict | None, classements: list[dict]) -> None:
-        """Remplace le résumé et tous les classements de l'utilisateur."""
+    def remplacer_resultats(self, utilisateur_id: str, resume: dict | None, classements: list[dict],
+                            blocs: dict[str, dict]) -> None:
+        """Remplace le résumé, les classements et les blocs (graphiques, récaps…) de l'utilisateur."""
 
 
 class Stockage(Protocol):
@@ -137,7 +138,7 @@ _TYPES_VIDES = {
 
 # Seules colonnes relues par le dédoublonnage et par le précalcul.
 _COLONNES_DEDOUBLONNAGE = ["plateforme", "date_utc", "titre", "id_plateforme", "import_id", "autres_imports"]
-_COLONNES_PRECALCUL = ["date_utc", "titre", "artiste", "album", "secondes", "valide", "mix"]
+_COLONNES_PRECALCUL = ["date_utc", "plateforme", "son_id", "titre", "artiste", "album", "secondes", "valide", "mix"]
 
 
 class Import:
@@ -425,8 +426,8 @@ def _cles_depuis_octets(contenu: bytes | None) -> set[tuple]:
 
 def precalculer(base: BaseImports, magasin: catalogue.MagasinCatalogue, utilisateur_id: str,
                 historique: pd.DataFrame, fuseau: str, exceptions) -> None:
-    """Résultats de la vue par défaut, rangés dans resumes et classements (remplacés)."""
-    vue = vue_defaut.calculer(historique[_COLONNES_PRECALCUL], fuseau, exceptions)
+    """Résultats de la vue par défaut, rangés dans resumes, classements et resultats (remplacés)."""
+    vue = vue_defaut.calculer(historique[[c for c in _COLONNES_PRECALCUL if c in historique]], fuseau, exceptions)
     resume = None
     if vue.resume is not None:
         r = vue.resume
@@ -434,12 +435,18 @@ def precalculer(base: BaseImports, magasin: catalogue.MagasinCatalogue, utilisat
             "secondes": r.secondes, "jours": r.jours, "secondes_par_jour": r.secondes_par_jour,
             "nb_artistes": r.artistes, "nb_sons": r.sons, "nb_ecoutes": r.ecoutes,
         }
+    # Identifiants du catalogue : un son rattaché porte déjà le sien dans l'historique ;
+    # artistes et albums se retrouvent par leur clé. Tout élément des récaps, de la course
+    # et des skips est aussi dans le classement complet : une recherche par catégorie suffit.
+    ids = {"artiste": {}, "album": {}, "son": {}}
+    for categorie, table, classement in (("artiste", "artistes", vue.artistes), ("album", "albums", vue.albums),
+                                         ("son", "sons", vue.sons)):
+        a_chercher = classement[classement["element"].isna()]
+        if len(a_chercher):
+            ids[categorie] = magasin.ids_par_cles(table, list(a_chercher["cle"]))
     lignes = []
-    for categorie, table, classement in (
-        ("artiste", "artistes", vue.artistes), ("son", "sons", vue.sons), ("album", "albums", vue.albums),
-        ("mix", None, vue.mix),   # mix YouTube : pas dans le catalogue
-    ):
-        ids = magasin.ids_par_cles(table, list(classement["cle"])) if table and len(classement) else {}
+    for categorie, classement in (("artiste", vue.artistes), ("son", vue.sons), ("album", vue.albums),
+                                  ("mix", vue.mix)):   # mix YouTube : pas dans le catalogue
         for ligne in classement.itertuples(index=False):
             lignes.append({
                 "categorie": categorie,
@@ -447,12 +454,37 @@ def precalculer(base: BaseImports, magasin: catalogue.MagasinCatalogue, utilisat
                 "cle": ligne.cle,
                 "nom": ligne.nom,
                 "artistes": list(ligne.artistes),
-                "element_id": ids.get(ligne.cle),
+                "element_id": _element(ligne.element, ids.get(categorie, {}).get(ligne.cle)),
                 "secondes": int(ligne.secondes),
                 "ecoutes": int(ligne.ecoutes),
                 "decouverte": ligne.decouverte_utc.isoformat(),
             })
-    base.remplacer_resultats(utilisateur_id, resume, lignes)
+    base.remplacer_resultats(utilisateur_id, resume, lignes, _completer_blocs(vue.blocs, ids))
+
+
+def _element(dans_historique, par_cle) -> int | None:
+    if dans_historique is not None and not pd.isna(dans_historique):
+        return int(dans_historique)
+    return par_cle
+
+
+def _completer_blocs(blocs: dict[str, dict], ids: dict[str, dict]) -> dict[str, dict]:
+    """Ajoute l'identifiant du catalogue des artistes et albums, pour demander leurs images."""
+    def completer(elements, categorie):
+        for element in elements:
+            element["element"] = _element(element.get("element"), ids[categorie].get(element["cle"]))
+
+    for nom, bloc in blocs.items():
+        if nom == "course":
+            completer(bloc["artistes"], "artiste")
+        elif nom == "skips":
+            completer(bloc["artistes"], "artiste")
+            completer(bloc["sons"], "son")
+        elif nom.startswith("recap:"):
+            for categorie, liste in (("artiste", "artistes"), ("son", "sons"), ("album", "albums")):
+                completer(bloc[liste], categorie)
+            completer(bloc["course"]["artistes"], "artiste")
+    return blocs
 
 
 def traiter_suivants(base: BaseImports, stockage: Stockage, magasin: catalogue.MagasinCatalogue,

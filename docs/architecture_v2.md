@@ -119,14 +119,15 @@ Remplace la décision du 06/12/2026 (catalogue préchargé depuis l'API Deezer),
 
 **4. Résultats précalculés de la vue par défaut** (tables, par utilisateur)
 - résumé : temps total, minutes par jour, nombre d'artistes (ou « bientôt disponible »).
-- classements : chaque artiste, son, album et mix avec rang, minutes, écoutes, date de découverte. Sert aux podiums, aux tops complets, au haut des pages détail et à la recherche.
-- skips : taux de skip, nombre de lancements.
+- classements : chaque artiste, son, album et mix avec rang, minutes, écoutes, date de découverte. Sert aux podiums, aux tops complets, au haut des pages détail et à la recherche. Un son est regroupé par son identifiant interne quand il est dans le catalogue, sinon par titre nettoyé + artiste principal (décidé le 13/12/2026). Tous les classements restent dans la base (décidé le 13/12/2026, à revoir si la base gratuite se remplit).
+- Fait au lot 5a : les blocs suivants (skips, évolution, horloge, course, récaps) sont rangés dans une seule table **resultats** : une ligne par utilisateur et par bloc (« evolution », « horloge », « course », « skips », « recaps », « recap:2025 », « recap:2025-03 »…), son contenu en JSON. RLS : chacun lit ses lignes, seul le serveur écrit ; effacée avec le compte. Remplacée en entier à chaque import ou recalcul.
+- skips : taux de skip, nombre de lancements, pour les artistes et sons lancés au moins 10 fois et skippés au moins une fois (mix exclus, un featuring compte pour chaque artiste).
 - évolution : minutes et écoutes par mois et par plateforme (barres années/mois, répartition par plateforme).
 - horloge : minutes par heure de la journée.
-- course des artistes : cumul mois par mois des premiers artistes.
+- course des artistes : cumul de chaque artiste passé dans le top 7 à un moment de la période (la page montre le top du moment, design_v2.md), par jour (31 jours au plus), par semaine du lundi au dimanche (un an au plus) ou par mois.
 - récaps : chiffres clés et top 50 de chaque année et de chaque mois.
 - pages détail : courbe et recommandations, pour le top 200 de chaque catégorie.
-- cache des filtres : utilisateur, filtre, page, résultat.
+- cache des filtres : utilisateur, filtre, page, résultat (lot 5b, dans la table resultats).
 
 **5. Jeux** (tables, option D de `jeux_temps_reel_v2.md`)
 - profil de jeu : sons de chaque utilisateur qui peuvent sortir en partie. Lu directement dans Supabase par les téléphones, sans passer par Flask : un redémarrage du serveur ne coupe pas une partie.
@@ -154,7 +155,7 @@ Mesuré le 06/12/2026 sur le vrai historique Deezer de Jules (8 Mo, 142 602 lign
 - Après l'import de l'historique : 84 464 sons, 14 732 artistes, 43 542 albums. Tables du catalogue : **75 Mo**, soit **environ 900 octets par son**, avec sa part d'artistes, d'albums, d'identifiants et de liens. Le plus lourd : sons (23 Mo), albums (14 Mo), identifiants (12 Mo), liens son ↔ artistes (12 Mo).
 - Base entière : 90 Mo sur les 500 Mo gratuits.
 - Sons préchargeables : environ 110 000 pour 100 Mo. Proposition : 200 Mo au plus pour le catalogue (environ 220 000 sons), le reste pour les résultats des utilisateurs.
-- **Point à surveiller** : les classements d'un gros historique pèsent aussi lourd qu'un petit catalogue. 15 456 lignes pour ce seul utilisateur, 7 Mo, soit environ 450 octets par ligne. 50 utilisateurs comme lui prendraient 350 Mo. À régler au lot 5, avec les tops complets : par exemple, seulement le haut des classements dans la base, le reste dans un fichier du stockage (1 Go gratuit).
+- **Point à surveiller** : les classements d'un gros historique pèsent aussi lourd qu'un petit catalogue. 15 456 lignes pour ce seul utilisateur, 7 Mo, soit environ 450 octets par ligne. 50 utilisateurs comme lui prendraient 350 Mo. À régler au lot 5, avec les tops complets : par exemple, seulement le haut des classements dans la base, le reste dans un fichier du stockage (1 Go gratuit). Décidé le 13/12/2026 : tout garder dans la base pour l'instant.
 
 ### Lot 2 – Taux de sons trouvés sans appel API
 

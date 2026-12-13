@@ -6,23 +6,27 @@ règles de la V2 (cadrage_v2.md) :
 - les écoutes, la date de découverte et la présence d'un artiste, d'un son ou
   d'un album dans les classements ne comptent que les écoutes valides (30 s ou plus) ;
 - un featuring compte en entier pour chaque artiste (la V1 ne les séparait pas) ;
-- un son = titre nettoyé + artiste principal (la V1 prenait l'ISRC) ;
+- un son = son identifiant interne quand il est rattaché au catalogue (décidé le
+  13/12/2026, lot 5a), sinon titre nettoyé + artiste principal (la V1 prenait l'ISRC) ;
 - un album = titre de l'album + artiste principal ;
 - minutes par jour = temps total ÷ jours calendaires de la première à la
   dernière écoute, inclus, dans le fuseau de l'utilisateur ;
 - un mix YouTube (vidéo musicale de plus de 10 min) compte dans le temps total et
   dans les écoutes, mais dans aucun top (artistes, sons, albums) : il a son propre
   classement, par titre de la vidéo et chaîne (décidé le 10/12/2026).
+
+Graphiques, skips et récaps (lot 5a) : app/stats/graphiques.py.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pandas as pd
 
 from app.historique import regles
 
 FUSEAU_DEFAUT = "Europe/Paris"
-COLONNES_CLASSEMENT = ["rang", "cle", "nom", "artistes", "secondes", "ecoutes", "decouverte_utc"]
+COLONNES_CLASSEMENT = ["rang", "cle", "nom", "artistes", "secondes", "ecoutes", "decouverte_utc", "element"]
+_COLONNES_PAR_ARTISTE = ["artistes", "secondes", "valide", "date_utc", "locale"]
 
 
 @dataclass(frozen=True)
@@ -36,43 +40,56 @@ class Resume:
 
 
 @dataclass
+class Classements:
+    artistes: pd.DataFrame
+    sons: pd.DataFrame
+    albums: pd.DataFrame
+
+
+@dataclass
 class VueDefaut:
     resume: Resume | None      # None : aucune écoute
     artistes: pd.DataFrame
     sons: pd.DataFrame
     albums: pd.DataFrame
     mix: pd.DataFrame
+    # Blocs des graphiques, des skips et des récaps (lot 5a), prêts à ranger en JSON.
+    blocs: dict = field(default_factory=dict)
 
 
 def calculer(historique: pd.DataFrame, fuseau: str = FUSEAU_DEFAUT, exceptions=None) -> VueDefaut:
-    """Résumé et classements complets. `exceptions` : noms d'artistes avec une virgule."""
+    """Résumé, classements complets et blocs. `exceptions` : noms d'artistes avec une virgule."""
+    from app.stats import graphiques
+
     if historique.empty:
-        vide = pd.DataFrame(columns=COLONNES_CLASSEMENT)
+        vide = classement_vide()
         return VueDefaut(None, vide, vide.copy(), vide.copy(), vide.copy())
 
-    df = _preparer(historique, exceptions)
-    tops = df[~df["mix"]]
-    separer = lambda champ: regles.separer_artistes(champ, exceptions)  # noqa: E731
-    sons = _classer(tops, "cle_son", "titre_propre", artistes=("artiste", separer))
-    albums = _classer(tops[tops["album"] != ""], "cle_album", "album", artistes=("principal", _seul))
-
-    par_artiste = tops.explode("artistes")
-    par_artiste = par_artiste[par_artiste["artistes"].notna()]
-    par_artiste = par_artiste.assign(cle_artiste=par_artiste["artistes"].map(regles.normaliser))
-    artistes = _classer(par_artiste, "cle_artiste", "artistes", artistes=None)
+    df = preparer(historique, fuseau, exceptions)
+    tous = classer_tout(df)
     mix = _classer(df[df["mix"]], "cle_mix", "titre", artistes=("artiste", _seul))
+    resume = resumer(df, tous)
+    blocs = graphiques.calculer(df, tous)
+    return VueDefaut(resume, tous.artistes, tous.sons, tous.albums, mix, blocs)
 
-    return VueDefaut(_resumer(df, fuseau, artistes, sons), artistes, sons, albums, mix)
+
+def classement_vide() -> pd.DataFrame:
+    return pd.DataFrame(columns=COLONNES_CLASSEMENT)
 
 
-def _preparer(historique: pd.DataFrame, exceptions) -> pd.DataFrame:
+def preparer(historique: pd.DataFrame, fuseau: str = FUSEAU_DEFAUT, exceptions=None) -> pd.DataFrame:
+    """Colonnes utiles aux calculs, une ligne par écoute (dates aussi dans le fuseau de l'utilisateur)."""
     df = historique[["date_utc", "titre", "artiste", "album", "secondes", "valide"]].copy()
-    # Historiques sans la colonne (tests anciens) : aucun mix.
+    # Historiques sans ces colonnes (tests anciens) : aucun mix, plateforme inconnue, son non rattaché.
     df["mix"] = historique["mix"].fillna(False).astype(bool) if "mix" in historique else False
+    df["plateforme"] = historique["plateforme"].fillna("").astype(str) if "plateforme" in historique else ""
+    df["son_id"] = (historique["son_id"].astype("Int64") if "son_id" in historique
+                    else pd.Series(pd.NA, index=df.index, dtype="Int64"))
     for colonne in ("titre", "artiste", "album"):
         df[colonne] = df[colonne].fillna("").astype(str).str.strip()
     df["secondes"] = df["secondes"].astype("int64")
     df["valide"] = df["valide"].astype(bool)
+    df["locale"] = df["date_utc"].dt.tz_convert(fuseau)
 
     # Calculs faits une fois par valeur distincte : bien plus rapide sur 150 000 écoutes.
     separes = {champ: regles.separer_artistes(champ, exceptions) for champ in df["artiste"].unique()}
@@ -84,18 +101,70 @@ def _preparer(historique: pd.DataFrame, exceptions) -> pd.DataFrame:
             normes[texte] = regles.normaliser(texte)
         return normes[texte]
 
+    # Mémoire : une même clé n'est rangée qu'une fois, partagée par toutes ses écoutes
+    # (sinon chaque écoute garde sa copie du texte : des dizaines de Mo sur un gros historique).
+    partagees = {}
+
+    def cle(a, b):
+        paire = (a, b)
+        if paire not in partagees:
+            partagees[paire] = f"{norme(a)}|{norme(b)}"
+        return partagees[paire]
+
     df["artistes"] = df["artiste"].map(separes)
     df["principal"] = df["artistes"].map(lambda noms: noms[0] if noms else "")
     df["titre_propre"] = df["titre"].map(titres)
-    df["cle_son"] = [f"{norme(t)}|{norme(p)}" for t, p in zip(df["titre_propre"], df["principal"])]
-    df["cle_album"] = [f"{norme(a)}|{norme(p)}" for a, p in zip(df["album"], df["principal"])]
-    df["cle_mix"] = [f"{norme(t)}|{norme(a)}" for t, a in zip(df["titre"], df["artiste"])]
+    df["cle_son"] = [cle(t, p) for t, p in zip(df["titre_propre"], df["principal"])]
+    # Un son rattaché au catalogue se reconnaît à son identifiant interne : deux titres un
+    # peu différents du même son (même ISRC) ne font qu'un (relecture du lot 2, 13/12/2026).
+    ids = {}
+    df["groupe_son"] = [ids.setdefault(i, f"#{i}") if not pd.isna(i) else c
+                        for i, c in zip(df["son_id"], df["cle_son"])]
+    df["cle_album"] = [cle(a, p) for a, p in zip(df["album"], df["principal"])]
+    df["cle_mix"] = [cle(t, a) for t, a in zip(df["titre"], df["artiste"])]
     return df
+
+
+def par_artiste(tops: pd.DataFrame) -> pd.DataFrame:
+    """Une ligne par écoute et par artiste crédité (un featuring compte en entier pour chacun).
+
+    Seules les colonnes utiles aux classements, à la course et aux skips sont recopiées."""
+    lignes = tops[_COLONNES_PAR_ARTISTE].explode("artistes")
+    lignes = lignes[lignes["artistes"].notna() & (lignes["artistes"] != "")]
+    cles = {nom: regles.normaliser(nom) for nom in lignes["artistes"].unique()}
+    return lignes.assign(cle_artiste=lignes["artistes"].map(cles))
+
+
+def classer_tout(df: pd.DataFrame) -> Classements:
+    """Classements artistes, sons, albums d'un ensemble d'écoutes (mix exclus)."""
+    tops = df[~df["mix"]]
+    sons = _classer(tops, "groupe_son", "titre_propre", artistes=("artistes", list),
+                    element="son_id", cle_affichee="cle_son")
+    albums = _classer(tops[tops["album"] != ""], "cle_album", "album", artistes=("principal", _seul))
+    artistes = _classer(par_artiste(tops), "cle_artiste", "artistes", artistes=None)
+    return Classements(artistes, sons, albums)
+
+
+def resumer(df: pd.DataFrame, tous: Classements) -> Resume:
+    locales = df["locale"]
+    jours = (locales.max().date() - locales.min().date()).days + 1
+    secondes = int(df["secondes"].sum())
+    return Resume(
+        secondes=secondes,
+        jours=jours,
+        secondes_par_jour=secondes / jours,
+        artistes=len(tous.artistes),
+        sons=len(tous.sons),
+        ecoutes=int(df["valide"].sum()),
+    )
 
 
 def _plus_frequent(df: pd.DataFrame, cle: str, colonne: str) -> pd.Series:
     """Pour chaque groupe, la valeur la plus fréquente (à égalité : ordre alphabétique)."""
-    comptes = pd.DataFrame({"cle": df[cle], "valeur": df[colonne]}).value_counts().reset_index(name="n")
+    valeurs = df[colonne]
+    if len(valeurs) and isinstance(valeurs.iloc[0], list):
+        valeurs = valeurs.map(tuple)   # une liste ne se compte pas
+    comptes = pd.DataFrame({"cle": df[cle], "valeur": valeurs}).value_counts().reset_index(name="n")
     comptes = comptes.sort_values(["cle", "n", "valeur"], ascending=[True, False, True])
     return comptes.drop_duplicates("cle").set_index("cle")["valeur"]
 
@@ -104,10 +173,16 @@ def _seul(nom: str) -> list[str]:
     return [nom]
 
 
-def _classer(df: pd.DataFrame, cle: str, nom: str, artistes) -> pd.DataFrame:
-    """Classement complet. `artistes` : (colonne, fonction qui en tire la liste des noms)."""
+def _classer(df: pd.DataFrame, cle: str, nom: str, artistes, element: str | None = None,
+             cle_affichee: str | None = None) -> pd.DataFrame:
+    """Classement complet.
+
+    `artistes` : (colonne, fonction qui en tire la liste des noms), ou None (le nom lui-même).
+    `element` : colonne de l'identifiant du catalogue, s'il est connu dans l'historique.
+    `cle_affichee` : colonne gardée comme clé du résultat (la plus fréquente du groupe).
+    """
     if df.empty:
-        return pd.DataFrame(columns=COLONNES_CLASSEMENT)
+        return classement_vide()
     groupes = df.groupby(cle, sort=False)
     resultat = pd.DataFrame({
         "secondes": groupes["secondes"].sum(),
@@ -117,6 +192,8 @@ def _classer(df: pd.DataFrame, cle: str, nom: str, artistes) -> pd.DataFrame:
     resultat["decouverte_utc"] = valides.groupby(cle)["date_utc"].min()
     # Sans écoute valide, pas de découverte : l'élément n'entre pas dans le classement.
     resultat = resultat[resultat["ecoutes"] > 0]
+    if resultat.empty:   # un tableau vide prendrait l'index de la colonne ajoutée ensuite
+        return classement_vide()
 
     resultat["nom"] = _plus_frequent(df, cle, nom)
     if artistes is None:
@@ -124,26 +201,17 @@ def _classer(df: pd.DataFrame, cle: str, nom: str, artistes) -> pd.DataFrame:
     else:
         colonne, en_liste = artistes
         resultat["artistes"] = _plus_frequent(df, cle, colonne).map(en_liste)
+    resultat["element"] = groupes[element].first() if element else pd.NA
+    affichee = _plus_frequent(df, cle, cle_affichee) if cle_affichee else None
 
     resultat = resultat.rename_axis("cle").reset_index()
     resultat = resultat.sort_values(
         ["secondes", "ecoutes", "decouverte_utc", "cle"], ascending=[False, False, True, True]
     ).reset_index(drop=True)
+    if affichee is not None:
+        resultat["cle"] = resultat["cle"].map(affichee)
     resultat["rang"] = range(1, len(resultat) + 1)
     resultat["secondes"] = resultat["secondes"].astype("int64")
     resultat["ecoutes"] = resultat["ecoutes"].astype("int64")
+    resultat["element"] = resultat["element"].astype("Int64")
     return resultat[COLONNES_CLASSEMENT]
-
-
-def _resumer(df: pd.DataFrame, fuseau: str, artistes: pd.DataFrame, sons: pd.DataFrame) -> Resume:
-    locales = df["date_utc"].dt.tz_convert(fuseau)
-    jours = (locales.max().date() - locales.min().date()).days + 1
-    secondes = int(df["secondes"].sum())
-    return Resume(
-        secondes=secondes,
-        jours=jours,
-        secondes_par_jour=secondes / jours,
-        artistes=len(artistes),
-        sons=len(sons),
-        ecoutes=int(df["valide"].sum()),
-    )

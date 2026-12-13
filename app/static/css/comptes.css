@@ -2,17 +2,6 @@
    Valeurs : docs/design_v2.md uniquement (« Champs de formulaire », « Paramètres »,
    « Mes imports », « Importer »). */
 
-/* Barre du haut avec flèche retour */
-.barre-retour {
-  display: flex;
-  align-items: center;
-  gap: var(--e-2);
-  margin: 0 0 var(--e-4);
-  font-weight: 600;
-  text-decoration: none;
-}
-.barre-retour:hover { color: var(--rose); }
-
 /* Formulaires */
 .formulaire { margin: var(--e-4) 0 0; }
 .champ { margin: 0 0 var(--e-4); }

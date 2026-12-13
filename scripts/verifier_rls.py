@@ -8,7 +8,7 @@ Lancer depuis la racine du projet : python scripts\\verifier_rls.py
 2. Avec la clé publique seule (ce qu'a un navigateur) : on ne lit rien, on
    n'écrit rien, dans aucune table ni aucun espace de stockage.
 3. Entre deux comptes (lot 3) : deux comptes temporaires sont créés, avec chacun
-   un import, un résumé et un fichier. Connecté comme l'un, on ne lit que ses
+   un import, un résumé, un bloc de résultats et un fichier. Connecté comme l'un, on ne lit que ses
    propres lignes, aucun fichier, et on n'écrit rien. Les deux comptes et leurs
    données sont ensuite effacés.
 N'affiche jamais les clés ni le contenu des tables.
@@ -30,10 +30,11 @@ TABLES = [
     "sons_artistes", "sons_albums", "resumes", "classements",
     "file_catalogue", "cache_spotify",   # lot 2b
     "utilisateurs",                      # lot 3
+    "resultats",                         # lot 5a
 ]
 # Tables où chacun lit seulement ses lignes (colonne qui désigne le compte).
 TABLES_PERSONNELLES = {"utilisateurs": "id", "imports": "utilisateur_id", "resumes": "utilisateur_id",
-                       "classements": "utilisateur_id"}
+                       "classements": "utilisateur_id", "resultats": "utilisateur_id"}
 ESPACES = ["exports", "historiques"]
 REFUS = {"42501", "PGRST301", "401", "403"}  # droits refusés
 
@@ -85,7 +86,7 @@ def verifier_visiteur(problemes):
 
 
 def _creer_compte(serveur, nom):
-    """Compte confirmé, avec un import, un résumé et un fichier d'historique."""
+    """Compte confirmé, avec un import, un résumé, un bloc de résultats et un fichier d'historique."""
     email = f"verif-rls-{uuid.uuid4().hex[:12]}@example.com"
     mdp = uuid.uuid4().hex
     uid = serveur.auth.admin.create_user({
@@ -95,6 +96,7 @@ def _creer_compte(serveur, nom):
     serveur.table("imports").insert({"utilisateur_id": uid, "plateforme": "deezer", "statut": "termine"}).execute()
     serveur.table("resumes").insert({"utilisateur_id": uid, "secondes": 1, "jours": 1, "secondes_par_jour": 1,
                                      "nb_artistes": 1, "nb_sons": 1, "nb_ecoutes": 1}).execute()
+    serveur.table("resultats").insert({"utilisateur_id": uid, "bloc": "horloge", "contenu": {"heures": []}}).execute()
     serveur.storage.from_("historiques").upload(f"{uid}/verification-rls.txt", b"essai")
     return uid, email, mdp
 
