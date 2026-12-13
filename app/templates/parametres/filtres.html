@@ -27,9 +27,9 @@
             {# Visibles seulement quand « Choisir des dates… » est coché (CSS) #}
             <div class="filtres__dates">
               <label class="champ__libelle" for="champ-debut">Du</label>
-              <input class="champ__saisie" id="champ-debut" type="date" name="debut" value="{{ valeurs.debut }}">
+              <input class="champ__saisie" id="champ-debut" type="date" name="debut" value="{{ valeurs.debut }}" min="{{ premier_jour }}" max="{{ aujourdhui }}">
               <label class="champ__libelle" for="champ-fin">Au</label>
-              <input class="champ__saisie" id="champ-fin" type="date" name="fin" value="{{ valeurs.fin }}">
+              <input class="champ__saisie" id="champ-fin" type="date" name="fin" value="{{ valeurs.fin }}" min="{{ premier_jour }}" max="{{ aujourdhui }}">
             </div>
           {% endif %}
         {% endfor %}
@@ -54,8 +54,7 @@
         <div class="filtres__liste">
           {% for code, nom in plateformes %}
             <label class="filtres__ligne">
-              <input class="filtres__case" type="checkbox" name="plateformes" value="{{ code }}"
-                     {% if code in valeurs.plateformes %}checked{% endif %}>
+              <input class="filtres__case" type="checkbox" name="plateformes" value="{{ code }}"{% if code in valeurs.plateformes %} checked{% endif %}>
               <span>{{ nom }}</span>
             </label>
           {% endfor %}

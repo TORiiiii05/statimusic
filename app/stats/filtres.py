@@ -41,6 +41,7 @@ TEMPS, ECOUTES = "temps", "ecoutes"
 UNITES = {TEMPS: "Temps d'écoute", ECOUTES: "Nombre d'écoutes"}
 PLATEFORMES = {"deezer": "Deezer", "spotify": "Spotify", "youtube": "YouTube", "youtube_music": "YouTube Music"}
 JOURS_RECENTS = 30
+PREMIER_JOUR = date(2000, 1, 1)   # dates choisies : rien avant (ni après aujourd'hui), relecture du lot 5b
 FILTRES_GARDES = 10
 TAILLE_TOP = 50           # Top complet : « Les 50 premiers »
 PREFIXE = "filtre:"
@@ -79,7 +80,8 @@ class Filtres:
             except (KeyError, TypeError, ValueError):
                 periode = "tout"
             else:
-                if debut > fin:
+                # Dates absurdes (an 1, an 9999) : le calcul ne saurait pas les traiter.
+                if debut > fin or debut < PREMIER_JOUR or fin.year > 2100:
                     periode, debut, fin = "tout", None, None
         unite = donnees.get("unite") if donnees.get("unite") in UNITES else TEMPS
         plateformes = donnees.get("plateformes") or []
@@ -96,6 +98,16 @@ class Filtres:
         }
 
     # --- Ce que veulent dire les filtres -------------------------------------------
+
+    def selon(self, disponibles: list[str]) -> "Filtres":
+        """Plateformes ramenées à celles encore importées (relecture du lot 5b) : un import retiré
+        ne laisse pas un filtre vide. Aucune ou toutes restantes : « toutes plateformes »."""
+        if not self.plateformes:
+            return self
+        restantes = tuple(p for p in self.plateformes if p in disponibles)
+        if not restantes or set(restantes) == set(disponibles):
+            restantes = ()
+        return Filtres(self.periode, self.debut, self.fin, self.unite, restantes)
 
     @property
     def par_defaut(self) -> bool:
@@ -139,8 +151,8 @@ def aujourdhui(fuseau: str) -> date:
     return datetime.now(ZoneInfo(fuseau)).date()
 
 
-def verifier(formulaire, disponibles: list[str]) -> Filtres:
-    """Choix de la page Filtres → Filtres. `disponibles` : plateformes importées."""
+def verifier(formulaire, disponibles: list[str], jour: date) -> Filtres:
+    """Choix de la page Filtres → Filtres. `disponibles` : plateformes importées ; `jour` : aujourd'hui."""
     periode = formulaire.get("periode", "tout")
     if periode not in PERIODES:
         periode = "tout"
@@ -151,6 +163,8 @@ def verifier(formulaire, disponibles: list[str]) -> Filtres:
             fin = date.fromisoformat(formulaire.get("fin", ""))
         except ValueError:
             raise ErreurFiltres("Choisis une date de début et une date de fin.") from None
+        if debut < PREMIER_JOUR or fin > jour:
+            raise ErreurFiltres(f"Choisis des dates entre le {PREMIER_JOUR:%d/%m/%Y} et aujourd'hui.")
         if debut > fin:
             raise ErreurFiltres("La date de début doit venir avant la date de fin. "
                                 "Le temps ne remonte pas, même ici.")
@@ -249,6 +263,8 @@ class CacheFiltres(Protocol):
     def ranger(self, utilisateur_id: str, cle: str, contenu: dict) -> None:
         """Range le résultat, puis efface les plus anciens au-delà de FILTRES_GARDES."""
 
+    def effacer(self, utilisateur_id: str, cle: str) -> None: ...
+
 
 class CacheSupabase:
     """Table resultats (RLS : chacun lit ses lignes, seul le serveur écrit)."""
@@ -278,6 +294,10 @@ class CacheSupabase:
             (self.client.table("resultats").delete().eq("utilisateur_id", utilisateur_id)
              .in_("bloc", anciens).execute())
 
+    def effacer(self, utilisateur_id, cle):
+        (self.client.table("resultats").delete().eq("utilisateur_id", utilisateur_id)
+         .eq("bloc", PREFIXE + cle).execute())
+
 
 def calculer_et_ranger(utilisateur_id: str, fuseau: str, filtres: Filtres, jour: date,
                        stockage, magasin, cache: CacheFiltres) -> bool:
@@ -298,6 +318,11 @@ def calculer_et_ranger(utilisateur_id: str, fuseau: str, filtres: Filtres, jour:
     if cache.version(utilisateur_id) != version:
         return False
     cache.ranger(utilisateur_id, filtres.cle(jour), contenu)
+    # Un import a pu ranger ses résultats juste avant : le filtre, calculé sur l'ancien
+    # historique, est alors effacé (relecture du lot 5b).
+    if cache.version(utilisateur_id) != version:
+        cache.effacer(utilisateur_id, filtres.cle(jour))
+        return False
     journal.info("filtre calculé en %.1f s", time.perf_counter() - debut)
     return True
 

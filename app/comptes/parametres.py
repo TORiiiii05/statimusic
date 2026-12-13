@@ -71,10 +71,10 @@ def index():
 def filtres():
     """Période, unité, plateformes : pour tout le site (lot 5b). Rangés sur le compte,
     jamais dans l'adresse des pages."""
-    from app.routes import plateformes_importees
+    from app.routes import filtres_choisis, plateformes_importees
 
     disponibles = plateformes_importees()
-    choix = filtres_stats.Filtres.depuis_json(g.utilisateur.get("filtres"))
+    choix = filtres_choisis()
     valeurs = {
         "periode": choix.periode,
         "debut": choix.debut.isoformat() if choix.debut else "",
@@ -85,7 +85,8 @@ def filtres():
     erreur = None
     if request.method == "POST":
         try:
-            nouveaux = filtres_stats.verifier(request.form, disponibles)
+            nouveaux = filtres_stats.verifier(request.form, disponibles,
+                                              filtres_stats.aujourdhui(g.utilisateur["fuseau"]))
         except filtres_stats.ErreurFiltres as e:
             erreur = e
             valeurs = {
@@ -99,6 +100,8 @@ def filtres():
             return redirect(url_for("pages.stats"))
     return render_template("parametres/filtres.html", valeurs=valeurs, erreur=erreur,
                            periodes=filtres_stats.PERIODES, unites=filtres_stats.UNITES,
+                           premier_jour=filtres_stats.PREMIER_JOUR.isoformat(),
+                           aujourdhui=filtres_stats.aujourdhui(g.utilisateur["fuseau"]).isoformat(),
                            plateformes=[(p, filtres_stats.PLATEFORMES[p]) for p in disponibles]), (400 if erreur else 200)
 
 

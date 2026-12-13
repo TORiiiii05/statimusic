@@ -86,19 +86,31 @@ def test_verification_du_formulaire():
     disponibles = ["deezer", "spotify"]
     formulaire = MultiDict([("periode", "dates"), ("debut", "2025-01-01"), ("fin", "2025-06-30"),
                             ("unite", "ecoutes"), ("plateformes", "spotify")])
-    assert filtres.verifier(formulaire, disponibles) == dates("2025-01-01", "2025-06-30", unite="ecoutes",
+    assert filtres.verifier(formulaire, disponibles, TOUT) == dates("2025-01-01", "2025-06-30", unite="ecoutes",
                                                               plateformes=("spotify",))
     # Toutes les plateformes cochées : « toutes plateformes » (une nouvelle plateforme importée suivra).
     toutes = MultiDict([("periode", "30j"), ("plateformes", "spotify"), ("plateformes", "deezer")])
-    assert filtres.verifier(toutes, disponibles) == Filtres("30j")
+    assert filtres.verifier(toutes, disponibles, TOUT) == Filtres("30j")
     # Une plateforme jamais importée est ignorée.
     assert filtres.verifier(MultiDict([("plateformes", "deezer"), ("plateformes", "myspace")]),
-                            disponibles).plateformes == ("deezer",)
+                            disponibles, TOUT).plateformes == ("deezer",)
     for mauvais in ([("periode", "dates"), ("debut", "2025-01-01"), ("plateformes", "deezer")],
                     [("periode", "dates"), ("debut", "2025-06-01"), ("fin", "2025-01-01"), ("plateformes", "deezer")],
-                    [("periode", "tout")]):
+                    [("periode", "tout")],
+                    # Dates absurdes (relecture du lot 5b) : avant 2000, ou après aujourd'hui.
+                    [("periode", "dates"), ("debut", "0001-01-01"), ("fin", "2025-01-01"), ("plateformes", "deezer")],
+                    [("periode", "dates"), ("debut", "2025-01-01"), ("fin", "9999-12-31"), ("plateformes", "deezer")]):
         with pytest.raises(filtres.ErreurFiltres):
-            filtres.verifier(MultiDict(mauvais), disponibles)
+            filtres.verifier(MultiDict(mauvais), disponibles, TOUT)
+    # Une date absurde déjà rangée (avant la correction) : la vue par défaut.
+    assert Filtres.depuis_json({"periode": "dates", "debut": "0001-01-01", "fin": "9999-12-31"}) == Filtres()
+
+
+def test_plateformes_retirees_ignorees():
+    """Filtre « Deezer seul », puis l'import Deezer est retiré (relecture du lot 5b)."""
+    assert Filtres(plateformes=("deezer",)).selon(["spotify"]) == Filtres()
+    assert Filtres(plateformes=("deezer", "spotify")).selon(["spotify", "youtube"]).plateformes == ("spotify",)
+    assert Filtres(plateformes=("deezer", "spotify")).selon(["spotify"]) == Filtres()   # la seule restante
 
 
 def test_formats_des_ecoutes():
@@ -174,6 +186,9 @@ class CacheMemoire:
 
     def lire(self, utilisateur_id, cle):
         return self.site.base.blocs.get(utilisateur_id, {}).get(filtres.PREFIXE + cle)
+
+    def effacer(self, utilisateur_id, cle):
+        self.site.base.blocs.get(utilisateur_id, {}).pop(filtres.PREFIXE + cle, None)
 
     def ranger(self, utilisateur_id, cle, contenu):
         self.rangements += 1
@@ -281,3 +296,20 @@ def test_import_pendant_le_calcul_rien_n_est_range(site):
     assert not filtres.calculer_et_ranger(UTILISATEUR, PARIS, Filtres(unite="ecoutes"), TOUT,
                                           site.stockage, site.magasin, cache)
     assert cache.rangements == 0
+
+
+def test_import_juste_avant_le_rangement(site):
+    """Un import range ses résultats pendant que le filtre est rangé : le filtre est effacé."""
+    cache = CacheMemoire(site)
+    versions = iter(["avant", "avant", "apres"])
+    cache.version = lambda uid: next(versions)
+    choix = Filtres(unite="ecoutes")
+    assert not filtres.calculer_et_ranger(UTILISATEUR, PARIS, choix, TOUT, site.stockage, site.magasin, cache)
+    assert cache.rangements == 1 and cache.lire(UTILISATEUR, choix.cle(TOUT)) is None
+
+
+def test_page_avec_une_plateforme_retiree(client_filtre, site):
+    client = client_filtre(Filtres(plateformes=("spotify",)))   # Spotify n'est pas (plus) importé
+    texte = texte_de(client.get("/stats").get_data(as_text=True))
+    assert "Tout l'historique – en heures – toutes plateformes" in texte and "On recompte" not in texte
+    assert 'value="deezer" checked' in client.get("/parametres/filtres").get_data(as_text=True)

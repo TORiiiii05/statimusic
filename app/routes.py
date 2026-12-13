@@ -54,8 +54,10 @@ def cache_filtres() -> filtres.CacheFiltres:
     return cache
 
 
-def filtres_choisis() -> filtres.Filtres:
-    return filtres.Filtres.depuis_json(g.utilisateur.get("filtres"))
+def filtres_choisis(source: lecture.SourceStats | None = None) -> filtres.Filtres:
+    """Filtres du compte, plateformes ramenées à celles encore importées."""
+    choix = filtres.Filtres.depuis_json(g.utilisateur.get("filtres"))
+    return choix.selon(plateformes_importees(source)) if choix.plateformes else choix
 
 
 def plateformes_importees(source: lecture.SourceStats | None = None) -> list[str]:
@@ -70,8 +72,8 @@ def vue_stats(relancer: bool = False):
     Vue par défaut : lue telle quelle. Filtre déjà calculé : lu dans le cache. Sinon, le calcul
     est lancé en arrière-plan et `attente` vaut « en_cours » (ou « erreur » si le dernier essai
     a échoué : il n'est relancé que sur demande, `relancer`)."""
-    choix = filtres_choisis()
     source = source_stats()
+    choix = filtres_choisis(source)
     if choix.par_defaut:
         return source, choix, None
     fuseau = g.utilisateur["fuseau"]

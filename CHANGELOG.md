@@ -11,6 +11,12 @@
 - `scripts/mesurer_filtres.py`. Mesuré sur l'historique fusionné de Jules : nouveau filtre 4,8 s au plus, filtre déjà utilisé 0,1 s, +170 Mo de mémoire pendant le calcul.
 - Tests : `tests/test_filtres.py` (périodes, fuseau, unité, plateformes, cache, pages), valeurs calculées à la main sur les faux exports.
 
+Après relecture :
+- Dates choisies refusées avant le 01/01/2000 ou après aujourd'hui (une année comme 0001 ou 9999 faisait échouer le calcul à chaque essai).
+- Plateformes plus importées (import retiré) ignorées par le filtre : plus de page vide ni de page Filtres sans case cochée.
+- Un filtre rangé juste après qu'un import a rangé ses résultats est effacé (il avait été calculé sur l'ancien historique).
+- Notés pour le 5d : seuil du skip à 10 s, récaps filtrés par plateforme (décidés par Jules le 13/12/2026). Noté pour la V3 : filtre « Wrapped » d'une année.
+
 ## Lot 5a – Stats complètes : vue par défaut (13/12/2026)
 
 - Lot 5 coupé en quatre (décidé le 13/12/2026) : 5a vue par défaut, 5b filtres, 5c recherche et pages détail, 5d points techniques reportés.
