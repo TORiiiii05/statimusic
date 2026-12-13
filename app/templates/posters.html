@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% set nav = 'posters' %}
+
+{% block titre %}Posters – Statimusic{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ static_v('css/stats.css') }}">
+{% endblock %}
+
+{% block contenu %}
+  {# Texte de la maquette « Posters » (design_v2.md, « Pages courtes ») #}
+  <div class="posters">
+    <div class="posters__grille" aria-hidden="true">
+      {% for couleur in ('bleu', 'rose', 'bleu-clair', 'g4', 'texte', 'g5', 'g7', 'bleu', 'rose') %}
+        <span style="background: var(--{{ couleur }})"></span>
+      {% endfor %}
+    </div>
+    <h1 class="titre-page">Les posters arrivent</h1>
+    <p class="posters__texte">Ton affiche de pochettes est en cours de fabrication. En attendant, fouille tes stats ou lance une partie.</p>
+  </div>
+{% endblock %}

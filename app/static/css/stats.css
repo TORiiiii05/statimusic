@@ -1,11 +1,71 @@
-/* Stats générales (résumé et podiums). Valeurs : docs/design_v2.md uniquement. */
+/* Pages de stats : Stats générales, Top complet, Les plus skippés, mix, récaps, Posters.
+   Valeurs : docs/design_v2.md uniquement (« Composants », « Maquettes »). */
+
+/* Raccourcis collés sous le header (téléphone) : onglets soulignés, défilement horizontal.
+   Ils suivent le header : collés tout en haut quand il se cache (js/entete.js). */
+.raccourcis {
+  position: sticky;
+  top: var(--hauteur-entete, 0px);
+  z-index: 10;
+  display: flex;
+  gap: 22px;
+  margin: calc(-1 * var(--e-5)) calc(-1 * var(--e-4)) var(--e-2);
+  padding: 0 var(--e-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: var(--bordure);
+  background: var(--fond);
+  transition: top .2s ease-out;
+}
+.raccourcis::-webkit-scrollbar { display: none; }
+.entete-cache .raccourcis { top: 0; }
+.raccourcis__lien {
+  flex: none;
+  padding: 13px 0 10px;
+  border-bottom: 3px solid transparent;
+  font-size: var(--t-petit);
+  font-weight: 600;
+  color: var(--texte-doux);
+  text-decoration: none;
+}
+.raccourcis__lien[aria-current="true"] { color: var(--texte); border-bottom: var(--soulignement); }
+/* Les sections ne passent pas sous le header et les raccourcis quand on y saute */
+.stats [id] { scroll-margin-top: 120px; }
 
 /* Rappel des filtres */
 .rappel-filtres {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
   font-size: var(--t-legende);
   color: var(--texte-doux);
   margin: 0 0 var(--e-3);
 }
+.rappel-filtres__icone { width: 16px; height: 16px; }
+
+/* Titre de section avec « Tout voir » ou une bascule à droite */
+.titre-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-3);
+  margin: var(--e-5) 0 var(--e-3);
+}
+.titre-ligne .titre-section { margin: 0; }
+.titre-ligne--bas { align-items: flex-end; }
+.tout-voir {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 40px;
+  flex: none;
+  font-size: var(--t-petit);
+  font-weight: 600;
+  text-decoration: none;
+}
+.tout-voir .icone { width: 14px; height: 14px; stroke-width: 2.5; }
+.tout-voir:hover { color: var(--rose); }
 
 /* Résumé en 3 chiffres : grille encadrée, traits verticaux, crème – rose – bleu clair */
 .resume {
@@ -69,11 +129,10 @@
 .marche--3 .marche__image { width: 72px; height: 72px; }
 .marche__image--ronde { border-radius: 50%; }
 /* Pas encore d'image dans le catalogue : emplacement gris */
-.marche__image--vide { background: var(--texte-doux); opacity: .25; }
+.marche__image--vide, .vignette--vide { background: var(--texte-doux); opacity: .25; }
 /* Image arrivée après l'affichage (Spotify, Deezer) : apparition en fondu */
-.marche__image--apparition { animation: apparition .4s ease-out; }
+.marche__image--apparition, .vignette--apparition { animation: apparition .4s ease-out; }
 @keyframes apparition { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .marche__image--apparition { animation: none; } }
 
 .marche__rang {
   font-family: var(--police-titre);
@@ -94,10 +153,284 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.marche--1 .marche__nom { font-size: var(--t-texte); }
+.marche--2 .marche__nom, .marche--3 .marche__nom { font-size: var(--t-petit); }
 .marche__duree {
+  max-width: 100%;
+  font-size: var(--t-legende);
+  color: var(--texte-doux);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Vignettes des listes (48 px), des skips (58 px) et des photos de la course */
+.vignette {
+  display: block;
+  flex: none;
+  object-fit: cover;
+}
+.vignette--ronde { border-radius: 50%; }
+
+/* Graphiques : barres pleines sans arrondi, en bleu, la valeur mise en avant en rose */
+.graphique {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.graphique__axe {
+  font-family: var(--police-texte);
+  font-size: var(--t-axe);
+  fill: var(--texte-doux);
+}
+.graphique__grille { stroke: var(--texte-doux); stroke-opacity: .25; stroke-width: 1; }
+.graphique__base { stroke: var(--texte); stroke-width: 2; }
+.graphique__barre { fill: var(--bleu); }
+.graphique__zone { fill: transparent; }
+a:hover .graphique__barre, a:focus-visible .graphique__barre { fill: var(--bleu-clair); }
+a:hover .graphique__axe { fill: var(--rose); }
+.legende { margin: var(--e-1) 0 0; }
+
+/* Bascule Années / Mois : onglets soulignés en rose */
+.onglets-bascule { display: flex; gap: 16px; }
+.onglets-bascule__bouton {
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--texte-doux);
+  font-family: var(--police-texte);
+  font-size: var(--t-petit);
+  font-weight: 600;
+  cursor: pointer;
+}
+.onglets-bascule__bouton[aria-selected="true"] { color: var(--texte); border-bottom: var(--soulignement); }
+
+/* Pastilles 3 / 5 / 7 : carrées, l'active pleine */
+.pastilles { display: flex; gap: var(--e-2); margin: 0 0 10px; }
+.pastille {
+  width: 44px;
+  height: 40px;
+  border: var(--bordure);
+  background: var(--fond);
+  color: var(--texte);
+  font-family: var(--police-titre);
+  font-size: var(--t-rang);
+  cursor: pointer;
+}
+.pastille[aria-checked="true"] { background: var(--texte); color: var(--sur-couleur); }
+
+/* Course des artistes : palette des graphiques, photo ronde au bout de chaque courbe */
+.course { position: relative; }
+.course__ligne { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.course__photo {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border: 2px solid var(--couleur);
+  border-radius: 50%;
+  background: var(--fond);
+}
+.course__photo .vignette { width: 24px; height: 24px; }
+/* Première visite : rien de dessiné, seulement le bouton « Jouer » au milieu */
+.course--attente .course__courbes,
+.course--attente .course__photo,
+.course--attente ~ .course__legende { visibility: hidden; }
+.course__jouer {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  width: auto;
+  padding: 14px 40px;
+  transform: translate(-50%, -50%);
+  background: var(--rose);
+  border-color: var(--rose);
+  color: var(--sur-couleur);
+}
+.course__jouer:hover { background: var(--texte); border-color: var(--texte); }
+.course__jouer:active { transform: translate(-50%, calc(-50% + 2px)); }
+.course__legende {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--e-1) var(--e-3);
+  margin: var(--e-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-legende);
+}
+.course__legende li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.course__nom { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.course__duree { color: var(--texte-doux); white-space: nowrap; }
+.carre { width: 12px; height: 12px; flex: none; }
+
+/* Répartition par plateforme : légende en carrés */
+.legende-carres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-1) var(--e-3);
+  margin: 0 0 var(--e-2);
+  padding: 0;
+  list-style: none;
   font-size: var(--t-legende);
   color: var(--texte-doux);
 }
+.legende-carres li { display: flex; align-items: center; gap: 6px; }
+
+/* Horloge, « vinyle des heures » */
+.degrade { display: flex; align-items: center; gap: 6px; font-size: var(--t-axe); color: var(--texte-doux); }
+.degrade__barre { width: 72px; height: 10px; }
+.horloge { position: relative; max-width: 420px; margin: 0 auto; }
+.horloge__disque { display: block; width: 100%; height: auto; overflow: visible; }
+.horloge__part { stroke: var(--fond); stroke-width: 2; cursor: pointer; outline: none; }
+.horloge__part:focus-visible { stroke: var(--rose); }
+.horloge__repere { font-family: var(--police-texte); font-size: 13px; fill: var(--texte-doux); }
+.horloge__centre {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.horloge__valeur { font-family: var(--police-titre); font-size: 26px; line-height: 1; color: var(--rose); }
+.horloge__legende { font-size: 11px; line-height: 1.3; color: var(--texte-doux); }
+
+/* Les plus skippés (aperçu) : 5 éléments côte à côte, taux dessous */
+.grille-skips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--e-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grille-skips__element { display: flex; flex-direction: column; align-items: center; gap: var(--e-1); min-width: 0; }
+.grille-skips .vignette { width: 58px; height: 58px; }
+.grille-skips__nom {
+  max-width: 100%;
+  font-size: var(--t-legende);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grille-skips__taux { font-size: var(--t-legende); color: var(--texte-doux); }
+.grille-skips__compte { margin-top: -4px; font-size: 11px; color: var(--texte-doux); }   /* skips / lancements */
+
+/* Récap : deux colonnes, la période la plus récente en bloc crème */
+.recap-plateformes {
+  margin: 0 0 var(--e-3);
+  padding: 10px 12px;
+  border: 1px solid var(--texte-doux);
+  font-size: var(--t-legende);
+  color: var(--texte-doux);
+}
+.recaps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-3); }
+.recaps__colonne { display: flex; flex-direction: column; gap: var(--e-2); }
+.recaps__titre { font-size: var(--t-petit); color: var(--texte-doux); text-align: center; }
+.recaps__liste { display: flex; flex-direction: column; gap: var(--e-2); margin: 0; padding: 0; list-style: none; }
+.recaps__lien {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border: 1px solid var(--texte-doux);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+}
+.recaps__lien:hover { color: var(--rose); border-color: var(--rose); }
+.recaps__lien--recent {
+  height: 64px;
+  border: var(--bordure);
+  background: var(--texte);
+  color: var(--sur-couleur);
+  font-family: var(--police-titre);
+  font-size: 22px;
+  text-transform: uppercase;
+}
+.recaps__lien--recent:hover { background: var(--rose); border-color: var(--rose); color: var(--sur-couleur); }
+
+/* Haut du récap : bloc bleu plein, année en Anton 150 px, chiffres encadrés en crème */
+.recap-haut {
+  margin: 0 calc(-1 * var(--e-4));
+  padding: var(--e-5) var(--e-4);
+  background: var(--bleu);
+  color: var(--texte);
+}
+.recap-haut__surtitre { margin: 0; font-family: var(--police-titre); font-size: var(--t-section); text-transform: uppercase; }
+.recap-haut__titre { display: flex; flex-direction: column; line-height: .9; margin: var(--e-2) 0 var(--e-4); }
+.recap-haut__mois { font-size: var(--t-titre); margin-bottom: var(--e-3); }   /* l'année (150 px) déborde vers le haut */
+.recap-haut__annee { font-size: 150px; }
+.resume--recap { border-color: var(--texte); }
+.resume--recap .resume__chiffre, .resume--recap .resume__case:nth-child(n) .resume__chiffre { color: var(--texte); }
+.resume--recap .resume__legende { color: var(--texte); }
+
+/* Listes : Top complet, Les plus skippés, mix (lignes de 64 px) */
+.onglets {
+  display: flex;
+  gap: 22px;
+  margin: 0 0 var(--e-2);
+  border-bottom: var(--bordure);
+}
+.onglets__lien {
+  padding: 13px 0 10px;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  font-size: var(--t-petit);
+  font-weight: 600;
+  color: var(--texte-doux);
+  text-decoration: none;
+}
+.onglets__lien[aria-current="page"] { color: var(--texte); border-bottom: var(--soulignement); }
+.liste { margin: 0; padding: 0; list-style: none; }
+.liste__ligne {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--texte-doux);
+}
+.liste__rang { width: 32px; flex: none; font-family: var(--police-titre); font-size: var(--t-rang); text-align: center; }
+.liste__rang--premier { color: var(--rose); }
+.liste .vignette { width: 48px; height: 48px; }
+.liste__texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.liste__nom { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.liste__sous-titre { font-size: var(--t-legende); color: var(--texte-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.liste__duree { flex: none; font-size: var(--t-petit); color: var(--texte-doux); }
+.liste__valeur { flex: none; font-family: var(--police-titre); font-size: var(--t-chiffre); }
+.liste__valeur--premier { color: var(--rose); }
+.liste__fin { text-align: center; margin-top: var(--e-3); }
+.note {
+  margin: var(--e-4) 0 0;
+  padding: var(--e-1) 0 var(--e-1) var(--e-3);
+  border-left: 3px solid var(--rose);
+  font-size: var(--t-petit);
+  color: var(--texte-doux);
+}
+
+/* Posters : grille penchée de 9 aplats, puis le titre */
+.posters {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+  padding: var(--e-6) var(--e-2) 0;
+}
+.posters__grille { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; transform: rotate(-4deg); }
+.posters__grille span { width: 44px; height: 44px; }
+.posters .titre-page { margin: 0; }
+.posters__texte { margin: 0; color: var(--texte-doux); }
 
 /* État vide */
 .vide {
@@ -122,16 +455,27 @@
 }
 .vide__texte { margin: 0 0 var(--e-5); }
 
-/* Ordinateur : grille de 1 120 px, trois podiums côte à côte */
+/* Ordinateur : grille de 1 120 px ; chiffres sur une ligne, trois podiums côte à côte,
+   graphiques deux par deux, skips et mix sur une ligne, récap en pleine largeur.
+   Pas de rangée de raccourcis. */
 @media (min-width: 900px) {
   .contenu--large {
     max-width: calc(1120px + 2 * 32px);
     padding-left: 32px;
     padding-right: 32px;
   }
-  .podiums {
+  .raccourcis { display: none; }
+  .stats__ligne {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--e-5);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--e-5) 48px;
+    align-items: start;
   }
+  .stats__ligne--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .recap-haut { margin: 0; padding: var(--e-5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marche__image--apparition, .vignette--apparition { animation: none; }
+  .raccourcis { transition: none; }
 }

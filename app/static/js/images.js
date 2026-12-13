@@ -26,8 +26,8 @@
     image.alt = "";
     image.referrerPolicy = "no-referrer";
     image.onload = () => {
-      image.className = emplacement.className
-        .replace("marche__image--vide", "marche__image--apparition");
+      // « marche__image--vide » → « marche__image--apparition », de même pour « vignette--vide »
+      image.className = emplacement.className.replace(/--vide\b/g, "--apparition");
       emplacement.replaceWith(image);
     };
     image.src = adresse; // téléchargée en arrière-plan ; le gris reste tant qu'elle n'est pas là

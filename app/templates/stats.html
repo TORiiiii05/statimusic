@@ -1,4 +1,6 @@
 {% extends 'base.html' %}
+{% from 'partials/stats.html' import podium, resume, titre, image, course, barres, rappel_filtres, tout_voir %}
+{% set nav = 'stats' %}
 
 {% block titre %}Stats – Statimusic{% endblock %}
 
@@ -7,46 +9,149 @@
   <script src="{{ static_v('js/images.js') }}" defer
           data-adresse="{{ url_for('pages.images') }}"
           {% if deezer %}data-cadre-deezer="{{ static_v('deezer/cadre.html') }}"{% endif %}></script>
+  <script src="{{ static_v('js/stats.js') }}" defer></script>
 {% endblock %}
 
 {% block contenu_classe %}contenu--large{% endblock %}
 
 {% block contenu %}
   <h1 class="visuellement-cache">Tes stats</h1>
-  <p class="rappel-filtres">Tout l'historique – en heures</p>
+  {# Raccourcis collés en haut (téléphone) : un appui fait défiler jusqu'à la section #}
+  <nav class="raccourcis" aria-label="Sections">
+    <a class="raccourcis__lien" href="#resume" aria-current="true">Résumé</a>
+    <a class="raccourcis__lien" href="#tops">Tops</a>
+    <a class="raccourcis__lien" href="#evolution">Évolution</a>
+    <a class="raccourcis__lien" href="#habitudes">Habitudes</a>
+    <a class="raccourcis__lien" href="#recap">Récap</a>
+  </nav>
+  {{ rappel_filtres() }}
 
   {% if page %}
-    <dl class="resume">
-      {% for chiffre in page.chiffres %}
-        <div class="resume__case">
-          <dt class="resume__legende">{{ chiffre.legende }}</dt>
-          <dd class="resume__chiffre">{{ chiffre.valeur }}</dd>
-        </div>
-      {% endfor %}
-    </dl>
+    <div class="stats">
+      <section class="stats__resume" id="resume" aria-label="Résumé">
+        {{ resume(page.chiffres) }}
+      </section>
 
-    <div class="podiums">
-      {% for podium in page.podiums %}
-        <section class="podium">
-          <h2 class="titre-section">{{ podium.titre }}</h2>
-          <ol class="podium__marches">
-            {% for marche in podium.marches %}
-              <li class="marche marche--{{ loop.index }}">
-                {% if marche.image %}
-                  <img class="marche__image marche__image--{{ podium.forme }}" src="{{ marche.image }}" alt=""
-                       loading="lazy" referrerpolicy="no-referrer">
-                {% else %}
-                  <span class="marche__image marche__image--{{ podium.forme }} marche__image--vide"
-                        {% if marche.element %}data-image="{{ marche.element }}"{% endif %}></span>
-                {% endif %}
-                <span class="marche__rang">{{ marche.rang }}</span>
-                <span class="marche__nom" title="{{ marche.nom }}">{{ marche.nom }}</span>
-                <span class="marche__duree">{{ marche.duree }}</span>
-              </li>
+      <div class="stats__ligne stats__ligne--3" id="tops">
+        {% for p in page.podiums %}{{ podium(p) }}{% endfor %}
+      </div>
+
+      <div class="stats__ligne">
+        {% if page.evolution %}
+          <section class="bloc" data-bascule>
+            <div class="titre-ligne">
+              <h2 class="titre-section" id="evolution">Écoute au fil du temps</h2>
+              <div class="onglets-bascule" role="tablist" aria-label="Échelle">
+                <button type="button" class="onglets-bascule__bouton" role="tab" aria-selected="true" aria-controls="evolution-annees">Années</button>
+                <button type="button" class="onglets-bascule__bouton" role="tab" aria-selected="false" aria-controls="evolution-mois">Mois</button>
+              </div>
+            </div>
+            <div id="evolution-annees" role="tabpanel">{{ barres(page.evolution.annees, "Temps d'écoute par année") }}</div>
+            <div id="evolution-mois" role="tabpanel" hidden>{{ barres(page.evolution.mois, "Temps d'écoute des derniers mois") }}</div>
+            <p class="legende">Touche une barre pour ouvrir son récap.</p>
+          </section>
+        {% endif %}
+        {% if page.course %}
+          <section class="bloc">
+            {{ titre('Course des artistes') }}
+            {{ course(page.course, 'course-stats') }}
+          </section>
+        {% endif %}
+      </div>
+
+      <div class="stats__ligne">
+        {% if page.plateformes %}
+          {% set d = page.plateformes %}
+          <section class="bloc">
+            {{ titre("Temps d'écoute par plateforme") }}
+            <ul class="legende-carres">
+              {% for a in d.legende %}<li><span class="carre" style="background: {{ a.couleur }}"></span>{{ a.nom }}</li>{% endfor %}
+            </ul>
+            <svg class="graphique" viewBox="0 0 {{ d.largeur }} 170" role="img" aria-label="Temps d'écoute par plateforme et par mois, la plus écoutée en bas" focusable="false">
+              {% for t in d.traits %}
+                <path class="graphique__grille" d="M{{ d.gauche }} {{ t.y }}H{{ d.droite }}"/>
+                <text class="graphique__axe" x="0" y="{{ t.y + 4 }}">{{ t.libelle }}</text>
+              {% endfor %}
+              {% for a in d.aires %}<polygon points="{{ a.points }}" fill="{{ a.couleur }}"/>{% endfor %}
+              <path class="graphique__base" d="M{{ d.gauche }} {{ d.base }}H{{ d.droite }}"/>
+              {% for r in d.reperes %}<text class="graphique__axe" x="{{ r.x }}" y="{{ d.base + 16 }}" text-anchor="{{ r.ancre }}">{{ r.texte }}</text>{% endfor %}
+            </svg>
+          </section>
+        {% endif %}
+        {% if page.horloge %}
+          {% set h = page.horloge %}
+          <section class="bloc">
+            <div class="titre-ligne titre-ligne--bas">
+              <h2 class="titre-section" id="habitudes">Horloge des écoutes</h2>
+              <div class="degrade" aria-hidden="true">
+                <span>peu</span><span class="degrade__barre" style="background: linear-gradient(90deg, {{ h.degrade }})"></span><span>beaucoup</span>
+              </div>
+            </div>
+            <div class="horloge" data-horloge data-centre="{{ h.centre }}" data-interieur="{{ h.rayon_interieur }}" data-exterieur="{{ h.rayon_exterieur }}">
+              <svg class="horloge__disque" viewBox="0 0 480 480" focusable="false">
+                {% for p in h.parts %}
+                  <path class="horloge__part" d="{{ p.chemin }}" fill="{{ p.couleur }}" data-heure="{{ p.heure }}"
+                        data-part="{{ p.part }}" data-tranche="{{ p.tranche }}"
+                        tabindex="0" role="button" aria-pressed="false" aria-label="{{ p.tranche }} : {{ p.part }}"/>
+                {% endfor %}
+                {% for r in h.reperes %}
+                  <text class="horloge__repere" x="{{ r.x }}" y="{{ r.y }}" text-anchor="{{ r.ancre }}">{{ r.texte }}</text>
+                {% endfor %}
+              </svg>
+              <p class="horloge__centre" aria-live="polite">
+                <span class="horloge__valeur" data-valeur="{{ h.ton_heure }}">{{ h.ton_heure }}</span>
+                <span class="horloge__legende" data-legende="ton heure">ton heure</span>
+              </p>
+            </div>
+          </section>
+        {% endif %}
+      </div>
+
+      <div class="stats__ligne{% if page.mix %} stats__ligne--3{% endif %}">
+        {% for liste, titre_skips, lien, forme in (
+              (page.skips_artistes, 'Artistes les plus skippés', url_for('pages.skips', categorie='artistes'), 'ronde'),
+              (page.skips_sons, 'Sons les plus skippés', url_for('pages.skips', categorie='sons'), 'carree')) %}
+          {% if liste %}
+            <section class="bloc">
+              {{ titre(titre_skips, lien) }}
+              <ol class="grille-skips">
+                {% for e in liste %}
+                  <li class="grille-skips__element">
+                    {{ image(e, forme, 'vignette') }}
+                    <span class="grille-skips__nom" title="{{ e.nom }}">{{ e.nom }}</span>
+                    <span class="grille-skips__taux">{{ e.valeur }}</span>
+                    {% if e.compte %}<span class="grille-skips__compte" title="{{ e.note }}">{{ e.compte }}</span>{% endif %}
+                  </li>
+                {% endfor %}
+              </ol>
+            </section>
+          {% endif %}
+        {% endfor %}
+        {# Mix YouTube : bloc caché sans YouTube #}
+        {% if page.mix %}{{ podium(page.mix) }}{% endif %}
+      </div>
+
+      {% if page.recaps %}
+        <section class="bloc stats__recap">
+          {{ titre('Récap', id='recap') }}
+          {% if page.recaps.plateformes %}<p class="recap-plateformes">{{ page.recaps.plateformes }}</p>{% endif %}
+          <div class="recaps">
+            {% for nom, periodes in (('Mois', page.recaps.mois), ('Années', page.recaps.annees)) %}
+              <div class="recaps__colonne" data-voir-plus>
+                <span class="recaps__titre">{{ nom }}</span>
+                <ol class="recaps__liste">
+                  {% for p in periodes %}
+                    <li{% if loop.index > 5 %} hidden{% endif %}>
+                      <a class="recaps__lien{% if loop.first %} recaps__lien--recent{% endif %}" href="{{ url_for('pages.recap', periode=p.cle) }}">{{ p.libelle }}</a>
+                    </li>
+                  {% endfor %}
+                </ol>
+                {% if periodes|length > 5 %}<button type="button" class="lien-bouton recaps__plus" data-plus>Voir plus</button>{% endif %}
+              </div>
             {% endfor %}
-          </ol>
+          </div>
         </section>
-      {% endfor %}
+      {% endif %}
     </div>
   {% else %}
     <div class="vide">

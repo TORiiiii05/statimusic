@@ -81,3 +81,55 @@ Un album = titre de l'album + artiste principal (le premier crédité). Les vers
 | 6 | Démos (Mira Sol) | | 465 s | 3 | 20/04/2025 22:00 |
 | 7 | Feu de camp (Remixes) (Kalo) | | 425 s | 2 | 10/05/2025 09:30 |
 | 8 | Néons - Single (Lune Rousse) | 2 × 210 | 420 s | 2 | 05/04/2025 20:00 |
+
+## Lot 5a : graphiques, skips et récaps
+
+Valeurs vérifiées par tests/test_graphiques.py. Heures et jours dans le fuseau de Paris. Le temps compte toutes les écoutes (skips compris) ; « écoutes » = écoutes valides (30 s ou plus).
+
+### Écoute au fil du temps (par mois, Deezer)
+
+| Mois | Temps | Écoutes |
+|---|---|---|
+| 2025-03 | 934 s | 5 |
+| 2025-04 | 965 s | 5 |
+| 2025-05 | 1 180 s | 5 |
+| 2025-06 | 840 s | 4 |
+| 2025-07 | 1 015 s | 5 |
+| 2025-08 | 1 140 s | 5 |
+| 2025-09 | 775 s | 4 |
+| 2025-10 | 1 690 s | 8 |
+
+Contrôle : total 8 539 s.
+
+### Horloge
+
+0 h : 920 s, 4 écoutes (l'heure la plus écoutée) – 1 h : 269 s, 1 écoute (n°5, 29 s, compte dans le temps mais pas dans les écoutes) – 2 h : 620 s, 3 écoutes (n°43 et n°44 à 02:30) – 20 h : 825 s, 4 écoutes – de 4 h à 8 h : rien. Total des 24 heures : 8 539 s.
+
+### Les plus skippés
+
+Lancements = écoutes valides + skips. Taux calculé seulement à partir de 10 lancements et d'au moins 1 skip.
+
+| Rang | Artiste | Lancements | Skips | Taux |
+|---|---|---|---|---|
+| 1 | Kalo | 17 | 4 | 23,5 % |
+| 2 | Mira Sol | 15 | 3 | 20 % |
+| 3 | Lune Rousse | 21 | 2 | 9,5 % |
+
+Sons : aucun (Néons a 11 lancements et aucun skip ; les autres sons ont moins de 10 lancements).
+
+### Récap de mai 2025
+
+1 180 s sur 19 jours (du 01/05 au 19/05, première et dernière écoute du mois), 4 artistes, 5 écoutes.
+
+- Sons : Néons 480 s (2 écoutes), Néons (Live) 300 s, Feu de camp - Remix 200 s, Marée 200 s.
+- Artistes : Lune Rousse 980 s, puis DJ Opale, Kalo et Mira Sol à 200 s chacun (égalité parfaite : ordre alphabétique).
+- Albums : Ville Basse 680 s, Live à la Cigale 300 s, Feu de camp (Remixes) 200 s.
+- Course : par jour, du 01/05 au 19/05.
+
+### Récap de 2025
+
+Égal à la vue par défaut : 8 539 s, 213 jours, 5 artistes, 41 écoutes ; mêmes classements.
+
+### Course des artistes
+
+213 jours, donc par semaine (du lundi au dimanche) : 32 semaines, la première commençant au premier jour écouté (samedi 29/03/2025), puis du lundi 31/03/2025 au lundi 27/10/2025. Artistes passés dans le top 7 à un moment (top du moment, design_v2.md), rangés selon leur place finale : Lune Rousse, Kalo, Mira Sol, Ciel, Mon Mari, DJ Opale. Cumul de Lune Rousse : 709 s, 919 s… 4 429 s ; de Kalo : 45 s, 455 s… 2 565 s.

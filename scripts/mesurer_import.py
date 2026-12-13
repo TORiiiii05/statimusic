@@ -54,7 +54,7 @@ select relname as "table", n_live_tup as lignes,
 from pg_stat_user_tables
 where schemaname = 'public'
   and relname in ('sons', 'sons_identifiants', 'sons_artistes', 'sons_albums', 'artistes', 'albums',
-                  'classements', 'resumes', 'imports')
+                  'classements', 'resultats', 'resumes', 'imports')
 union all
 select 'BASE ENTIÈRE', null, pg_size_pretty(pg_database_size(current_database())),
        pg_database_size(current_database())

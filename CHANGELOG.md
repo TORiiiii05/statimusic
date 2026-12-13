@@ -1,5 +1,27 @@
 # Journal des changements
 
+## Lot 5a – Stats complètes : vue par défaut (13/12/2026)
+
+- Lot 5 coupé en quatre (décidé le 13/12/2026) : 5a vue par défaut, 5b filtres, 5c recherche et pages détail, 5d points techniques reportés.
+- Nouveaux calculs à l'import et au recalcul (`app/stats/graphiques.py`) : écoute au fil du temps (par mois et par plateforme), horloge (24 heures), course des artistes (par jour, semaine ou mois selon la durée), les plus skippés (10 lancements et 1 skip au moins, mix exclus), récap de chaque année et de chaque mois (chiffres, top 50, course).
+- Sons des tops regroupés par identifiant interne quand ils sont dans le catalogue, sinon par titre nettoyé + artiste principal (décidé le 13/12/2026). Tous les classements restent dans la base (décidé le 13/12/2026).
+- `supabase/migrations/0007_lot5a.sql` : table `resultats` (un bloc JSON par utilisateur et par graphique ou récap), RLS dans le même fichier, effacée avec le compte ; recalcul demandé pour les comptes existants. `scripts/verifier_rls.py` vérifie la nouvelle table.
+- Page Stats complète, dessinée par le serveur (SVG) : raccourcis, chiffres, podiums avec « Tout voir », écoute au fil du temps (Années / Mois, une barre ouvre son récap), course des artistes animée (3 / 5 / 7, Rejouer), répartition par plateforme, horloge, plus skippés, mix (caché sans YouTube), liste des récaps avec « Voir plus ».
+- Nouvelles pages : Top complet (artistes, sons, albums), Les plus skippés, top des mix, récap d'une année ou d'un mois et son top 50, page provisoire Posters.
+- Navigation des pages connectées : barre du bas sur téléphone, menu du haut sur ordinateur (Jeux grisé jusqu'au lot 8), en-tête qui se cache en descendant.
+- Tests : valeurs attendues du lot 5a (`tests/donnees/deezer_test_attendu.md`, `tests/test_graphiques.py`), pages de stats (`tests/test_pages_stats.py`).
+
+Après les premiers retours de Jules (13/12/2026) :
+- Course des artistes : top du moment, comme prévu par design_v2.md (un artiste peut entrer, passer n°1 puis sortir ; règle des couleurs) ; pastilles 3 / 5 / 7 réparées ; bouton rose « Jouer » à la première visite, course de 15 s, puis courbes finies et « Rejouer » ; repères en mois (« janv. ») ou en années ; la première semaine commence au premier jour écouté.
+- Écoute au fil du temps : même hauteur moyenne des barres en Années et en Mois.
+- « Temps d'écoute par plateforme » (ancien « Répartition par plateforme ») avec une échelle en heures et un axe ; « Horloge des écoutes ».
+- Aperçu des plus skippés : nombre de skips sur le nombre de lancements (« 6/23 »).
+- Récap d'un mois : marge entre le mois et l'année.
+- Écoute au fil du temps : toutes les barres en bleu, plus de barre mise en avant.
+- Course des artistes : photos écartées les unes des autres (fin et animation) et posées au bon niveau ; la légende suit l'animation (top du moment et temps cumulé à chaque pas), cachée avant le premier « Jouer ».
+- Plus skippés : les sons de moins de 30 s (intros, interludes) n'y comptent plus, ni pour leurs artistes.
+- Mémoire du précalcul divisée par deux (clés partagées, featurings séparés sur les seules colonnes utiles) : +98 Mo au lieu de +188 Mo sur un gros historique inventé.
+
 ## Lot 4b – YouTube et YouTube Music (11/12/2026)
 
 - Import Google Takeout (`app/historique/youtube.py`) : le .zip de Google tel quel, ou `watch-history` seul en .html ou .json. Lecture en continu, jamais le fichier entier en mémoire. Dans le zip, seul l'historique des vidéos regardées est lu (recherches, commentaires, abonnements jamais ouverts). Dates du .html en français et en anglais ; « CET » = UTC+1 toute l'année (vérifié sur le vrai export). Pubs, publications et vidéos supprimées écartées.

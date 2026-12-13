@@ -1,6 +1,7 @@
 """Pages du site."""
 
 import logging
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as DelaiDepasse
@@ -92,14 +93,86 @@ def images():
     return reponse
 
 
+def _lien(nom: str, **valeurs) -> str:
+    return url_for(f"pages.{nom}", **valeurs)
+
+
+def _rendu(gabarit: str, **valeurs):
+    """Pages de stats : images Deezer seulement si l'appel à Deezer est permis."""
+    return render_template(gabarit, deezer=bool(current_app.config.get("IMAGES_DEEZER")), **valeurs)
+
+
 @pages.route("/stats")
 @connexion_requise
 def stats():
     debut = time.perf_counter()
-    page = lecture.lire(source_stats(), uid())
+    page = lecture.lire(source_stats(), uid(), _lien)
     duree = time.perf_counter() - debut
     if page is None and not services.base().imports_utilisateur(uid()):
         # Compte sans aucun import : sa page d'arrivée est Importer (arborescence_v2.md).
         return redirect(url_for("envoi.importer"))
-    return render_template("stats.html", page=page, deezer=bool(current_app.config.get("IMAGES_DEEZER")),
-                           duree_lecture=duree if current_app.config.get("OUTILS_DEV") else None)
+    return _rendu("stats.html", page=page,
+                  duree_lecture=duree if current_app.config.get("OUTILS_DEV") else None)
+
+
+@pages.route("/stats/top/<any(artistes, sons, albums):categorie>")
+@connexion_requise
+def top(categorie):
+    page = lecture.lire_top(source_stats(), uid(), lecture.PLURIELS[categorie], _lien)
+    return _rendu("top.html", page=page, retour=url_for("pages.stats"))
+
+
+@pages.route("/stats/mix")
+@connexion_requise
+def mix():
+    return _rendu("top.html", page=lecture.lire_mix(source_stats(), uid()), retour=url_for("pages.stats"))
+
+
+@pages.route("/stats/skips")
+@connexion_requise
+def skips_defaut():
+    return redirect(url_for("pages.skips", categorie="artistes"))
+
+
+@pages.route("/stats/skips/<any(artistes, sons):categorie>")
+@connexion_requise
+def skips(categorie):
+    page = lecture.lire_skips(source_stats(), uid(), lecture.PLURIELS[categorie], _lien)
+    if page is None:
+        abort(404)
+    return _rendu("top.html", page=page, retour=url_for("pages.stats"), skips=True)
+
+
+# Une année (« 2025 ») ou un mois (« 2025-03 ») : rien de personnel dans l'adresse.
+_PERIODE = re.compile(r"[0-9]{4}(-(0[1-9]|1[0-2]))?")
+
+
+def _periode_valide(periode: str) -> None:
+    if not _PERIODE.fullmatch(periode):
+        abort(404)
+
+
+@pages.route("/stats/recap/<periode>")
+@connexion_requise
+def recap(periode):
+    _periode_valide(periode)
+    page = lecture.lire_recap(source_stats(), uid(), periode, _lien)
+    if page is None:
+        abort(404)
+    return _rendu("recap.html", page=page)
+
+
+@pages.route("/stats/recap/<periode>/top/<any(artistes, sons, albums):categorie>")
+@connexion_requise
+def recap_top(periode, categorie):
+    _periode_valide(periode)
+    page = lecture.lire_recap_top(source_stats(), uid(), periode, lecture.PLURIELS[categorie], _lien)
+    if page is None:
+        abort(404)
+    return _rendu("top.html", page=page, retour=url_for("pages.recap", periode=periode), recap=True)
+
+
+@pages.route("/posters")
+@connexion_requise
+def posters():
+    return render_template("posters.html")

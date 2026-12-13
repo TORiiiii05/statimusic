@@ -287,10 +287,101 @@ a { color: inherit; }
   color: var(--sur-couleur);
 }
 
+/* Barre du haut avec flèche retour */
+.barre-retour {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  margin: 0 0 var(--e-4);
+  font-weight: 600;
+  text-decoration: none;
+}
+.barre-retour:hover { color: var(--rose); }
+
+/* Bouton qui ressemble à un lien (« Voir plus », « Rejouer ») */
+.lien-bouton {
+  display: block;
+  min-height: 44px;
+  margin: var(--e-2) auto 0;
+  padding: 0 var(--e-3);
+  border: 0;
+  background: none;
+  color: var(--texte);
+  font-family: var(--police-texte);
+  font-size: var(--t-petit);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lien-bouton:hover { color: var(--rose); }
+
+/* Pages connectées : header collé en haut, qui se cache quand on descend et revient
+   dès qu'on remonte (js/entete.js) ; barre du bas toujours visible sur téléphone. */
+.header--collant {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--fond);
+  transition: transform .2s ease-out;
+}
+.entete-cache .header--collant { transform: translateY(-100%); }
+
+.menu-haut { display: none; }
+
+.barre-bas {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  height: 72px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  border-top: var(--bordure);
+  background: var(--fond);
+}
+.barre-bas__lien {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 48px;
+  color: var(--texte-doux);
+}
+.barre-bas__lien .icone { width: 26px; height: 26px; }
+.barre-bas__lien[aria-current="page"] { color: var(--rose); }
+.barre-bas__lien[aria-current="page"] .icone { stroke-width: 2.5; }
+.barre-bas__lien[aria-disabled="true"] { opacity: .4; }
+a.barre-bas__lien:hover { color: var(--rose); }
+.avec-navigation { padding-bottom: 72px; }
+
 @media (min-width: 900px) {
   .header { padding: var(--e-3) 28px; }
   .header__logo { width: 46px; height: 46px; }
   .header__nom { font-size: 32px; }
+
+  /* Ordinateur : menu Stats – Posters – Jeux en haut, pas de barre du bas */
+  .menu-haut {
+    display: flex;
+    gap: var(--e-5);
+    margin-right: auto;
+    margin-left: var(--e-5);
+  }
+  .menu-haut__lien {
+    padding: var(--e-2) 0;
+    border-bottom: 3px solid transparent;
+    font-size: 17px;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--texte-doux);
+  }
+  a.menu-haut__lien:hover { color: var(--rose); }
+  .menu-haut__lien[aria-current="page"] { color: var(--texte); border-bottom: var(--soulignement); }
+  .menu-haut__lien[aria-disabled="true"] { opacity: .4; }
+  .barre-bas { display: none; }
+  .avec-navigation { padding-bottom: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

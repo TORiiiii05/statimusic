@@ -11,6 +11,7 @@ from supabase import Client
 
 PAQUET = 500        # lignes par envoi
 PAQUET_CLES = 100   # valeurs par recherche (elles passent dans l'adresse de la requête)
+PAQUET_BLOCS = 20   # blocs de résultats par envoi (un récap pèse environ 15 Ko)
 
 
 def _paquets(lignes: list, taille: int):
@@ -102,7 +103,7 @@ class BaseSupabase:
         return lignes[0] if lignes else None
 
     def effacer_tables(self, utilisateur_id: str) -> None:
-        for table in ("imports", "classements", "resumes"):
+        for table in ("imports", "classements", "resumes", "resultats"):
             self.client.table(table).delete().eq("utilisateur_id", utilisateur_id).execute()
 
     def chemins_exports_attendus(self) -> set[str]:
@@ -117,11 +118,19 @@ class BaseSupabase:
             trouves |= {ligne["id"] for ligne in lignes}
         return trouves
 
-    def remplacer_resultats(self, utilisateur_id: str, resume: dict | None, classements: list[dict]) -> None:
+    def remplacer_resultats(self, utilisateur_id: str, resume: dict | None, classements: list[dict],
+                            blocs: dict[str, dict]) -> None:
+        # Tous les blocs partent, cache des filtres compris (lot 5b) : il ne vaut plus rien.
+        self.client.table("resultats").delete().eq("utilisateur_id", utilisateur_id).execute()
         self.client.table("classements").delete().eq("utilisateur_id", utilisateur_id).execute()
         if resume is None:
             self.client.table("resumes").delete().eq("utilisateur_id", utilisateur_id).execute()
             return
+        maintenant = datetime.now(timezone.utc).isoformat()
+        lignes_blocs = [{"utilisateur_id": utilisateur_id, "bloc": nom, "contenu": contenu, "calcule_le": maintenant}
+                        for nom, contenu in blocs.items()]
+        for paquet in _paquets(lignes_blocs, PAQUET_BLOCS):
+            self.client.table("resultats").insert(paquet, returning="minimal").execute()
         self.client.table("resumes").upsert({
             "utilisateur_id": utilisateur_id, **resume,
             "calcule_le": datetime.now(timezone.utc).isoformat(),

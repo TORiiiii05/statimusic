@@ -9,15 +9,25 @@
   <link rel="stylesheet" href="{{ static_v('css/variables.css') }}">
   <link rel="stylesheet" href="{{ static_v('css/base.css') }}">
   <script src="{{ static_v('js/logo.js') }}" defer></script>
+  {% if nav and g.utilisateur %}<script src="{{ static_v('js/entete.js') }}" defer></script>{% endif %}
   {% block head %}{% endblock %}
 </head>
-<body>
+<body{% if nav and g.utilisateur %} class="avec-navigation"{% endif %}>
   {% from 'partials/icones.html' import icone %}
-  <header class="header">
+  <header class="header{% if nav and g.utilisateur %} header--collant{% endif %}">
     <a class="header__marque" href="{{ url_for('pages.accueil') }}">
       {% with classe_logo = 'header__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
       <span class="header__nom">Statimusic</span>
     </a>
+    {% if nav and g.utilisateur %}
+      {# Ordinateur : menu en haut (design_v2.md, « Stats générales (ordinateur) ») #}
+      <nav class="menu-haut" aria-label="Navigation principale">
+        <a class="menu-haut__lien" href="{{ url_for('pages.stats') }}" {% if nav == 'stats' %}aria-current="page"{% endif %}>Stats</a>
+        <a class="menu-haut__lien" href="{{ url_for('pages.posters') }}" {% if nav == 'posters' %}aria-current="page"{% endif %}>Posters</a>
+        {# Jeux : lot 8 #}
+        <span class="menu-haut__lien" aria-disabled="true">Jeux</span>
+      </nav>
+    {% endif %}
     {% block header_droite %}
       <nav class="header__droite">
         {% if g.utilisateur %}
@@ -38,5 +48,14 @@
     {% endwith %}
     {% block contenu %}{% endblock %}
   </main>
+
+  {% if nav and g.utilisateur %}
+    {# Téléphone : barre du bas, toujours visible (design_v2.md, « Barre du bas ») #}
+    <nav class="barre-bas" aria-label="Navigation principale">
+      <a class="barre-bas__lien" href="{{ url_for('pages.stats') }}" aria-label="Stats" {% if nav == 'stats' %}aria-current="page"{% endif %}>{{ icone('stats') }}</a>
+      <a class="barre-bas__lien" href="{{ url_for('pages.posters') }}" aria-label="Posters" {% if nav == 'posters' %}aria-current="page"{% endif %}>{{ icone('oeil') }}</a>
+      <span class="barre-bas__lien" aria-label="Jeux, bientôt" aria-disabled="true" role="img">{{ icone('manette') }}</span>
+    </nav>
+  {% endif %}
 </body>
 </html>
