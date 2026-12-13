@@ -27,6 +27,7 @@ from app.historique import regles
 FUSEAU_DEFAUT = "Europe/Paris"
 COLONNES_CLASSEMENT = ["rang", "cle", "nom", "artistes", "secondes", "ecoutes", "decouverte_utc", "element"]
 _COLONNES_PAR_ARTISTE = ["artistes", "secondes", "valide", "date_utc", "locale"]
+TRI_TEMPS, TRI_ECOUTES = "secondes", "ecoutes"
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,7 @@ def calculer(historique: pd.DataFrame, fuseau: str = FUSEAU_DEFAUT, exceptions=N
 
     df = preparer(historique, fuseau, exceptions)
     tous = classer_tout(df)
-    mix = _classer(df[df["mix"]], "cle_mix", "titre", artistes=("artiste", _seul))
+    mix = classer_mix(df)
     resume = resumer(df, tous)
     blocs = graphiques.calculer(df, tous)
     return VueDefaut(resume, tous.artistes, tous.sons, tous.albums, mix, blocs)
@@ -114,14 +115,17 @@ def preparer(historique: pd.DataFrame, fuseau: str = FUSEAU_DEFAUT, exceptions=N
     df["artistes"] = df["artiste"].map(separes)
     df["principal"] = df["artistes"].map(lambda noms: noms[0] if noms else "")
     df["titre_propre"] = df["titre"].map(titres)
-    df["cle_son"] = [cle(t, p) for t, p in zip(df["titre_propre"], df["principal"])]
+    # .tolist() avant de parcourir : parcourir les colonnes valeur par valeur est lent
+    # (texte rangé au format Arrow), 4 fois plus pour un historique de 140 000 écoutes (lot 5b).
+    principaux = df["principal"].tolist()
+    df["cle_son"] = [cle(t, p) for t, p in zip(df["titre_propre"].tolist(), principaux)]
     # Un son rattaché au catalogue se reconnaît à son identifiant interne : deux titres un
     # peu différents du même son (même ISRC) ne font qu'un (relecture du lot 2, 13/12/2026).
     ids = {}
     df["groupe_son"] = [ids.setdefault(i, f"#{i}") if not pd.isna(i) else c
-                        for i, c in zip(df["son_id"], df["cle_son"])]
-    df["cle_album"] = [cle(a, p) for a, p in zip(df["album"], df["principal"])]
-    df["cle_mix"] = [cle(t, a) for t, a in zip(df["titre"], df["artiste"])]
+                        for i, c in zip(df["son_id"].tolist(), df["cle_son"].tolist())]
+    df["cle_album"] = [cle(a, p) for a, p in zip(df["album"].tolist(), principaux)]
+    df["cle_mix"] = [cle(t, a) for t, a in zip(df["titre"].tolist(), df["artiste"].tolist())]
     return df
 
 
@@ -135,14 +139,22 @@ def par_artiste(tops: pd.DataFrame) -> pd.DataFrame:
     return lignes.assign(cle_artiste=lignes["artistes"].map(cles))
 
 
-def classer_tout(df: pd.DataFrame) -> Classements:
-    """Classements artistes, sons, albums d'un ensemble d'écoutes (mix exclus)."""
+def classer_tout(df: pd.DataFrame, tri: str = TRI_TEMPS) -> Classements:
+    """Classements artistes, sons, albums d'un ensemble d'écoutes (mix exclus).
+
+    `tri` : « secondes » (temps d'écoute, par défaut) ou « ecoutes » (filtre « Nombre
+    d'écoutes », lot 5b : écoutes valides d'abord, puis temps d'écoute)."""
     tops = df[~df["mix"]]
     sons = _classer(tops, "groupe_son", "titre_propre", artistes=("artistes", list),
-                    element="son_id", cle_affichee="cle_son")
-    albums = _classer(tops[tops["album"] != ""], "cle_album", "album", artistes=("principal", _seul))
-    artistes = _classer(par_artiste(tops), "cle_artiste", "artistes", artistes=None)
+                    element="son_id", cle_affichee="cle_son", tri=tri)
+    albums = _classer(tops[tops["album"] != ""], "cle_album", "album", artistes=("principal", _seul), tri=tri)
+    artistes = _classer(par_artiste(tops), "cle_artiste", "artistes", artistes=None, tri=tri)
     return Classements(artistes, sons, albums)
+
+
+def classer_mix(df: pd.DataFrame, tri: str = TRI_TEMPS) -> pd.DataFrame:
+    """Classement des mix YouTube, par titre de la vidéo et chaîne."""
+    return _classer(df[df["mix"]], "cle_mix", "titre", artistes=("artiste", _seul), tri=tri)
 
 
 def resumer(df: pd.DataFrame, tous: Classements) -> Resume:
@@ -174,12 +186,13 @@ def _seul(nom: str) -> list[str]:
 
 
 def _classer(df: pd.DataFrame, cle: str, nom: str, artistes, element: str | None = None,
-             cle_affichee: str | None = None) -> pd.DataFrame:
+             cle_affichee: str | None = None, tri: str = TRI_TEMPS) -> pd.DataFrame:
     """Classement complet.
 
     `artistes` : (colonne, fonction qui en tire la liste des noms), ou None (le nom lui-même).
     `element` : colonne de l'identifiant du catalogue, s'il est connu dans l'historique.
     `cle_affichee` : colonne gardée comme clé du résultat (la plus fréquente du groupe).
+    `tri` : « secondes » ou « ecoutes » ; à égalité, l'autre, puis la découverte, puis la clé.
     """
     if df.empty:
         return classement_vide()
@@ -205,8 +218,9 @@ def _classer(df: pd.DataFrame, cle: str, nom: str, artistes, element: str | None
     affichee = _plus_frequent(df, cle, cle_affichee) if cle_affichee else None
 
     resultat = resultat.rename_axis("cle").reset_index()
+    ordre = ["ecoutes", "secondes"] if tri == TRI_ECOUTES else ["secondes", "ecoutes"]
     resultat = resultat.sort_values(
-        ["secondes", "ecoutes", "decouverte_utc", "cle"], ascending=[False, False, True, True]
+        [*ordre, "decouverte_utc", "cle"], ascending=[False, False, True, True]
     ).reset_index(drop=True)
     if affichee is not None:
         resultat["cle"] = resultat["cle"].map(affichee)

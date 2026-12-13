@@ -58,6 +58,8 @@ Remplace la décision du 06/12/2026 (catalogue préchargé depuis l'API Deezer),
 - Un changement de filtre : calcul à la demande depuis le .parquet, puis résultat gardé dans le cache des filtres.
 - Pages détail : courbes et recommandations « À la même période » précalculées pour les éléments les plus écoutés seulement (par exemple le top 200 de chaque catégorie), calculées à la demande pour les autres.
 - Règle de rapidité précisée : moins d'1 seconde pour la vue par défaut et pour un filtre déjà utilisé ; quelques secondes au maximum pour un nouveau filtre, avec un indicateur de chargement. Passage possible à des tables de totaux par mois plus tard si les filtres sont trop lents.
+- **Codé au lot 5b (13/12/2026)** : filtres choisis rangés dans la colonne `filtres` de la table utilisateurs (jamais dans l'adresse des pages). Un nouveau filtre est calculé en arrière-plan, un seul calcul à la fois sur le serveur ; la page montre le logo qui tourne et se recharge quand c'est prêt. Résultat (résumé, top 50 de chaque catégorie, évolution, horloge, course, skips) rangé dans la table resultats (bloc « filtre:<dates>_<unité>_<plateformes> ») ; 10 filtres gardés au plus par utilisateur. Un calcul pendant lequel l'historique change (import, recalcul) n'est pas rangé. Décidé avec Jules : « 30 derniers jours », « Cette année » et « L'année dernière » comptés à partir d'aujourd'hui, dans le fuseau de l'utilisateur ; récaps jamais filtrés ; l'unité « Nombre d'écoutes » change les chiffres, les tops (classés par écoutes valides, puis par temps) et les graphiques, pas les skips ; seules les plateformes importées sont proposées.
+- **Mesuré le 13/12/2026, en local, sur l'historique fusionné de Jules (139 000 écoutes)** : nouveau filtre sur tout l'historique 4,8 s (téléchargement 0,3 s, préparation 1,1 s, classements 0,7 s, skips 0,6 s, identifiants du catalogue 0,4 s) ; sur une année 1,2 s ; filtre déjà calculé 0,1 s. Mémoire du processus au plus 308 Mo (+170 Mo pendant le calcul). Si un import tourne en même temps (+130 Mo mesurés au lot 4b), le serveur resterait vers 440 Mo, sous les 512 Mo mais sans grande marge. La préparation des écoutes a été accélérée au passage (2,5 s → 1,1 s), ce qui profite aussi au précalcul de l'import.
 
 ## Import (décidé le 06/12/2026)
 
@@ -127,7 +129,7 @@ Remplace la décision du 06/12/2026 (catalogue préchargé depuis l'API Deezer),
 - course des artistes : cumul de chaque artiste passé dans le top 7 à un moment de la période (la page montre le top du moment, design_v2.md), par jour (31 jours au plus), par semaine du lundi au dimanche (un an au plus) ou par mois.
 - récaps : chiffres clés et top 50 de chaque année et de chaque mois.
 - pages détail : courbe et recommandations, pour le top 200 de chaque catégorie.
-- cache des filtres : utilisateur, filtre, page, résultat (lot 5b, dans la table resultats).
+- cache des filtres : une ligne par filtre et par utilisateur dans la table resultats (bloc « filtre:… »), avec tous les blocs que les pages filtrées affichent (fait au lot 5b).
 
 **5. Jeux** (tables, option D de `jeux_temps_reel_v2.md`)
 - profil de jeu : sons de chaque utilisateur qui peuvent sortir en partie. Lu directement dans Supabase par les téléphones, sans passer par Flask : un redémarrage du serveur ne coupe pas une partie.

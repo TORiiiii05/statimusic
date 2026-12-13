@@ -222,3 +222,93 @@ a.reglage:hover .reglage__libelle { color: var(--rose); }
 
 .liste-effacee { margin: 0 0 var(--e-4); padding-left: var(--e-4); }
 .liste-effacee li { margin: 0 0 var(--e-1); }
+
+/* Filtres (lot 5b, maquette « Filtres ») : période en boutons radio ronds (point rose),
+   unité en deux segments (choisi = fond crème), plateformes en cases carrées
+   (cochée = fond rose et coche sombre), « Appliquer » fixé en bas. */
+.filtres__section { border: 0; margin: 0 0 var(--e-5); padding: 0; min-width: 0; }
+.filtres__section legend {
+  padding: 0;
+  font-family: var(--police-titre);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+.filtres__liste { border-top: 1px solid var(--texte-doux); }
+.filtres__ligne {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--texte-doux);
+  cursor: pointer;
+}
+.filtres__radio, .filtres__case {
+  appearance: none;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: var(--bordure);
+  background: var(--fond);
+  display: grid;
+  place-content: center;
+  cursor: pointer;
+}
+.filtres__radio { border-radius: 50%; }
+.filtres__radio:checked { border-color: var(--rose); }
+.filtres__radio:checked::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--rose);
+}
+.filtres__case:checked { border-color: var(--rose); background: var(--rose); }
+.filtres__case:checked::before {
+  content: "";
+  width: 10px;
+  height: 5px;
+  margin-top: -3px;
+  border-left: 3px solid var(--sur-couleur);
+  border-bottom: 3px solid var(--sur-couleur);
+  transform: rotate(-45deg);
+}
+.filtres__radio:focus-visible, .filtres__case:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
+
+/* Dates libres : seulement quand « Choisir des dates… » est coché */
+.filtres__dates {
+  display: none;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--e-2) var(--e-3);
+  padding: var(--e-3) 0;
+  border-bottom: 1px solid var(--texte-doux);
+}
+.filtres__ligne:has(input[value="dates"]:checked) + .filtres__dates { display: grid; }
+.filtres__dates .champ__libelle { margin: 0; }
+.filtres__dates .champ__saisie { color-scheme: dark; }
+
+.segments { display: grid; grid-template-columns: 1fr 1fr; border: var(--bordure); }
+.segments__choix { position: relative; cursor: pointer; }
+.segments__choix input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.segments__choix span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 var(--e-2);
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+}
+.segments__choix input:checked + span { background: var(--texte); color: var(--sur-couleur); }
+.segments__choix input:focus-visible + span { outline: 2px solid var(--rose); outline-offset: -4px; }
+
+.filtres__appliquer {
+  position: sticky;
+  bottom: 0;
+  margin: 0 calc(-1 * var(--e-4));
+  padding: var(--e-3) var(--e-4) var(--e-4);
+  background: var(--fond);
+  border-top: 1px solid var(--texte-doux);
+}

@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'partials/stats.html' import liste, rappel_filtres %}
+{% from 'partials/stats.html' import liste, rappel_filtres, attente_filtre, vide_filtre %}
 {% from 'partials/icones.html' import icone %}
 {% set nav = 'stats' %}
 
@@ -10,30 +10,37 @@
   <script src="{{ static_v('js/images.js') }}" defer
           data-adresse="{{ url_for('pages.images') }}"
           {% if deezer %}data-cadre-deezer="{{ static_v('deezer/cadre.html') }}"{% endif %}></script>
+  <script src="{{ static_v('js/attente.js') }}" defer></script>
 {% endblock %}
 
 {% block contenu %}
   <a class="barre-retour" href="{{ retour }}">{{ icone('retour') }}<span>{{ 'Récap' if recap else 'Stats' }}</span></a>
   <h1 class="titre-page">{{ page.titre }}</h1>
-  {# Un récap ignore la période choisie : pas de rappel des filtres #}
-  {% if not recap %}{{ rappel_filtres() }}{% endif %}
+  {# Un récap ne suit jamais les filtres : pas de rappel des filtres #}
+  {% if not recap %}{{ rappel_filtres(rappel) }}{% endif %}
 
-  {% if page.onglets %}
-    <nav class="onglets" aria-label="Catégories">
-      {% for libelle, adresse, actif in page.onglets %}
-        <a class="onglets__lien" href="{{ adresse }}"{% if actif %} aria-current="page"{% endif %}>{{ libelle }}</a>
-      {% endfor %}
-    </nav>
-  {% endif %}
-
-  {% if page.lignes %}
-    {{ liste(page.lignes, page.forme) }}
-    {% if page.lignes|length >= 50 %}<p class="legende liste__fin">Les 50 premiers</p>{% endif %}
+  {% if attente %}
+    {{ attente_filtre(attente) }}
+  {% elif vide %}
+    {{ vide_filtre() }}
   {% else %}
-    <p class="message-info">Rien à classer ici pour l'instant.</p>
-  {% endif %}
+    {% if page.onglets %}
+      <nav class="onglets" aria-label="Catégories">
+        {% for libelle, adresse, actif in page.onglets %}
+          <a class="onglets__lien" href="{{ adresse }}"{% if actif %} aria-current="page"{% endif %}>{{ libelle }}</a>
+        {% endfor %}
+      </nav>
+    {% endif %}
 
-  {% if skips %}
-    <p class="note">Un skip, c'est une écoute de moins de 30 s. Le taux n'est calculé que pour les titres lancés au moins 10 fois.</p>
+    {% if page.lignes %}
+      {{ liste(page.lignes, page.forme) }}
+      {% if page.lignes|length >= 50 %}<p class="legende liste__fin">Les 50 premiers</p>{% endif %}
+    {% else %}
+      <p class="message-info">Rien à classer ici pour l'instant.</p>
+    {% endif %}
+
+    {% if skips %}
+      <p class="note">Un skip, c'est une écoute de moins de 30 s. Le taux n'est calculé que pour les titres lancés au moins 10 fois.</p>
+    {% endif %}
   {% endif %}
 {% endblock %}

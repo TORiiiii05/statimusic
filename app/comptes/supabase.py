@@ -38,7 +38,7 @@ _CODES = {
     "over_email_send_rate_limit": "trop_d_essais",
 }
 
-_COLONNES = "id,nom,fuseau,version_session,recalcul_demande"
+_COLONNES = "id,nom,fuseau,version_session,recalcul_demande,filtres"
 
 
 def _traduire(erreur: AuthError, par_defaut: str = "indisponible") -> ErreurCompte:

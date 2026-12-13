@@ -34,6 +34,21 @@ def duree(secondes: float) -> str:
     return f"{nombre(heures)}{ESPACE}h"
 
 
+def ecoutes(n: int) -> str:
+    """214 → « 214 écoutes » ; 1 → « 1 écoute » (filtre « Nombre d'écoutes », lot 5b)."""
+    return f"{nombre(n)}{ESPACE}écoute" + ("s" if n > 1 else "")
+
+
+def moyenne(n: float) -> str:
+    """Écoutes par jour : 34,6 → « 34 » ; sous 10, un chiffre après la virgule (0,19 → « 0,1 »).
+    Toujours arrondi à l'inférieur, comme les durées."""
+    if n >= 10:
+        return nombre(math.floor(n))
+    dixiemes = math.floor(round(n * 10, 6))   # round : 2,3 × 10 ne doit pas donner 22,999…
+    entier, reste = divmod(dixiemes, 10)
+    return f"{entier},{reste}" if reste else str(entier)
+
+
 def date_courte(moment, fuseau: str = "Europe/Paris") -> str:
     """Date et heure (avec fuseau) → « 02/02/2018 », le jour vu dans le fuseau de l'utilisateur."""
     from zoneinfo import ZoneInfo

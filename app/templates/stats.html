@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'partials/stats.html' import podium, resume, titre, image, course, barres, rappel_filtres, tout_voir %}
+{% from 'partials/stats.html' import podium, resume, titre, image, course, barres, rappel_filtres, tout_voir, attente_filtre, vide_filtre %}
 {% set nav = 'stats' %}
 
 {% block titre %}Stats – Statimusic{% endblock %}
@@ -10,6 +10,7 @@
           data-adresse="{{ url_for('pages.images') }}"
           {% if deezer %}data-cadre-deezer="{{ static_v('deezer/cadre.html') }}"{% endif %}></script>
   <script src="{{ static_v('js/stats.js') }}" defer></script>
+  <script src="{{ static_v('js/attente.js') }}" defer></script>
 {% endblock %}
 
 {% block contenu_classe %}contenu--large{% endblock %}
@@ -24,9 +25,12 @@
     <a class="raccourcis__lien" href="#habitudes">Habitudes</a>
     <a class="raccourcis__lien" href="#recap">Récap</a>
   </nav>
-  {{ rappel_filtres() }}
+  {{ rappel_filtres(rappel) }}
+  {% set ecoutes = page and page.unite == 'ecoutes' %}
 
-  {% if page %}
+  {% if attente %}
+    {{ attente_filtre(attente) }}
+  {% elif page %}
     <div class="stats">
       <section class="stats__resume" id="resume" aria-label="Résumé">
         {{ resume(page.chiffres) }}
@@ -46,8 +50,8 @@
                 <button type="button" class="onglets-bascule__bouton" role="tab" aria-selected="false" aria-controls="evolution-mois">Mois</button>
               </div>
             </div>
-            <div id="evolution-annees" role="tabpanel">{{ barres(page.evolution.annees, "Temps d'écoute par année") }}</div>
-            <div id="evolution-mois" role="tabpanel" hidden>{{ barres(page.evolution.mois, "Temps d'écoute des derniers mois") }}</div>
+            <div id="evolution-annees" role="tabpanel">{{ barres(page.evolution.annees, "Écoutes par année" if ecoutes else "Temps d'écoute par année") }}</div>
+            <div id="evolution-mois" role="tabpanel" hidden>{{ barres(page.evolution.mois, "Écoutes des derniers mois" if ecoutes else "Temps d'écoute des derniers mois") }}</div>
             <p class="legende">Touche une barre pour ouvrir son récap.</p>
           </section>
         {% endif %}
@@ -63,11 +67,11 @@
         {% if page.plateformes %}
           {% set d = page.plateformes %}
           <section class="bloc">
-            {{ titre("Temps d'écoute par plateforme") }}
+            {{ titre("Écoutes par plateforme" if ecoutes else "Temps d'écoute par plateforme") }}
             <ul class="legende-carres">
               {% for a in d.legende %}<li><span class="carre" style="background: {{ a.couleur }}"></span>{{ a.nom }}</li>{% endfor %}
             </ul>
-            <svg class="graphique" viewBox="0 0 {{ d.largeur }} 170" role="img" aria-label="Temps d'écoute par plateforme et par mois, la plus écoutée en bas" focusable="false">
+            <svg class="graphique" viewBox="0 0 {{ d.largeur }} 170" role="img" aria-label="{{ 'Écoutes' if ecoutes else "Temps d'écoute" }} par plateforme et par mois, la plus écoutée en bas" focusable="false">
               {% for t in d.traits %}
                 <path class="graphique__grille" d="M{{ d.gauche }} {{ t.y }}H{{ d.droite }}"/>
                 <text class="graphique__axe" x="0" y="{{ t.y + 4 }}">{{ t.libelle }}</text>
@@ -153,7 +157,10 @@
         </section>
       {% endif %}
     </div>
+  {% elif filtre_actif %}
+    {{ vide_filtre() }}
   {% else %}
+    {# Vue par défaut encore vide : import en cours ou historique retiré #}
     <div class="vide">
       {% with classe_logo = 'vide__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
       <h2 class="vide__titre">Ay caramba</h2>

@@ -1,5 +1,16 @@
 # Journal des changements
 
+## Lot 5b – Stats complètes : filtres (13/12/2026)
+
+- Page Paramètres › Filtres (`/parametres/filtres`, maquette « Filtres ») : période (tout l'historique, 30 derniers jours, cette année, l'année dernière, dates choisies), unité (temps d'écoute ou nombre d'écoutes), plateformes (seulement celles importées, au moins une). Filtres rangés sur le compte, jamais dans l'adresse des pages.
+- `supabase/migrations/0008_lot5b.sql` : colonne `filtres` de la table utilisateurs (RLS déjà en place).
+- Calcul d'un filtre à la demande, en arrière-plan, un seul à la fois sur le serveur (`app/stats/filtres.py`) ; résultat gardé dans la table resultats (10 filtres au plus par utilisateur), effacé à chaque import, retrait d'import, recalcul et à la suppression du compte. Un calcul pendant lequel l'historique change n'est pas gardé.
+- Stats, Top complet, Les plus skippés et Mix suivent les filtres ; les récaps jamais. Unité « Nombre d'écoutes » : chiffres, tops (classés par écoutes valides, puis par temps) et graphiques en écoutes ; skips inchangés.
+- Attente d'un nouveau filtre (logo qui tourne, page rechargée quand c'est prêt), message et « Réessayer » si le calcul échoue, rappel des filtres cliquable, état vide « Ay caramba » avec « Changer les filtres ».
+- Préparation des écoutes accélérée (2,5 s → 1,1 s sur 139 000 écoutes), au profit des filtres et du précalcul de l'import.
+- `scripts/mesurer_filtres.py`. Mesuré sur l'historique fusionné de Jules : nouveau filtre 4,8 s au plus, filtre déjà utilisé 0,1 s, +170 Mo de mémoire pendant le calcul.
+- Tests : `tests/test_filtres.py` (périodes, fuseau, unité, plateformes, cache, pages), valeurs calculées à la main sur les faux exports.
+
 ## Lot 5a – Stats complètes : vue par défaut (13/12/2026)
 
 - Lot 5 coupé en quatre (décidé le 13/12/2026) : 5a vue par défaut, 5b filtres, 5c recherche et pages détail, 5d points techniques reportés.

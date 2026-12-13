@@ -84,12 +84,13 @@ def _etiquette(periode: pd.Period, pas: str, debut: pd.Timestamp) -> str:
     return max(periode.start_time, debut.normalize()).strftime("%Y-%m-%d")
 
 
-def course(df: pd.DataFrame, artistes: pd.DataFrame, nombre: int = TOP_COURSE) -> dict:
+def course(df: pd.DataFrame, artistes: pd.DataFrame, nombre: int = TOP_COURSE, valeur: str = "secondes") -> dict:
     """Cumul du temps d'écoute, pas à pas, de chaque artiste qui a été dans le top `nombre`
     à un moment de la période (design_v2.md : le top du moment, pas le top final).
 
     Les artistes sont rangés selon leur place à la fin. La page choisit ensuite, à chaque
     pas, les 3, 5 ou 7 premiers (app/stats/dessins.py).
+    `valeur` : « secondes » (temps d'écoute) ou « valide » (nombre d'écoutes, filtre du lot 5b).
     """
     naives = df["locale"].dt.tz_localize(None)
     debut, fin = naives.min(), naives.max()
@@ -102,7 +103,7 @@ def course(df: pd.DataFrame, artistes: pd.DataFrame, nombre: int = TOP_COURSE) -
     if lignes.empty:
         return resultat
     lignes_periodes = lignes["locale"].dt.tz_localize(None).dt.to_period(frequence)
-    table = (lignes.groupby([lignes["cle_artiste"], lignes_periodes.rename("periode")])["secondes"].sum()
+    table = (lignes.groupby([lignes["cle_artiste"], lignes_periodes.rename("periode")])[valeur].sum()
              .unstack(fill_value=0).reindex(columns=periodes, fill_value=0).cumsum(axis=1))
     table = table.sort_index()   # à égalité de temps : ordre alphabétique de la clé
 

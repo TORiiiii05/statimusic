@@ -44,7 +44,7 @@
   <section class="reglages__section">
     <h2 class="reglages__titre">Stats</h2>
     <ul class="reglages__liste">
-      {{ ligne('Filtres', grise=True, note=note_import or 'Bientôt') }}
+      {{ ligne('Filtres', url_for('parametres.filtres'), periode_filtre if etat.a_historique, grise=not etat.a_historique, note=note_import) }}
       {{ ligne('Mes imports', url_for('parametres.imports'), grise=not etat.a_historique, note=note_import) }}
     </ul>
   </section>

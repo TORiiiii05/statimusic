@@ -13,6 +13,7 @@ from app import services
 from app.comptes import donnees, regles
 from app.comptes.regles import ErreurCompte
 from app.comptes.session import connexion_requise, deconnecter, limiteur, uid
+from app.stats import filtres as filtres_stats
 from app.stats.formats import date_courte
 
 parametres = Blueprint("parametres", __name__, url_prefix="/parametres")
@@ -59,8 +60,46 @@ def _verifier_mdp(mdp: str) -> None:
 @parametres.route("")
 @connexion_requise
 def index():
+    choix = filtres_stats.Filtres.depuis_json(g.utilisateur.get("filtres"))
+    periode = "Dates choisies" if choix.periode == "dates" else filtres_stats.PERIODES[choix.periode]
     return render_template("parametres/index.html", email=services.comptes().email(uid()),
-                           etat=etat_imports(g.utilisateur))
+                           etat=etat_imports(g.utilisateur), periode_filtre=periode)
+
+
+@parametres.route("/filtres", methods=["GET", "POST"])
+@connexion_requise
+def filtres():
+    """Période, unité, plateformes : pour tout le site (lot 5b). Rangés sur le compte,
+    jamais dans l'adresse des pages."""
+    from app.routes import plateformes_importees
+
+    disponibles = plateformes_importees()
+    choix = filtres_stats.Filtres.depuis_json(g.utilisateur.get("filtres"))
+    valeurs = {
+        "periode": choix.periode,
+        "debut": choix.debut.isoformat() if choix.debut else "",
+        "fin": choix.fin.isoformat() if choix.fin else "",
+        "unite": choix.unite,
+        "plateformes": list(choix.plateformes or disponibles),
+    }
+    erreur = None
+    if request.method == "POST":
+        try:
+            nouveaux = filtres_stats.verifier(request.form, disponibles)
+        except filtres_stats.ErreurFiltres as e:
+            erreur = e
+            valeurs = {
+                "periode": request.form.get("periode", "tout"), "debut": request.form.get("debut", ""),
+                "fin": request.form.get("fin", ""), "unite": request.form.get("unite", "temps"),
+                "plateformes": request.form.getlist("plateformes"),
+            }
+        else:
+            if nouveaux != choix:
+                services.comptes().modifier(uid(), {"filtres": nouveaux.en_json()})
+            return redirect(url_for("pages.stats"))
+    return render_template("parametres/filtres.html", valeurs=valeurs, erreur=erreur,
+                           periodes=filtres_stats.PERIODES, unites=filtres_stats.UNITES,
+                           plateformes=[(p, filtres_stats.PLATEFORMES[p]) for p in disponibles]), (400 if erreur else 200)
 
 
 @parametres.route("/nom", methods=["GET", "POST"])

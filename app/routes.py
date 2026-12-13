@@ -11,7 +11,7 @@ from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_te
 from app import services
 from app.comptes.session import connexion_requise, limiteur, uid
 from app.images import recherche
-from app.stats import lecture
+from app.stats import filtres, lecture
 
 journal = logging.getLogger(__name__)
 
@@ -42,6 +42,53 @@ def source_stats() -> lecture.SourceStats:
 
         source = lecture.SourceSupabase(client_serveur())
     return source
+
+
+def cache_filtres() -> filtres.CacheFiltres:
+    """Cache des filtres : table resultats sur le site ; les tests posent le leur."""
+    cache = current_app.extensions.get("cache_filtres")
+    if cache is None:
+        from app.supabase_client import client_serveur
+
+        cache = filtres.CacheSupabase(client_serveur())
+    return cache
+
+
+def filtres_choisis() -> filtres.Filtres:
+    return filtres.Filtres.depuis_json(g.utilisateur.get("filtres"))
+
+
+def plateformes_importees(source: lecture.SourceStats | None = None) -> list[str]:
+    """Plateformes de l'historique (bloc « recaps » de la vue par défaut), dans l'ordre du site."""
+    bloc = (source or source_stats()).blocs(uid(), ["recaps"]).get("recaps") or {}
+    return [p for p in filtres.PLATEFORMES if p in bloc.get("plateformes", [])]
+
+
+def vue_stats(relancer: bool = False):
+    """Source des pages de stats selon les filtres choisis : (source, filtres, attente).
+
+    Vue par défaut : lue telle quelle. Filtre déjà calculé : lu dans le cache. Sinon, le calcul
+    est lancé en arrière-plan et `attente` vaut « en_cours » (ou « erreur » si le dernier essai
+    a échoué : il n'est relancé que sur demande, `relancer`)."""
+    choix = filtres_choisis()
+    source = source_stats()
+    if choix.par_defaut:
+        return source, choix, None
+    fuseau = g.utilisateur["fuseau"]
+    jour = filtres.aujourdhui(fuseau)
+    cle = choix.cle(jour)
+    cache = cache_filtres()
+    contenu = cache.lire(uid(), cle)
+    if contenu is not None:
+        return lecture.SourceFiltree(source, contenu), choix, None
+    travail = (uid(), cle)
+    etat = filtres.CALCULS.etat(travail)
+    if etat is None or (etat == "erreur" and relancer):
+        compte, stockage, magasin = uid(), services.stockage(), services.magasin()
+        filtres.CALCULS.lancer(travail, lambda: filtres.calculer_et_ranger(
+            compte, fuseau, choix, jour, stockage, magasin, cache))
+        etat = "en_cours"
+    return None, choix, etat
 
 
 def source_images():
@@ -102,30 +149,64 @@ def _rendu(gabarit: str, **valeurs):
     return render_template(gabarit, deezer=bool(current_app.config.get("IMAGES_DEEZER")), **valeurs)
 
 
+def _rendu_filtre(gabarit: str, choix: filtres.Filtres, attente: str | None = None, **valeurs):
+    """Pages qui suivent les filtres : rappel des filtres, attente du calcul, état vide."""
+    return _rendu(gabarit, rappel=choix.rappel(), filtre_actif=not choix.par_defaut, attente=attente, **valeurs)
+
+
+def _relancer() -> bool:
+    return request.args.get("relancer") == "1"
+
+
 @pages.route("/stats")
 @connexion_requise
 def stats():
     debut = time.perf_counter()
-    page = lecture.lire(source_stats(), uid(), _lien)
+    source, choix, attente = vue_stats(_relancer())
+    page = lecture.lire(source, uid(), _lien, choix.unite) if source else None
     duree = time.perf_counter() - debut
-    if page is None and not services.base().imports_utilisateur(uid()):
+    if page is None and not attente and not services.base().imports_utilisateur(uid()):
         # Compte sans aucun import : sa page d'arrivée est Importer (arborescence_v2.md).
         return redirect(url_for("envoi.importer"))
-    return _rendu("stats.html", page=page,
-                  duree_lecture=duree if current_app.config.get("OUTILS_DEV") else None)
+    return _rendu_filtre("stats.html", choix, attente, page=page,
+                         duree_lecture=duree if current_app.config.get("OUTILS_DEV") else None)
+
+
+@pages.route("/stats/filtre/etat")
+@connexion_requise
+def etat_filtre():
+    """Lu toutes les secondes par la page d'attente : « pret », « en_cours » ou « erreur ».
+    Rien dans l'adresse : le filtre est celui du compte connecté."""
+    _, _, attente = vue_stats()
+    reponse = jsonify({"etat": attente or "pret"})
+    reponse.headers["Cache-Control"] = "no-store"
+    return reponse
+
+
+def _vide(source) -> bool:
+    """Filtre sans aucune écoute : état vide (« Ay caramba »)."""
+    resume = source.resume(uid()) if source else None
+    return not (resume and resume.get("nb_ecoutes"))
 
 
 @pages.route("/stats/top/<any(artistes, sons, albums):categorie>")
 @connexion_requise
 def top(categorie):
-    page = lecture.lire_top(source_stats(), uid(), lecture.PLURIELS[categorie], _lien)
-    return _rendu("top.html", page=page, retour=url_for("pages.stats"))
+    source, choix, attente = vue_stats(_relancer())
+    page = (lecture.lire_top(source, uid(), lecture.PLURIELS[categorie], _lien, choix.unite) if source
+            else lecture.PageTop("Top complet", [], "carree", []))
+    return _rendu_filtre("top.html", choix, attente, page=page, retour=url_for("pages.stats"),
+                         vide=bool(source) and not choix.par_defaut and _vide(source))
 
 
 @pages.route("/stats/mix")
 @connexion_requise
 def mix():
-    return _rendu("top.html", page=lecture.lire_mix(source_stats(), uid()), retour=url_for("pages.stats"))
+    source, choix, attente = vue_stats(_relancer())
+    page = (lecture.lire_mix(source, uid(), choix.unite) if source
+            else lecture.PageTop("Mix les plus écoutés", [], "carree", []))
+    return _rendu_filtre("top.html", choix, attente, page=page, retour=url_for("pages.stats"),
+                         vide=bool(source) and not choix.par_defaut and _vide(source))
 
 
 @pages.route("/stats/skips")
@@ -137,10 +218,16 @@ def skips_defaut():
 @pages.route("/stats/skips/<any(artistes, sons):categorie>")
 @connexion_requise
 def skips(categorie):
-    page = lecture.lire_skips(source_stats(), uid(), lecture.PLURIELS[categorie], _lien)
-    if page is None:
-        abort(404)
-    return _rendu("top.html", page=page, retour=url_for("pages.stats"), skips=True)
+    source, choix, attente = vue_stats(_relancer())
+    vide = bool(source) and not choix.par_defaut and _vide(source)
+    if attente or vide:
+        page = lecture.PageTop("Les plus skippés", [], "carree", [])
+    else:
+        page = lecture.lire_skips(source, uid(), lecture.PLURIELS[categorie], _lien)
+        if page is None:
+            abort(404)
+    return _rendu_filtre("top.html", choix, attente, page=page, retour=url_for("pages.stats"), skips=True,
+                         vide=vide)
 
 
 # Une année (« 2025 ») ou un mois (« 2025-03 ») : rien de personnel dans l'adresse.
