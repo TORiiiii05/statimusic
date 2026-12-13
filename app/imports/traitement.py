@@ -42,7 +42,7 @@ from app.historique.detection import plateforme_du_fichier
 from app.historique.youtube_api import CacheMemoire, SourceYouTube
 from app.historique.dedoublonnage import Dedoublonneur, cles
 from app.historique.erreurs import ExportInvalide
-from app.stats import vue_defaut
+from app.stats import details, vue_defaut
 
 journal = logging.getLogger(__name__)
 
@@ -425,7 +425,7 @@ def _cles_depuis_octets(contenu: bytes | None) -> set[tuple]:
 
 
 def precalculer(base: BaseImports, magasin: catalogue.MagasinCatalogue, utilisateur_id: str,
-                historique: pd.DataFrame, fuseau: str, exceptions) -> None:
+                historique: pd.DataFrame, fuseau: str, exceptions, seuil: int | None = None) -> None:
     """Résultats de la vue par défaut, rangés dans resumes, classements et resultats (remplacés)."""
     vue = vue_defaut.calculer(historique[[c for c in _COLONNES_PRECALCUL if c in historique]], fuseau, exceptions)
     resume = None
@@ -459,7 +459,13 @@ def precalculer(base: BaseImports, magasin: catalogue.MagasinCatalogue, utilisat
                 "ecoutes": int(ligne.ecoutes),
                 "decouverte": ligne.decouverte_utc.isoformat(),
             })
-    base.remplacer_resultats(utilisateur_id, resume, lignes, _completer_blocs(vue.blocs, ids))
+    blocs = _completer_blocs(vue.blocs, ids)
+    if vue.ecoutes is not None:
+        # Pages détail des premiers de chaque catégorie (lot 5c) : affichées sans calcul.
+        blocs.update(details.precalculer(vue.ecoutes, vue_defaut.Classements(vue.artistes, vue.sons, vue.albums),
+                                         ids, seuil or details.SEUIL_PRECALCUL))
+    del vue
+    base.remplacer_resultats(utilisateur_id, resume, lignes, blocs)
 
 
 def _element(dans_historique, par_cle) -> int | None:

@@ -4,6 +4,10 @@
 
 - Étape 1 : calcul des pages détail artiste, album et son (`app/stats/details.py`). Rang (et rang parmi les sons ou albums de l'artiste), temps et écoutes, découverte sur tout l'historique, top titres et albums, titres d'un album, courbe au fil du temps (jours, semaines ou mois), temps d'écoute par plateforme, recommandations « À la même période ». Les recommandations portent sur le même jour et suivent la période choisie (décidé le 13/12/2026). Elles excluent l'élément, ses artistes et leurs sons et albums. Il faut au moins 2 jours en commun.
 - Tests : `tests/test_details.py`, valeurs attendues dans `tests/donnees/deezer_test_attendu.md` (section « Lot 5c »).
+- Étape 2 : fiches des 200 premiers artistes, albums et sons précalculées à l'import et au recalcul (table resultats, bloc « detail:… »). Les autres, et toutes celles d'une vue filtrée, sont calculées à la demande en arrière-plan, sur le même circuit que les filtres, et gardées à part (bloc « fiche:… », 30 au plus par utilisateur).
+- `supabase/migrations/0009_lot5c.sql` : index pour retrouver un élément par son identifiant du catalogue ; recalcul demandé pour les comptes existants. Pas de nouvelle table : RLS de resultats déjà en place.
+- Calcul à la demande des filtres et des fiches : l'historique brut est libéré dès que les écoutes sont préparées.
+- `scripts/mesurer_details.py`. Mesuré sur l'historique de Jules (195 000 écoutes) : 600 fiches en 17 s et 5 Mo, page précalculée lue en 0,15 s, fiche à la demande en 3 à 5 s (360 Mo au plus), import à 426 Mo au plus.
 
 ## Lot 5b – Stats complètes : filtres (13/12/2026)
 

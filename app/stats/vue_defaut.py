@@ -56,6 +56,8 @@ class VueDefaut:
     mix: pd.DataFrame
     # Blocs des graphiques, des skips et des récaps (lot 5a), prêts à ranger en JSON.
     blocs: dict = field(default_factory=dict)
+    # Écoutes préparées, pour les fiches des pages détail (lot 5c) ; None : aucune écoute.
+    ecoutes: pd.DataFrame | None = None
 
 
 def calculer(historique: pd.DataFrame, fuseau: str = FUSEAU_DEFAUT, exceptions=None) -> VueDefaut:
@@ -71,7 +73,7 @@ def calculer(historique: pd.DataFrame, fuseau: str = FUSEAU_DEFAUT, exceptions=N
     mix = classer_mix(df)
     resume = resumer(df, tous)
     blocs = graphiques.calculer(df, tous)
-    return VueDefaut(resume, tous.artistes, tous.sons, tous.albums, mix, blocs)
+    return VueDefaut(resume, tous.artistes, tous.sons, tous.albums, mix, blocs, df)
 
 
 def classement_vide() -> pd.DataFrame:

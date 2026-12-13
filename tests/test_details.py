@@ -184,3 +184,101 @@ def test_completer_pose_les_identifiants():
     assert f["recos"]["artistes"][0]["element"] == 12
     assert f["recos"]["sons"][0]["element"] == 40
     assert f["albums"][0]["element"] == 7
+
+
+# --- Précalcul à l'import et fiches à la demande (faux site, aucune connexion à Supabase) ---
+
+@pytest.fixture(scope="module")
+def site():
+    from app.envoi import preparer_faux_export
+    from app.imports.traitement import traiter_suivants
+    from test_import_reprise import Site
+
+    site = Site()
+    preparer_faux_export(site.magasin)
+    site.envoyer()
+    traiter_suivants(site.base, site.stockage, site.magasin, taille_morceau=10)
+    return site
+
+
+def ident(site, table, cle):
+    return site.magasin.tables[table][cle]["id"]
+
+
+def test_l_import_range_les_fiches(site):
+    from test_import_reprise import UTILISATEUR
+
+    blocs = site.base.blocs[UTILISATEUR]
+    lune = blocs[details.bloc_precalcule("artiste", ident(site, "artistes", "lune rousse"))]
+    assert (lune["nom"], lune["rang"], lune["secondes"]) == ("Lune Rousse", 1, 4429)
+    assert all(s["element"] is not None for s in lune["sons"])
+    assert all(a["element"] is not None for a in lune["albums"])
+    fiches = [b for b in blocs if b.startswith(details.PREFIXE_PRECALCUL)]
+    assert len(fiches) == 5 + 8 + 8   # tous les artistes, albums et sons (moins de 200)
+    son = next(b for b in fiches if b.startswith("detail:son:") and blocs[b]["nom"] == "Feu de camp")
+    assert [a["element"] for a in blocs[son]["liste_artistes"]] == [
+        ident(site, "artistes", "kalo"), ident(site, "artistes", "mira sol")]
+
+
+def test_seuil_des_fiches_precalculees(ecoutes):
+    vue = vue_defaut.calculer(ecoutes.drop(columns=[c for c in ecoutes if c not in (
+        "date_utc", "titre", "artiste", "album", "secondes", "valide", "mix", "plateforme", "son_id")]),
+        exceptions=EXCEPTIONS)
+    classements = vue_defaut.Classements(vue.artistes, vue.sons, vue.albums)
+    ids = {"artiste": {c: i for i, c in enumerate(vue.artistes["cle"], 1)},
+           "album": {c: i for i, c in enumerate(vue.albums["cle"], 1)},
+           "son": {c: i for i, c in enumerate(vue.sons["cle"], 1)}}
+    blocs = details.precalculer(vue.ecoutes, classements, ids, seuil=2)
+    assert sorted(blocs) == ["detail:album:1", "detail:album:2", "detail:artiste:1", "detail:artiste:2",
+                             "detail:son:1", "detail:son:2"]
+
+
+class CacheFiches:
+    """Cache des fiches à la demande, rangé avec les blocs de l'utilisateur."""
+
+    def __init__(self, site):
+        self.site = site
+
+    def version(self, utilisateur_id):
+        return "v1"
+
+    def lire(self, utilisateur_id, cle):
+        return self.site.base.blocs.get(utilisateur_id, {}).get(details.PREFIXE_DEMANDE + cle)
+
+    def ranger(self, utilisateur_id, cle, contenu):
+        import json
+
+        self.site.base.blocs.setdefault(utilisateur_id, {})[details.PREFIXE_DEMANDE + cle] = json.loads(json.dumps(contenu))
+
+    def effacer(self, utilisateur_id, cle):
+        self.site.base.blocs.get(utilisateur_id, {}).pop(details.PREFIXE_DEMANDE + cle, None)
+
+
+def test_fiche_a_la_demande(site):
+    from test_import_reprise import UTILISATEUR
+
+    cache = CacheFiches(site)
+    jour = date(2026, 12, 13)
+    kalo = ident(site, "artistes", "kalo")
+    mai = filtres.Filtres("dates", date(2025, 5, 1), date(2025, 5, 31))
+    assert details.calculer_et_ranger(UTILISATEUR, "Europe/Paris", mai, jour, "artiste", kalo, "kalo",
+                                      site.stockage, site.magasin, cache)
+    fiche = cache.lire(UTILISATEUR, details.cle_demande(mai.cle(jour), "artiste", kalo))["fiche"]
+    assert (fiche["element"], fiche["secondes"], fiche["courbe"]["pas"]) == (kalo, 200, "jour")   # le remix
+    assert [s["nom"] for s in fiche["sons"]] == ["Feu de camp - Remix"]
+    assert fiche["sons"][0]["element"] is not None
+
+    # Rien d'écouté sur la période : fiche vide, gardée quand même (pas de calcul à chaque visite).
+    vide = filtres.Filtres("dates", date(2024, 1, 1), date(2024, 12, 31))
+    details.calculer_et_ranger(UTILISATEUR, "Europe/Paris", vide, jour, "artiste", kalo, "kalo",
+                               site.stockage, site.magasin, cache)
+    assert cache.lire(UTILISATEUR, details.cle_demande(vide.cle(jour), "artiste", kalo)) == {"fiche": None}
+
+
+def test_fiche_d_un_son_a_la_demande(site):
+    """Un son du catalogue se retrouve par son identifiant dans l'historique."""
+    historique = site.historique()
+    neons = int(historique.loc[historique["titre"] == "Néons", "son_id"].iloc[0])
+    contenu = details.calculer(historique, filtres.Filtres(), "Europe/Paris", date(2026, 12, 13), EXCEPTIONS,
+                               "son", neons, "neons|lune rousse")
+    assert (contenu["fiche"]["nom"], contenu["fiche"]["secondes"]) == ("Néons", 2580)

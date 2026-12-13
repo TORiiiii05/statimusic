@@ -128,7 +128,7 @@ Remplace la décision du 06/12/2026 (catalogue préchargé depuis l'API Deezer),
 - horloge : minutes par heure de la journée.
 - course des artistes : cumul de chaque artiste passé dans le top 7 à un moment de la période (la page montre le top du moment, design_v2.md), par jour (31 jours au plus), par semaine du lundi au dimanche (un an au plus) ou par mois.
 - récaps : chiffres clés et top 50 de chaque année et de chaque mois.
-- pages détail : courbe et recommandations, pour le top 200 de chaque catégorie.
+- pages détail (fait au lot 5c) : une fiche par élément (rang, découverte, tops, courbe, plateformes, recommandations) dans la table resultats, bloc « detail:artiste:12 », pour le top 200 de chaque catégorie (seuil confirmé par la mesure du lot 5c). Les autres, et toutes celles d'une vue filtrée, sont calculées à la demande, en arrière-plan, et gardées dans un cache à part (bloc « fiche:<filtre>:artiste:12 », 30 au plus par utilisateur, effacé à chaque import ou recalcul).
 - cache des filtres : une ligne par filtre et par utilisateur dans la table resultats (bloc « filtre:… »), avec tous les blocs que les pages filtrées affichent (fait au lot 5b).
 
 **5. Jeux** (tables, option D de `jeux_temps_reel_v2.md`)
@@ -246,3 +246,20 @@ Script jetable, hors du dépôt, sur 3 sons connus (aucune donnée de Jules).
 - **Réglages retenus** (couche 4) : aucun point pour une vidéo de moins d'1 min, ni pour un titre de format « parlé » (analyse, réaction, interview, quiz, décryptage, punchlines, documentaire, top 10…). Seuil inchangé (3 points).
 - **Résultat** : musique reconnue 26/28 vidéos (**99 % des vues**) ; vidéos non musicales gardées 4/171 (**4 % des vues**). Couches 1 et 2 : aucune erreur. Les 2 sons ratés durent 45 s. Les 4 gardées à tort ont un titre sans indice de format parlé.
 - **Limite** : les réglages ont été choisis sur ces mêmes 200 vidéos, donc le vrai taux d'erreur est sans doute un peu plus haut. Historique de Jules surtout rap français : à revérifier avec d'autres historiques (compte démo, amis).
+
+### Lot 5c – Pages détail (mesurées le 13/12/2026)
+
+`scripts/mesurer_details.py`, en local, sur l'historique fusionné de Jules (195 000 écoutes : 4 779 artistes, 6 328 albums, 15 143 sons). Durées et tailles seulement.
+
+| Seuil | Fiches | Calcul | Poids dans la base |
+|---|---|---|---|
+| Top 50 | 150 | 5,5 s | 1,4 Mo |
+| Top 100 | 299 | 9,5 s | 2,7 Mo |
+| **Top 200 (retenu)** | 599 | 17 s | 5,0 Mo (8 Ko par fiche, 17 Ko au plus) |
+| Top 400 | 1 199 | 32 s | 8,9 Mo |
+
+- **Seuil retenu : top 200.** L'import s'allonge de 17 s (en arrière-plan) ; une page du top 200 se lit en **0,15 s**.
+- **Mémoire de l'import** : 426 Mo au plus pendant le précalcul, fiches comprises (415 Mo mesurés au lot 2, sans les fiches).
+- **Fiche à la demande** : 4,8 s sur tout l'historique, 3,2 s sur une année. Mémoire du processus au plus 360 Mo, après trois réglages : historique brut libéré dès la préparation, mix retirés une seule fois, pas de copie des écoutes sans filtre (474 Mo avant).
+- **Point à surveiller** : 5 Mo de fiches s'ajoutent aux 7 Mo de classements pour un gros historique comme celui-ci. 40 utilisateurs comme lui rempliraient la moitié de la base gratuite (500 Mo). À revoir avec le poids des classements si la base se remplit (même décision que le 13/12/2026 : tout garder pour l'instant).
+

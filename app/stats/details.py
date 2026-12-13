@@ -50,39 +50,43 @@ class Contexte:
                  bornes: tuple[date | None, date | None] = (None, None)):
         self.tri = tri
         self.tout = tout
-        self.df = periode[~periode["mix"]].reset_index(drop=True)
+        # Sans mix ni trou dans la numérotation, aucune copie : 195 000 écoutes pèsent lourd (512 Mo).
+        if periode["mix"].any() or not isinstance(periode.index, pd.RangeIndex) or periode.index.start != 0:
+            self.df = periode[~periode["mix"]].reset_index(drop=True)
+        else:
+            self.df = periode
+        # Colonnes de la courbe et des plateformes : filtrer peu de colonnes est bien plus rapide.
+        self.petit = self.df[["locale", "secondes", "valide", "plateforme"]]
         self.classements = classements if classements is not None else vue_defaut.classer_tout(periode, tri)
         locales = periode["locale"].dt.tz_localize(None)
         debut, fin = bornes
         self.debut = pd.Timestamp(debut) if debut else locales.min().normalize()
         self.fin = pd.Timestamp(fin) if fin else locales.max().normalize()
-        self._lignes_artistes = None
         self._decouvertes = None
         self._codes = None
         self._index = None
 
     # --- Outils partagés --------------------------------------------------------------
 
-    @property
-    def lignes_artistes(self) -> pd.DataFrame:
-        """Une ligne par écoute et par artiste crédité (index = numéro de l'écoute dans self.df)."""
-        if self._lignes_artistes is None:
-            self._lignes_artistes = vue_defaut.par_artiste(self.df)
-        return self._lignes_artistes
-
     def index(self) -> dict:
-        """Lignes des classements par clé : artistes et albums par clé, sons par groupe."""
+        """Lignes des classements, et leur position par clé (artistes et albums) ou par groupe (sons).
+        Pour chaque artiste : positions de ses sons et de ses albums dans les classements."""
         if self._index is None:
             c = self.classements
-            sons = c.sons.assign(groupe=[f"#{e}" if not pd.isna(e) else k for e, k in zip(c.sons["element"], c.sons["cle"])])
-            artistes_sons = [frozenset(regles.normaliser(a) for a in noms) for noms in sons["artistes"]]
+            groupes = [f"#{e}" if not pd.isna(e) else k for e, k in zip(c.sons["element"], c.sons["cle"])]
+            sons_de, albums_de = {}, {}
+            for position, noms in enumerate(c.sons["artistes"]):
+                for cle in {regles.normaliser(a) for a in noms}:
+                    sons_de.setdefault(cle, []).append(position)
+            for position, noms in enumerate(c.albums["artistes"]):
+                if noms:
+                    albums_de.setdefault(regles.normaliser(noms[0]), []).append(position)
             self._index = {
                 ARTISTE: {cle: i for i, cle in enumerate(c.artistes["cle"])},
                 ALBUM: {cle: i for i, cle in enumerate(c.albums["cle"])},
-                SON: {g: i for i, g in enumerate(sons["groupe"])},
-                "sons": sons,
-                "artistes_sons": artistes_sons,
-                "principal_albums": [regles.normaliser(noms[0]) if noms else "" for noms in c.albums["artistes"]],
+                SON: {g: i for i, g in enumerate(groupes)},
+                "tables": {ARTISTE: _lignes(c.artistes), ALBUM: _lignes(c.albums), SON: _lignes(c.sons)},
+                "sons_de": sons_de, "albums_de": albums_de,
             }
         return self._index
 
@@ -90,10 +94,7 @@ class Contexte:
         """Ligne du classement de la période (None : rien d'écouté sur la période)."""
         idx = self.index()
         position = idx[type_].get(cle)
-        if position is None:
-            return None
-        table = idx["sons"] if type_ == SON else (self.classements.artistes if type_ == ARTISTE else self.classements.albums)
-        return _element_de(table.iloc[position])
+        return None if position is None else dict(idx["tables"][type_][position])
 
     # --- Fiche --------------------------------------------------------------------------
 
@@ -104,47 +105,51 @@ class Contexte:
         if principale is None:
             return None
         ecoutes = self._ecoutes_de(type_, cle)
+        les_siennes = self.petit[ecoutes]
         fiche = {
             "type": type_, "cle": principale["cle"], "nom": principale["nom"],
             "artistes": principale["artistes"], "element": principale["element"],
             "rang": principale["rang"], "secondes": principale["secondes"], "ecoutes": principale["ecoutes"],
             "decouverte": self._decouverte(type_, cle),
-            "courbe": self._courbe(self.df[ecoutes]),
-            "plateformes": graphiques.evolution(self.df[ecoutes]),
+            "courbe": self._courbe(les_siennes),
+            "plateformes": graphiques.evolution(les_siennes),
             "recos": self._recos(type_, cle, ecoutes),
         }
         if type_ == ARTISTE:
-            fiche["sons"] = self._sons_de_artiste(regles.normaliser(principale["nom"]))[:taille]
-            fiche["albums"] = self._albums_de_artiste(regles.normaliser(principale["nom"]))[:taille]
+            nom = regles.normaliser(principale["nom"])
+            fiche["sons"] = self._liste(SON, self.index()["sons_de"].get(nom, []), taille)
+            fiche["albums"] = self._liste(ALBUM, self.index()["albums_de"].get(nom, []), taille)
         elif type_ == ALBUM:
             fiche.update(self._fiche_album(principale, ecoutes, taille))
         else:
-            fiche.update(self._fiche_son(principale, ecoutes))
+            fiche.update(self._fiche_son(principale, cle, ecoutes))
         return fiche
 
     # --- Écoutes d'un élément -----------------------------------------------------------
 
     def _ecoutes_de(self, type_: str, cle: str) -> np.ndarray:
-        """Masque des écoutes de l'élément dans self.df."""
-        if type_ == SON:
-            return (self.df["groupe_son"] == cle).to_numpy()
-        if type_ == ALBUM:
-            return (self.df["cle_album"] == cle).to_numpy()
-        lignes = self.lignes_artistes
+        """Masque des écoutes de l'élément dans self.df (comparaison de nombres, pas de textes)."""
+        c = self._preparer_codes()
+        code = c["codes"][type_].get(cle, -2)
+        if type_ != ARTISTE:
+            return c[type_] == code
         masque = np.zeros(len(self.df), dtype=bool)
-        masque[lignes.index[lignes["cle_artiste"] == cle].to_numpy()] = True
+        masque[c["ecoute"][c["artistes"] == code]] = True
         return masque
 
     def _decouverte(self, type_: str, cle: str) -> dict | None:
         """Première écoute valide de tout l'historique : date (UTC) et son écouté."""
         if self._decouvertes is None:
-            valides = self.tout[~self.tout["mix"] & self.tout["valide"]].sort_values("date_utc", kind="stable")
-            par_artiste = vue_defaut.par_artiste(valides)
+            colonnes = ["date_utc", "titre_propre", "cle_son", "son_id", "groupe_son", "cle_album", "artistes"]
+            valides = (self.tout.loc[~self.tout["mix"] & self.tout["valide"], colonnes]
+                       .sort_values("date_utc", kind="stable"))
+            premiers = vue_defaut.par_artiste(valides.assign(secondes=0, valide=True, locale=valides["date_utc"]))
+            premiers = premiers.drop_duplicates("cle_artiste")
+            garder = colonnes[:4]
             self._decouvertes = {
-                SON: valides.drop_duplicates("groupe_son").set_index("groupe_son"),
-                ALBUM: valides.drop_duplicates("cle_album").set_index("cle_album"),
-                ARTISTE: valides.loc[par_artiste.drop_duplicates("cle_artiste").index]
-                .set_axis(par_artiste.drop_duplicates("cle_artiste")["cle_artiste"]),
+                SON: valides.drop_duplicates("groupe_son").set_index("groupe_son")[garder],
+                ALBUM: valides.drop_duplicates("cle_album").set_index("cle_album")[garder],
+                ARTISTE: valides.loc[premiers.index, garder].set_axis(premiers["cle_artiste"]),
             }
         table = self._decouvertes[type_]
         if cle not in table.index:
@@ -158,43 +163,41 @@ class Contexte:
 
     # --- Listes ---------------------------------------------------------------------------
 
-    def _sons_de_artiste(self, cle_artiste: str) -> list[dict]:
-        idx = self.index()
-        rangs = [i for i, noms in enumerate(idx["artistes_sons"]) if cle_artiste in noms]
-        return _renumeroter(idx["sons"].iloc[rangs])
+    def _liste(self, type_: str, positions: list[int], taille: int) -> list[dict]:
+        """Premières lignes d'une partie du classement, renumérotées à partir de 1."""
+        table = self.index()["tables"][type_]
+        return [dict(table[p], rang=rang) for rang, p in enumerate(positions[:taille], start=1)]
 
-    def _albums_de_artiste(self, cle_artiste: str) -> list[dict]:
-        idx = self.index()
-        rangs = [i for i, p in enumerate(idx["principal_albums"]) if p == cle_artiste]
-        return _renumeroter(self.classements.albums.iloc[rangs])
+    def _rang_parmi(self, type_: str, positions: list[int], cle: str) -> int | None:
+        position = self.index()[type_].get(cle)
+        return positions.index(position) + 1 if position in positions else None
 
     def _fiche_album(self, principale: dict, ecoutes: np.ndarray, taille: int) -> dict:
         principal = principale["artistes"][0] if principale["artistes"] else ""
-        cle_principal = regles.normaliser(principal)
-        albums = self._albums_de_artiste(cle_principal)
+        albums = self.index()["albums_de"].get(regles.normaliser(principal), [])
         sons = vue_defaut._classer(self.df[ecoutes], "groupe_son", "titre_propre", artistes=("artistes", list),
                                    element="son_id", cle_affichee="cle_son", tri=self.tri)
         return {
             "artiste": self._artiste(principal),
-            "rang_artiste": _rang_parmi(albums, principale["cle"]),
+            "rang_artiste": self._rang_parmi(ALBUM, albums, principale["cle"]),
             "sons": graphiques.lignes_classement(sons, taille),
         }
 
-    def _fiche_son(self, principale: dict, ecoutes: np.ndarray) -> dict:
+    def _fiche_son(self, principale: dict, groupe: str, ecoutes: np.ndarray) -> dict:
         noms = principale["artistes"]
-        cle_principal = regles.normaliser(noms[0]) if noms else ""
-        sons = self._sons_de_artiste(cle_principal)
-        albums = self.df.loc[ecoutes & (self.df["album"] != "").to_numpy(), ["cle_album", "album"]]
+        sons = self.index()["sons_de"].get(regles.normaliser(noms[0]) if noms else "", [])
+        c = self._preparer_codes()
+        albums = c[ALBUM][ecoutes]
         album = None
-        if len(albums):
-            cle_album = albums["cle_album"].value_counts().sort_index().idxmax()
+        if (albums >= 0).any():
+            # L'album le plus écouté de ce son (à égalité : ordre alphabétique de la clé).
+            comptes = pd.Series(albums[albums >= 0]).value_counts()
+            cle_album = min(c["noms"][ALBUM][i] for i in comptes.index[comptes == comptes.max()])
             ligne = self.ligne(ALBUM, cle_album)
-            album = ({"nom": ligne["nom"], "cle": ligne["cle"], "element": ligne["element"]} if ligne
-                     else {"nom": albums.loc[albums["cle_album"] == cle_album, "album"].iloc[0],
-                           "cle": cle_album, "element": None})
+            album = {"nom": ligne["nom"], "cle": ligne["cle"], "element": ligne["element"]} if ligne else None
         return {
             "liste_artistes": [self._artiste(nom) for nom in noms],
-            "rang_artiste": _rang_parmi(sons, principale["cle"]),
+            "rang_artiste": self._rang_parmi(SON, sons, groupe),
             "album": album,
         }
 
@@ -225,26 +228,41 @@ class Contexte:
     # --- Recommandations ---------------------------------------------------------------
 
     def _preparer_codes(self) -> dict:
-        """Tableaux numériques des écoutes : une fiche se calcule alors en quelques millisecondes."""
+        """Tableaux numériques des écoutes, préparés une fois : une fiche se calcule ensuite
+        en quelques millisecondes (600 fiches à l'import)."""
         if self._codes is None:
             df = self.df
             jours, _ = pd.factorize(df["locale"].dt.date)
             sons, noms_sons = pd.factorize(df["groupe_son"])
             albums, noms_albums = pd.factorize(df["cle_album"].where(df["album"] != ""))
-            lignes = self.lignes_artistes
+            lignes = vue_defaut.par_artiste(df)
             artistes, noms_artistes = pd.factorize(lignes["cle_artiste"])
             ecoute = lignes.index.to_numpy()
+            del lignes
             principal = df.groupby(albums)["principal"].first() if len(df) else pd.Series(dtype=object)
-            cles_artistes = {cle: i for i, cle in enumerate(noms_artistes)}
+            codes = {
+                SON: {cle: i for i, cle in enumerate(noms_sons)},
+                ALBUM: {cle: i for i, cle in enumerate(noms_albums)},
+                ARTISTE: {cle: i for i, cle in enumerate(noms_artistes)},
+            }
+            secondes = df["secondes"].to_numpy(dtype=float)
             self._codes = {
                 "jours": jours, "nb_jours": int(jours.max()) + 1 if len(jours) else 0,
-                "secondes": df["secondes"].to_numpy(dtype=float), "valide": df["valide"].to_numpy(),
+                "secondes": secondes, "valide": df["valide"].to_numpy(),
                 SON: sons, ALBUM: albums, "artistes": artistes, "ecoute": ecoute,
                 "noms": {SON: list(noms_sons), ALBUM: list(noms_albums), ARTISTE: list(noms_artistes)},
-                "cles_artistes": cles_artistes,
+                "codes": codes,
                 # artiste principal de chaque album (code d'artiste, -1 s'il n'est crédité nulle part)
-                "principal_album": np.array([cles_artistes.get(regles.normaliser(principal.get(i, "")), -1)
+                "principal_album": np.array([codes[ARTISTE].get(regles.normaliser(principal.get(i, "")), -1)
                                              for i in range(len(noms_albums))], dtype=int),
+                # temps de chaque artiste, son et album sur toute la période
+                "totaux": {
+                    ARTISTE: np.bincount(artistes, weights=secondes[ecoute], minlength=len(noms_artistes)),
+                    SON: np.bincount(sons, weights=secondes, minlength=len(noms_sons)),
+                    ALBUM: np.bincount(albums[albums >= 0], weights=secondes[albums >= 0],
+                                       minlength=len(noms_albums)),
+                },
+                "total": secondes.sum(),
             }
         return self._codes
 
@@ -257,39 +275,40 @@ class Contexte:
             return None
         ces_jours = np.zeros(c["nb_jours"], dtype=bool)
         ces_jours[jours_element] = True
-        autres = ~ecoutes
-        dedans = ces_jours[c["jours"]] & autres
+        dedans = ces_jours[c["jours"]] & ~ecoutes
+        lignes_element = ecoutes[c["ecoute"]]   # lignes artiste des écoutes de l'élément
 
         # Artistes de l'élément : eux, leurs sons et leurs albums sont exclus.
         if type_ == ARTISTE:
-            exclus = {c["cles_artistes"][cle]}
+            exclus = np.array([c["codes"][ARTISTE][cle]])
         elif type_ == ALBUM:
-            exclus = {int(c["principal_album"][c["noms"][ALBUM].index(cle)])} - {-1}
+            exclus = np.array([c["principal_album"][c["codes"][ALBUM][cle]]])
+            exclus = exclus[exclus >= 0]
         else:
-            exclus = set(c["artistes"][np.isin(c["ecoute"], np.flatnonzero(ecoutes))].tolist())
-        exclus_arr = np.fromiter(exclus, dtype=int) if exclus else np.array([], dtype=int)
-        lignes_exclues = np.isin(c["artistes"], exclus_arr)
-        sons_exclus = set(c[SON][c["ecoute"][lignes_exclues]].tolist())
-        albums_exclus = set(np.flatnonzero(np.isin(c["principal_album"], exclus_arr)).tolist())
+            exclus = np.unique(c["artistes"][lignes_element])
+        lignes_exclues = np.isin(c["artistes"], exclus)
+        sons_exclus = np.unique(c[SON][c["ecoute"][lignes_exclues]])
+        albums_exclus = np.flatnonzero(np.isin(c["principal_album"], exclus))
 
         total_dedans = c["secondes"][dedans].sum()
-        total = c["secondes"][autres].sum()
+        total = c["total"] - c["secondes"][ecoutes].sum()
         if total_dedans <= 0 or total <= 0:
             return {"artistes": [], "sons": [], "albums": [] if type_ == ALBUM else None}
 
-        def classer(codes, ecoute_de_ligne, exclure, type_reco):
-            valides = codes >= 0
-            d = dedans[ecoute_de_ligne] & valides
-            a = autres[ecoute_de_ligne] & valides
+        def classer(type_reco, codes, ecoute_de_ligne, de_l_element, exclure):
             n = len(c["noms"][type_reco])
+            d = dedans[ecoute_de_ligne] & (codes >= 0)
             temps_dedans = np.bincount(codes[d], weights=c["secondes"][ecoute_de_ligne[d]], minlength=n)
-            temps = np.bincount(codes[a], weights=c["secondes"][ecoute_de_ligne[a]], minlength=n)
+            # Temps habituel, sans les écoutes de l'élément (un featuring y compte pour les deux).
+            e = de_l_element & (codes >= 0)
+            temps = c["totaux"][type_reco] - np.bincount(codes[e], weights=c["secondes"][ecoute_de_ligne[e]],
+                                                        minlength=n)
             v = d & c["valide"][ecoute_de_ligne]
             paires = np.unique(c["jours"][ecoute_de_ligne[v]].astype(np.int64) * n + codes[v])
             jours_communs = np.bincount(paires % n, minlength=n)
             p, q = temps_dedans / total_dedans, temps / total
             gardes = (jours_communs >= JOURS_MIN) & (p > q) & (q > 0)
-            gardes[list(exclure)] = False
+            gardes[exclure] = False
             candidats = np.flatnonzero(gardes)
             scores = p[candidats] * np.log(p[candidats] / q[candidats])
             ordre = sorted(zip(-scores, [c["noms"][type_reco][i] for i in candidats]))
@@ -304,32 +323,23 @@ class Contexte:
 
         tout = np.arange(len(self.df))
         return {
-            "artistes": classer(c["artistes"], c["ecoute"], exclus, ARTISTE),
-            "sons": classer(c[SON], tout, sons_exclus, SON),
-            # Les écoutes de l'élément lui-même ne comptent jamais (`autres`) : il ne peut pas sortir.
-            "albums": classer(c[ALBUM], tout, albums_exclus, ALBUM) if type_ == ALBUM else None,
+            "artistes": classer(ARTISTE, c["artistes"], c["ecoute"], lignes_element, exclus),
+            "sons": classer(SON, c[SON], tout, ecoutes, sons_exclus),
+            # Les écoutes de l'élément lui-même ne comptent jamais (`dedans`) : il ne peut pas sortir.
+            "albums": classer(ALBUM, c[ALBUM], tout, ecoutes, albums_exclus) if type_ == ALBUM else None,
         }
 
 
 # --- Outils ------------------------------------------------------------------------------
 
-def _element_de(ligne: pd.Series) -> dict:
-    return {
-        "rang": int(ligne["rang"]), "cle": ligne["cle"], "nom": ligne["nom"],
-        "artistes": list(ligne["artistes"]), "secondes": int(ligne["secondes"]), "ecoutes": int(ligne["ecoutes"]),
-        "element": None if pd.isna(ligne["element"]) else int(ligne["element"]),
-    }
-
-
-def _renumeroter(table: pd.DataFrame) -> list[dict]:
-    lignes = [_element_de(l) for _, l in table.iterrows()]
-    for rang, ligne in enumerate(lignes, start=1):
-        ligne["rang"] = rang
-    return lignes
-
-
-def _rang_parmi(lignes: list[dict], cle: str) -> int | None:
-    return next((l["rang"] for l in lignes if l["cle"] == cle), None)
+def _lignes(table: pd.DataFrame) -> list[dict]:
+    """Classement → une ligne par élément, au format des fiches."""
+    return [
+        {"rang": int(l.rang), "cle": l.cle, "nom": l.nom, "artistes": list(l.artistes),
+         "secondes": int(l.secondes), "ecoutes": int(l.ecoutes),
+         "element": None if pd.isna(l.element) else int(l.element)}
+        for l in table.itertuples(index=False)
+    ]
 
 
 def groupe_son(element: int) -> str:
@@ -382,3 +392,96 @@ def cles_a_chercher(fiche: dict) -> dict[str, set]:
     if fiche.get("decouverte"):
         noter(fiche["decouverte"]["son"], SON)
     return cles
+
+
+# --- Précalcul à l'import et calcul à la demande ------------------------------------------
+
+PREFIXE_PRECALCUL = "detail:"   # « detail:artiste:12 » : vue par défaut, rangé par l'import
+PREFIXE_DEMANDE = "fiche:"      # « fiche:<clé du filtre>:artiste:12 » : cache des fiches à la demande
+FICHES_GARDEES = 30             # par utilisateur, à part des 10 filtres (pour ne pas les chasser)
+
+
+def bloc_precalcule(type_: str, element: int) -> str:
+    return f"{PREFIXE_PRECALCUL}{type_}:{element}"
+
+
+def cle_demande(cle_filtre: str, type_: str, element: int) -> str:
+    return f"{cle_filtre}:{type_}:{element}"
+
+
+def precalculer(ecoutes: pd.DataFrame, classements: vue_defaut.Classements, ids: dict[str, dict],
+                seuil: int = SEUIL_PRECALCUL) -> dict[str, dict]:
+    """Fiches des `seuil` premiers de chaque catégorie (vue par défaut), par bloc.
+    `ids` : identifiants du catalogue retrouvés par clé ({catégorie : {clé : id}})."""
+    ctx = Contexte(ecoutes, ecoutes, classements=classements)
+    blocs = {}
+    for type_, table in ((ARTISTE, classements.artistes), (ALBUM, classements.albums), (SON, classements.sons)):
+        for ligne in table.head(seuil).itertuples(index=False):
+            dans_historique = None if pd.isna(ligne.element) else int(ligne.element)
+            element = dans_historique if dans_historique is not None else ids.get(type_, {}).get(ligne.cle)
+            if element is None:   # pas dans le catalogue : pas de page
+                continue
+            cle = groupe_son(dans_historique) if type_ == SON and dans_historique is not None else ligne.cle
+            fiche = ctx.fiche(type_, cle)
+            if fiche is None:
+                continue
+            fiche["element"] = element
+            blocs[bloc_precalcule(type_, element)] = completer(fiche, ids)
+    return blocs
+
+
+def cle_dans_ecoutes(ecoutes: pd.DataFrame, type_: str, element: int, cle: str) -> str:
+    """Clé de l'élément dans les écoutes préparées : un son du catalogue présent dans
+    l'historique se reconnaît à son identifiant, le reste à sa clé du classement."""
+    if type_ == SON and (ecoutes["son_id"] == element).any():
+        return groupe_son(element)
+    return cle
+
+
+def calculer(historique: pd.DataFrame, choix, fuseau: str, jour: date, exceptions,
+             type_: str, element: int, cle: str) -> dict:
+    """Fiche complète (listes de 50 pour « Tout voir ») d'un élément selon les filtres choisis.
+    {"fiche": None} : rien d'écouté sur la période (état vide)."""
+    from app.stats import filtres
+
+    tout = vue_defaut.preparer(historique, fuseau, exceptions)
+    del historique
+    # Les mix ne comptent ni dans les pages détail ni dans la découverte : retirés une fois pour
+    # toutes, avant les classements (sinon les écoutes existent deux fois en mémoire).
+    if tout["mix"].any():
+        tout = tout[~tout["mix"]].reset_index(drop=True)
+    # Tout l'historique, toutes plateformes : pas de copie des écoutes.
+    debut, fin = choix.bornes(jour)
+    periode = tout if debut is None and fin is None and not choix.plateformes else filtres.filtrer(tout, choix, fuseau, jour)
+    if periode.empty:
+        return {"fiche": None}
+    tri = vue_defaut.TRI_ECOUTES if choix.unite == filtres.ECOUTES else vue_defaut.TRI_TEMPS
+    ctx = Contexte(tout, periode, tri, bornes=choix.bornes(jour))
+    fiche = ctx.fiche(type_, cle_dans_ecoutes(tout, type_, element, cle), taille=TAILLE_COMPLETE)
+    if fiche is not None:
+        fiche["element"] = element
+    return {"fiche": fiche}
+
+
+def completer_depuis_catalogue(contenu: dict, magasin) -> None:
+    fiche = contenu.get("fiche")
+    if fiche is None:
+        return
+    tables = {ARTISTE: "artistes", ALBUM: "albums", SON: "sons"}
+    ids = {c: (magasin.ids_par_cles(tables[c], sorted(cles)) if cles else {})
+           for c, cles in cles_a_chercher(fiche).items()}
+    completer(fiche, ids)
+
+
+def calculer_et_ranger(utilisateur_id: str, fuseau: str, choix, jour: date, type_: str, element: int,
+                       cle: str, stockage, magasin, cache) -> bool:
+    """Fiche à la demande, rangée dans le cache des fiches (même circuit que les filtres)."""
+    from app.stats import filtres
+
+    def calcul(charger, exceptions):
+        contenu = calculer(charger(), choix, fuseau, jour, exceptions, type_, element, cle)
+        completer_depuis_catalogue(contenu, magasin)
+        return contenu
+
+    return filtres.ranger_calcul(utilisateur_id, cle_demande(choix.cle(jour), type_, element), calcul,
+                                 stockage, magasin, cache, "fiche")

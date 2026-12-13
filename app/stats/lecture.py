@@ -52,6 +52,9 @@ class SourceStats(Protocol):
         """Contenu des blocs demandés qui existent (graphiques, skips, récaps)."""
     def images(self, table: str, colonne: str, ids: list[int]) -> dict[int, str]:
         """Adresse de l'image de chaque élément du catalogue qui en a une."""
+    def ligne_element(self, utilisateur_id: str, categorie: str, element_id: int) -> dict | None:
+        """Ligne du classement complet (tout l'historique) d'un élément du catalogue :
+        sa clé, pour calculer sa page détail (lot 5c). None : pas dans l'historique."""
 
 
 # --- Ce que montrent les pages ---------------------------------------------------
@@ -386,6 +389,9 @@ class SourceFiltree:
     def images(self, table, colonne, ids):
         return self.source.images(table, colonne, ids)
 
+    def ligne_element(self, utilisateur_id, categorie, element_id):
+        return self.source.ligne_element(utilisateur_id, categorie, element_id)
+
 
 # --- Supabase ---------------------------------------------------------------------
 
@@ -419,3 +425,9 @@ class SourceSupabase:
         lignes = (self.client.table(table).select(f"id,{colonne}")
                   .in_("id", ids).not_.is_(colonne, "null").execute().data)
         return {ligne["id"]: ligne[colonne] for ligne in lignes}
+
+    def ligne_element(self, utilisateur_id, categorie, element_id):
+        lignes = (self.client.table("classements").select("categorie,rang,cle,nom,artistes,element_id")
+                  .eq("utilisateur_id", utilisateur_id).eq("categorie", categorie).eq("element_id", element_id)
+                  .order("rang").limit(1).execute().data)
+        return lignes[0] if lignes else None

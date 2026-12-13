@@ -267,10 +267,15 @@ class CacheFiltres(Protocol):
 
 
 class CacheSupabase:
-    """Table resultats (RLS : chacun lit ses lignes, seul le serveur écrit)."""
+    """Table resultats (RLS : chacun lit ses lignes, seul le serveur écrit).
 
-    def __init__(self, client):
+    `prefixe` et `gardes` : cache des filtres (« filtre: », 10) ou des fiches des pages détail
+    (« fiche: », 30, lot 5c) ; chacun n'efface que ses propres blocs."""
+
+    def __init__(self, client, prefixe: str = PREFIXE, gardes: int = FILTRES_GARDES):
         self.client = client
+        self.prefixe = prefixe
+        self.gardes = gardes
 
     def version(self, utilisateur_id):
         lignes = (self.client.table("resumes").select("calcule_le")
@@ -279,51 +284,65 @@ class CacheSupabase:
 
     def lire(self, utilisateur_id, cle):
         lignes = (self.client.table("resultats").select("contenu").eq("utilisateur_id", utilisateur_id)
-                  .eq("bloc", PREFIXE + cle).limit(1).execute().data)
+                  .eq("bloc", self.prefixe + cle).limit(1).execute().data)
         return lignes[0]["contenu"] if lignes else None
 
     def ranger(self, utilisateur_id, cle, contenu):
         self.client.table("resultats").upsert({
-            "utilisateur_id": utilisateur_id, "bloc": PREFIXE + cle, "contenu": contenu,
+            "utilisateur_id": utilisateur_id, "bloc": self.prefixe + cle, "contenu": contenu,
             "calcule_le": datetime.now(timezone.utc).isoformat(),
         }, returning="minimal").execute()
         lignes = (self.client.table("resultats").select("bloc").eq("utilisateur_id", utilisateur_id)
-                  .like("bloc", PREFIXE + "%").order("calcule_le", desc=True).execute().data)
-        anciens = [l["bloc"] for l in lignes[FILTRES_GARDES:]]
+                  .like("bloc", self.prefixe + "%").order("calcule_le", desc=True).execute().data)
+        anciens = [l["bloc"] for l in lignes[self.gardes:]]
         if anciens:
             (self.client.table("resultats").delete().eq("utilisateur_id", utilisateur_id)
              .in_("bloc", anciens).execute())
 
     def effacer(self, utilisateur_id, cle):
         (self.client.table("resultats").delete().eq("utilisateur_id", utilisateur_id)
-         .eq("bloc", PREFIXE + cle).execute())
+         .eq("bloc", self.prefixe + cle).execute())
 
 
 def calculer_et_ranger(utilisateur_id: str, fuseau: str, filtres: Filtres, jour: date,
                        stockage, magasin, cache: CacheFiltres) -> bool:
     """Calcule un filtre depuis l'historique et le range. False : l'historique a changé pendant
     le calcul (import, recalcul) ; rien n'est rangé, la page relancera le calcul."""
+    def calcul(charger, exceptions):
+        contenu = calculer(charger(), filtres, fuseau, jour, exceptions)
+        completer_identifiants(contenu, magasin)
+        return contenu
+
+    return ranger_calcul(utilisateur_id, filtres.cle(jour), calcul, stockage, magasin, cache, "filtre")
+
+
+def ranger_calcul(utilisateur_id: str, cle: str, calcul, stockage, magasin, cache: CacheFiltres,
+                  quoi: str) -> bool:
+    """Lance `calcul(charger, exceptions)` et range son résultat sous `cle`, seulement si
+    l'historique n'a pas changé pendant ce temps (filtres, fiches du lot 5c).
+
+    `charger()` télécharge et lit l'historique : le calcul le passe directement à la fonction qui
+    l'utilise, seule à le garder, et qui peut ainsi le libérer dès qu'il ne sert plus (mémoire)."""
     from app.historique import regles
     from app.imports import traitement
 
     debut = time.perf_counter()
     version = cache.version(utilisateur_id)
-    octets = stockage.telecharger(traitement.ESPACE_HISTORIQUES, traitement.chemin_historique(utilisateur_id))
-    historique = traitement._depuis_octets(octets, traitement._COLONNES_PRECALCUL)
-    del octets
+    def charger():
+        octets = stockage.telecharger(traitement.ESPACE_HISTORIQUES, traitement.chemin_historique(utilisateur_id))
+        return traitement._depuis_octets(octets, traitement._COLONNES_PRECALCUL)
+
     exceptions = regles.ARTISTES_AVEC_VIRGULE | magasin.noms_avec_virgule()
-    contenu = calculer(historique, filtres, fuseau, jour, exceptions)
-    del historique
-    completer_identifiants(contenu, magasin)
+    contenu = calcul(charger, exceptions)
     if cache.version(utilisateur_id) != version:
         return False
-    cache.ranger(utilisateur_id, filtres.cle(jour), contenu)
-    # Un import a pu ranger ses résultats juste avant : le filtre, calculé sur l'ancien
+    cache.ranger(utilisateur_id, cle, contenu)
+    # Un import a pu ranger ses résultats juste avant : le résultat, calculé sur l'ancien
     # historique, est alors effacé (relecture du lot 5b).
     if cache.version(utilisateur_id) != version:
-        cache.effacer(utilisateur_id, filtres.cle(jour))
+        cache.effacer(utilisateur_id, cle)
         return False
-    journal.info("filtre calculé en %.1f s", time.perf_counter() - debut)
+    journal.info("%s calculé en %.1f s", quoi, time.perf_counter() - debut)
     return True
 
 
