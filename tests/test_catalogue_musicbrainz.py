@@ -43,7 +43,7 @@ def test_duree_de_reference_la_plus_frequente_pas_la_plus_longue():
 
 def test_pas_de_duree_de_reference_sans_repetition():
     assert c.duree_reference([200, 230]) is None
-    assert c.duree_reference([12, 12, 5]) is None   # skips seulement
+    assert c.duree_reference([8, 8, 5]) is None   # skips seulement
 
 
 def test_egalite_la_plus_longue_des_deux():
@@ -305,6 +305,32 @@ def test_par_isrc_d_abord_puis_par_titre():
     assert trouve.methode == "titre"
     assert [a["params"]["query"] for a in session.appels] == [
         "isrc:FRAB12100001", 'recording:"Néons" AND artist:"Lune Rousse"']
+
+
+def test_recherche_groupee_des_isrc():
+    """Lot 5d : une requête pour plusieurs ISRC ; chaque son lit ensuite sa part, sans requête.
+    Un ISRC sans réponse dans la recherche groupée : rien à chercher de plus pour lui."""
+    neons = dict(enregistrement(), isrcs=["FRAB12100001"])
+    maree = dict(enregistrement("rec-2", "Marée"), isrcs=["frab12100002", "FRAB12100099"])
+    mb, session, _ = client([Reponse(200, {"count": 2, "recordings": [neons, maree]}),
+                             Reponse(200, {"recordings": [enregistrement()]})])
+    mb.prechercher_isrcs(["FRAB12100001", "FRAB12100002", "FRAB12100003", "pas un isrc"])
+    assert session.appels[0]["params"]["query"] == "isrc:FRAB12100001 OR isrc:FRAB12100002 OR isrc:FRAB12100003"
+    assert session.appels[0]["params"]["limit"] == 100
+    assert mb.chercher(son(isrcs=["FRAB12100001"])).recording_id == "rec-1"
+    assert mb.chercher_par_isrc("FRAB12100002") == [maree]
+    assert mb.chercher_par_isrc("FRAB12100003") == []
+    assert len(session.appels) == 1
+    mb.chercher_par_isrc("FRAB12100001")   # déjà lue : nouvelle requête, comme avant
+    assert len(session.appels) == 2
+
+
+def test_recherche_groupee_tronquee_chacun_cherche_seul():
+    mb, session, _ = client([Reponse(200, {"count": 150, "recordings": [enregistrement()] * 100}),
+                             Reponse(200, {"recordings": []})])
+    mb.prechercher_isrcs(["FRAB12100001", "FRAB12100002"])
+    mb.chercher_par_isrc("FRAB12100001")
+    assert [a["params"]["query"] for a in session.appels][-1] == "isrc:FRAB12100001"
 
 
 def test_identifiants_spotify_et_deezer_de_l_artiste():

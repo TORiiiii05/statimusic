@@ -51,6 +51,29 @@ def test_retirer_un_import_enleve_ses_ecoutes(site):
     assert site.base.utilisateurs[UTILISATEUR]["recalcul_demande"] is None
 
 
+def test_reimporter_juste_apres_un_retrait_rafraichit_les_ecoutes():
+    """Lot 5d : le fichier est réimporté avant le recalcul du retrait (les imports passent
+    d'abord). Ses écoutes remplacent les anciennes, lues avec d'anciennes règles, au lieu
+    d'être vues comme leurs doublons."""
+    site = Site()
+    premier = site.envoyer()
+    traiter_suivants(site.base, site.stockage, site.magasin, **REGLAGES)
+    anciennes = site.historique().assign(artiste="Lecture d'avant")   # comme avec d'anciennes règles
+    site.stockage.deposer(ESPACE_HISTORIQUES, chemin_historique(UTILISATEUR), traitement._en_octets(anciennes))
+
+    assert donnees.retirer_import(site.base, site.stockage, UTILISATEUR, premier)
+    second = site.envoyer()
+    traiter_suivants(site.base, site.stockage, site.magasin, **REGLAGES)   # avant le recalcul
+    av = site.base.imports[second]["avancement"]
+    assert (av["gardees"], av["doublons"]) == (49, 1)   # seul le doublon du fichier (n°16)
+    historique = site.historique()
+    assert len(historique) == 49 and set(historique["import_id"]) == {second}
+    assert "Lecture d'avant" not in set(historique["artiste"])
+    assert site.base.resumes[UTILISATEUR]["nb_ecoutes"] == 47
+    recalculer(site)
+    assert len(site.historique()) == 49
+
+
 def test_retirer_tous_les_imports_vide_les_stats(site):
     site, premier, second = site
     for import_id in (premier, second):
@@ -204,7 +227,7 @@ def test_retirer_le_vieil_export_garde_les_ecoutes_du_recent(deux_exports_qui_se
     historique = site.historique()
     assert len(historique) == 49                                  # aucune écoute perdue
     assert set(historique["import_id"]) == {second} and set(historique["autres_imports"]) == {""}
-    assert site.base.resumes[UTILISATEUR] == resume | {"secondes": 8539, "nb_ecoutes": 41}
+    assert site.base.resumes[UTILISATEUR] == resume | {"secondes": 8539, "nb_ecoutes": 47}
 
 
 def test_retirer_le_recent_garde_le_vieux(deux_exports_qui_se_recouvrent):

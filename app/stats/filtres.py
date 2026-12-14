@@ -10,9 +10,12 @@
   effacé à chaque import, retrait d'import ou recalcul (remplacer_resultats vide la table),
   et à la suppression du compte. On garde les 10 derniers filtres calculés par utilisateur.
 - Décidé le 13/12/2026 : « 30 derniers jours », « Cette année » et « L'année dernière » se
-  comptent à partir d'aujourd'hui, dans le fuseau de l'utilisateur ; les récaps ne suivent
-  jamais les filtres ; l'unité « Nombre d'écoutes » change tout ce qui montre une quantité
-  (pas les skips) ; seules les plateformes importées sont proposées.
+  comptent à partir d'aujourd'hui, dans le fuseau de l'utilisateur ; l'unité « Nombre
+  d'écoutes » change tout ce qui montre une quantité (pas les skips) ; seules les plateformes
+  importées sont proposées.
+- Récaps (lot 5d, décidé le 13/12/2026) : ils suivent les plateformes et l'unité, jamais la
+  période. Sans plateforme choisie et en temps d'écoute, ceux précalculés à l'import ; sinon
+  calculés à la demande, puis gardés à part (bloc « recapfiltre:<période>_<clé> », 10 au plus).
 """
 
 import logging
@@ -45,7 +48,12 @@ PREMIER_JOUR = date(2000, 1, 1)   # dates choisies : rien avant (ni après aujou
 FILTRES_GARDES = 10
 TAILLE_TOP = 50           # Top complet : « Les 50 premiers »
 PREFIXE = "filtre:"
-BLOCS = ("evolution", "horloge", "course", "skips")   # blocs qui suivent les filtres (pas les récaps)
+# Récaps calculés à la demande ; pas de « _ » dans le préfixe (il compte comme un joker
+# dans la recherche « like » du cache), et rien qui commence comme les blocs « recap: ».
+PREFIXE_RECAP = "recapfiltre:"
+RECAPS_GARDES = 10
+BLOCS = ("evolution", "horloge", "course", "skips")   # blocs qui suivent les filtres
+# (la liste « recaps » aussi, quand le calcul l'a rangée : SourceFiltree.blocs)
 
 
 class ErreurFiltres(Exception):
@@ -113,6 +121,11 @@ class Filtres:
     def par_defaut(self) -> bool:
         """Vue précalculée à l'import : rien à calculer."""
         return self.periode == "tout" and self.unite == TEMPS and not self.plateformes
+
+    def pour_recap(self) -> "Filtres":
+        """Filtres d'un récap : les plateformes et l'unité, jamais la période (décidé le
+        13/12/2026, lot 5d ; cadrage_v2.md, « Récap »)."""
+        return Filtres(unite=self.unite, plateformes=self.plateformes)
 
     def bornes(self, aujourdhui: date) -> tuple[date | None, date | None]:
         """Premier et dernier jour inclus (None : pas de limite), dans le fuseau de l'utilisateur."""
@@ -208,11 +221,19 @@ def filtrer(historique: pd.DataFrame, filtres: Filtres, fuseau: str, jour: date)
 def calculer(historique: pd.DataFrame, filtres: Filtres, fuseau: str, jour: date, exceptions=None) -> dict:
     """Résultats d'un filtre, prêts à ranger en JSON : résumé (None : aucune écoute), top 50 de
     chaque catégorie, évolution, horloge, course, skips. Mêmes règles que la vue par défaut."""
-    gardees = filtrer(historique, filtres, fuseau, jour)
-    if gardees.empty:
+    # Préparé sur tout l'historique, puis filtré : les sons courts se reconnaissent à toutes
+    # leurs écoutes, une écoute est valide ou non quel que soit le filtre (lot 5d).
+    if historique.empty:
         return {"resume": None}
-    df = vue_defaut.preparer(gardees, fuseau, exceptions)
-    del gardees
+    tout = vue_defaut.preparer(historique, fuseau, exceptions)
+    del historique
+    df = filtrer(tout, filtres, fuseau, jour)
+    # Section Récap : années et mois des plateformes choisies, quelle que soit la période.
+    pour_recaps = filtrer(tout, filtres.pour_recap(), fuseau, jour)
+    recaps = graphiques.liste_recaps(pour_recaps, list(filtres.plateformes) or None) if len(pour_recaps) else None
+    del tout, pour_recaps
+    if df.empty:
+        return {"resume": None}
     tri = vue_defaut.TRI_ECOUTES if filtres.unite == ECOUTES else vue_defaut.TRI_TEMPS
     tous = vue_defaut.classer_tout(df, tri)
     mix = vue_defaut.classer_mix(df, tri)
@@ -230,7 +251,25 @@ def calculer(historique: pd.DataFrame, filtres: Filtres, fuseau: str, jour: date
         "horloge": graphiques.horloge(df),
         "course": graphiques.course(df, tous.artistes, valeur="valide" if filtres.unite == ECOUTES else "secondes"),
         "skips": graphiques.skips(df),
+        "recaps": recaps,
     }
+
+
+def calculer_recap(historique: pd.DataFrame, filtres: Filtres, cle: str, fuseau: str, exceptions=None,
+                   jour: date | None = None) -> dict:
+    """Récap d'une année ou d'un mois selon les plateformes et l'unité choisies (lot 5d).
+    {"recap": None} : rien d'écouté sur ces plateformes à cette période (état vide)."""
+    if historique.empty:
+        return {"recap": None}
+    tout = vue_defaut.preparer(historique, fuseau, exceptions)
+    del historique
+    choix = filtres.pour_recap()
+    df = graphiques.periode_du_recap(filtrer(tout, choix, fuseau, jour or date.today()), cle)
+    del tout
+    if df.empty:
+        return {"recap": None}
+    tri = vue_defaut.TRI_ECOUTES if choix.unite == ECOUTES else vue_defaut.TRI_TEMPS
+    return {"recap": graphiques.recap(df, tri)}
 
 
 def completer_identifiants(contenu: dict, magasin) -> None:
@@ -319,6 +358,38 @@ def calculer_et_ranger(utilisateur_id: str, fuseau: str, filtres: Filtres, jour:
     return ranger_calcul(utilisateur_id, filtres.cle(jour), calcul, stockage, magasin, cache, "filtre")
 
 
+def cle_recap(periode: str, filtres: Filtres, jour: date) -> str:
+    """Clé du cache d'un récap filtré : « 2025-03_debut_fin_ecoutes_deezer+spotify »."""
+    return f"{periode}_{filtres.pour_recap().cle(jour)}"
+
+
+def completer_identifiants_recap(contenu: dict, magasin) -> None:
+    """Identifiants du catalogue des éléments d'un récap filtré, comme à l'import."""
+    from app.imports import traitement
+
+    bloc = contenu.get("recap")
+    if bloc is None:
+        return
+    a_chercher = {"artiste": set(), "album": set(), "son": set()}
+    for categorie, liste in (("artiste", "artistes"), ("son", "sons"), ("album", "albums")):
+        a_chercher[categorie] |= {l["cle"] for l in bloc[liste] if l["element"] is None}
+    a_chercher["artiste"] |= {a["cle"] for a in bloc["course"]["artistes"]}
+    tables = {"artiste": "artistes", "album": "albums", "son": "sons"}
+    ids = {c: (magasin.ids_par_cles(tables[c], sorted(cles)) if cles else {}) for c, cles in a_chercher.items()}
+    traitement._completer_blocs({"recap:filtre": bloc}, ids)
+
+
+def calculer_et_ranger_recap(utilisateur_id: str, fuseau: str, filtres: Filtres, periode: str, jour: date,
+                             stockage, magasin, cache: CacheFiltres) -> bool:
+    """Récap filtré à la demande, rangé dans le cache des récaps (même circuit que les filtres)."""
+    def calcul(charger, exceptions):
+        contenu = calculer_recap(charger(), filtres, periode, fuseau, exceptions, jour)
+        completer_identifiants_recap(contenu, magasin)
+        return contenu
+
+    return ranger_calcul(utilisateur_id, cle_recap(periode, filtres, jour), calcul, stockage, magasin, cache, "récap")
+
+
 def ranger_calcul(utilisateur_id: str, cle: str, calcul, stockage, magasin, cache: CacheFiltres,
                   quoi: str) -> bool:
     """Lance `calcul(charger, exceptions)` et range son résultat sous `cle`, seulement si
@@ -335,7 +406,7 @@ def ranger_calcul(utilisateur_id: str, cle: str, calcul, stockage, magasin, cach
         octets = stockage.telecharger(traitement.ESPACE_HISTORIQUES, traitement.chemin_historique(utilisateur_id))
         return traitement._depuis_octets(octets, traitement._COLONNES_PRECALCUL)
 
-    exceptions = regles.ARTISTES_AVEC_VIRGULE | magasin.noms_avec_virgule()
+    exceptions = regles.ARTISTES_AVEC_VIRGULE | magasin.noms_proteges()
     contenu = calcul(charger, exceptions)
     if cache.version(utilisateur_id) != version:
         return False

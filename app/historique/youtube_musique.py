@@ -133,10 +133,11 @@ def convertir(brut: pd.DataFrame, infos: dict[str, InfosVideo], magasin, import_
     a_chercher = {}
     # Vues à des instants différents : deux copies d'une même entrée (même seconde) comptent pour une.
     vues = videos.drop_duplicates(["video_id", "date_utc"])["video_id"].value_counts()
+    noms_x = youtube.noms_avec_x(exceptions)   # « A x B » du catalogue : un seul artiste (lot 5d)
     for video_id, titre_video, chaine, plateforme in distinctes.itertuples(index=False):
         cle_video = (video_id, titre_video, chaine, plateforme)
         info = infos.get(video_id)
-        artiste, titre = youtube.artiste_et_titre(titre_video, chaine)
+        artiste, titre = youtube.artiste_et_titre(titre_video, chaine, noms_x)
         couche = couche_sans_catalogue(plateforme, titre_video, chaine, info)
         # Reconnue seulement aux indices (couche 4) et vue une seule fois : presque toujours une
         # interview ou un sketch (décidé le 14/12/2026, sur l'historique de Jules). Gardée seulement

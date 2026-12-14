@@ -16,13 +16,13 @@
 {% block contenu %}
   <a class="barre-retour" href="{{ retour }}">{{ icone('retour') }}<span>{{ retour_texte or ('Récap' if recap else 'Stats') }}</span></a>
   <h1 class="titre-page">{{ page.titre }}</h1>
-  {# Un récap ne suit jamais les filtres : pas de rappel des filtres #}
+  {# Récap : pas de rappel des filtres (il ne suit pas la période) #}
   {% if not recap %}{{ rappel_filtres(rappel) }}{% endif %}
 
   {% if attente %}
     {{ attente_filtre(attente, etat) }}
   {% elif vide %}
-    {{ vide_filtre() }}
+    {{ vide_filtre("Rien d'écouté sur ces plateformes à cette période. Coches-en d'autres pour voir ton récap.") if recap else vide_filtre() }}
   {% else %}
     {% if page.onglets %}
       <nav class="onglets" aria-label="Catégories">
@@ -40,7 +40,7 @@
     {% endif %}
 
     {% if skips %}
-      <p class="note">Un skip, c'est une écoute de moins de 30 s. Le taux n'est calculé que pour les titres lancés au moins 10 fois.</p>
+      <p class="note">Un skip, c'est une écoute de moins de 10 s. Le taux n'est calculé que pour les titres lancés au moins 10 fois.</p>
     {% endif %}
   {% endif %}
 {% endblock %}

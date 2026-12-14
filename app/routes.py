@@ -268,24 +268,92 @@ def _periode_valide(periode: str) -> None:
         abort(404)
 
 
+def cache_recaps() -> filtres.CacheFiltres:
+    """Cache des récaps calculés selon les filtres (lot 5d), à part des filtres et des fiches."""
+    cache = current_app.extensions.get("cache_recaps")
+    if cache is None:
+        from app.supabase_client import client_serveur
+
+        cache = filtres.CacheSupabase(client_serveur(), filtres.PREFIXE_RECAP, filtres.RECAPS_GARDES)
+    return cache
+
+
+def _periodes(liste: dict | None) -> set[str]:
+    """Années et mois d'une liste de récaps (bloc « recaps »)."""
+    return set((liste or {}).get("annees", [])) | set((liste or {}).get("mois", []))
+
+
+def vue_recap(periode: str, relancer: bool = False):
+    """(source, bloc, filtres, attente) d'un récap.
+
+    Les récaps suivent les plateformes et l'unité choisies, jamais la période (lot 5d).
+    Toutes plateformes en temps d'écoute : récap précalculé (404 si la période n'a pas
+    d'écoute). Sinon : cache des récaps, ou calcul en arrière-plan (`attente`) ; bloc None
+    une fois calculé : rien d'écouté sur ces plateformes à cette période (état vide)."""
+    source = source_stats()
+    choix = filtres_choisis(source).pour_recap()
+    if choix.par_defaut:
+        bloc = lecture.bloc_recap(source, uid(), periode)
+        if bloc is None:
+            abort(404)
+        return source, bloc, choix, None
+    # Relecture du lot 5d : pas de calcul (3 s, mémoire) pour une période sans écoute.
+    # Aucune écoute, toutes plateformes confondues : 404 comme sans filtre.
+    if periode not in _periodes(source.blocs(uid(), ["recaps"]).get("recaps")):
+        abort(404)
+    fuseau = g.utilisateur["fuseau"]
+    jour = filtres.aujourdhui(fuseau)
+    # Liste des récaps du filtre déjà calculée, sans cette période : état vide tout de suite.
+    contenu_filtre = cache_filtres().lire(uid(), filtres_choisis(source).cle(jour))
+    if contenu_filtre and contenu_filtre.get("recaps") and periode not in _periodes(contenu_filtre["recaps"]):
+        return source, None, choix, None
+    cle = filtres.cle_recap(periode, choix, jour)
+    cache = cache_recaps()
+    contenu = cache.lire(uid(), cle)
+    if contenu is not None:
+        return source, contenu.get("recap"), choix, None
+    travail = (uid(), filtres.PREFIXE_RECAP + cle)
+    etat = filtres.CALCULS.etat(travail)
+    if etat is None or (etat == "erreur" and relancer):
+        compte, stockage, magasin = uid(), services.stockage(), services.magasin()
+        filtres.CALCULS.lancer(travail, lambda: filtres.calculer_et_ranger_recap(
+            compte, fuseau, choix, periode, jour, stockage, magasin, cache))
+        etat = "en_cours"
+    return source, None, choix, etat
+
+
 @pages.route("/stats/recap/<periode>")
 @connexion_requise
 def recap(periode):
     _periode_valide(periode)
-    page = lecture.lire_recap(source_stats(), uid(), periode, _lien)
-    if page is None:
-        abort(404)
-    return _rendu("recap.html", page=page)
+    source, bloc, choix, attente = vue_recap(periode, _relancer())
+    page = (lecture.lire_recap(source, bloc, periode, _lien, choix.unite) if bloc
+            else lecture.page_recap_vide(periode))
+    return _rendu("recap.html", page=page, attente=attente, vide=not attente and bloc is None,
+                  etat=url_for("pages.etat_recap", periode=periode))
+
+
+@pages.route("/stats/recap/<periode>/etat")
+@connexion_requise
+def etat_recap(periode):
+    """Lu toutes les secondes par la page d'attente d'un récap : « pret », « en_cours » ou « erreur »."""
+    _periode_valide(periode)
+    _, _, _, attente = vue_recap(periode)
+    reponse = jsonify({"etat": attente or "pret"})
+    reponse.headers["Cache-Control"] = "no-store"
+    return reponse
 
 
 @pages.route("/stats/recap/<periode>/top/<any(artistes, sons, albums):categorie>")
 @connexion_requise
 def recap_top(periode, categorie):
     _periode_valide(periode)
-    page = lecture.lire_recap_top(source_stats(), uid(), periode, lecture.PLURIELS[categorie], _lien)
-    if page is None:
-        abort(404)
-    return _rendu("top.html", page=page, retour=url_for("pages.recap", periode=periode), recap=True)
+    source, bloc, choix, attente = vue_recap(periode, _relancer())
+    page = (lecture.lire_recap_top(source, bloc, periode, lecture.PLURIELS[categorie], _lien, choix.unite) if bloc
+            else lecture.PageTop(f"Top {lecture.libelle_periode(periode)}", [], "carree", []))
+    return _rendu("top.html", page=page, retour=url_for("pages.recap", periode=periode), recap=True,
+                  attente=attente, vide=not attente and bloc is None,
+                  etat=url_for("pages.etat_recap", periode=periode))
 
 
 # --- Pages détail artiste, album, son (lot 5c) ----------------------------------------

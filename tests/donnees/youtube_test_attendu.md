@@ -43,8 +43,8 @@ Valeurs calculées à la main. Les tests vérifient que le site trouve exactemen
 | Écoutes de musique | 16 − 5 | 11 |
 | Doublons | n°14 | 1 |
 | Écoutes gardées | 11 − 1 | 10 |
-| Skips | n°3 (20 s), n°17 (25 s) | 2 |
-| Écoutes valides | 10 − 2 (le mix compte) | 8 |
+| Skips | aucun (n°3, 20 s, et n°17, 25 s : valides depuis le seuil des 10 s, lot 5d) | 0 |
+| Écoutes valides | 10 (le mix compte) | 10 |
 | Temps total | détail ci-dessous | 4 310 s |
 | Jours | 12/04/2025 → 02/11/2025 à Paris : 19 + 31 + 30 + 31 + 31 + 30 + 31 + 2 | 205 |
 | Couches | YouTube Music 3 (n°7, 9, 10), Topic 2 (n°3, 18), indices 6 (n°1, 2, 13, 14, 17, 19) | |
@@ -52,9 +52,9 @@ Valeurs calculées à la main. Les tests vérifient que le site trouve exactemen
 | Son | Entrées (durée) | Temps | Valides |
 |---|---|---|---|
 | Néons (Lune Rousse) | 1 (180 s, coupée par la n°2), 13 (250 s), 19 (250 s, dernière) | 680 s | 3 |
-| Feu de camp (Kalo, Mira Sol) | 2 (230 s, durée de la vidéo), 17 (25 s) | 255 s | 1 |
+| Feu de camp (Kalo, Mira Sol) | 2 (230 s, durée de la vidéo), 17 (25 s) | 255 s | 2 |
 | Escale (Kalo) | 10 (240 s, plafond) | 240 s | 1 |
-| Brume (Orage Doux) | 3 (20 s), 18 (205 s) | 225 s | 1 |
+| Brume (Orage Doux) | 3 (20 s), 18 (205 s) | 225 s | 2 |
 | Marée (Lune Rousse) | 9 (210 s) | 210 s | 1 |
 | *Mix : Lofi pour travailler - 1 heure (Chill Station)* | 7 (2 700 s) | 2 700 s | 1 |
 
@@ -64,12 +64,12 @@ Artistes : Lune Rousse 890 s, Kalo 495 s, Mira Sol 255 s, Orage Doux 225 s (4). 
 
 ## Deezer + Spotify + YouTube (dans cet ordre)
 
-Avec Deezer déjà importé, « Dimanche » est au catalogue : la n°12 devient une écoute (couche du catalogue), 180 s (coupée par la n°13 ; la vidéo dure 185 s). YouTube apporte alors 4 490 s et 9 écoutes valides (Lumières, vue une fois et seulement sur YouTube, reste ignorée).
+Avec Deezer déjà importé, « Dimanche » est au catalogue : la n°12 devient une écoute (couche du catalogue), 180 s (coupée par la n°13 ; la vidéo dure 185 s). YouTube apporte alors 4 490 s et 11 écoutes valides (Lumières, vue une fois et seulement sur YouTube, reste ignorée).
 
 | Indicateur | Calcul | Valeur |
 |---|---|---|
 | Temps total | 11 008 + 4 490 | 15 498 s |
-| Écoutes valides | 53 + 9 | 62 |
+| Écoutes valides | 61 + 11 | 72 |
 | Jours | inchangés (29/03 → 15/11/2025) | 232 |
 | Par jour | 15 498 ÷ 232 | 66,80 s |
 | Artistes | les 6 | 6 |
@@ -78,15 +78,15 @@ Avec Deezer déjà importé, « Dimanche » est au catalogue : la n°12 devient 
 | Rang | Son | Calcul | Temps | Valides |
 |---|---|---|---|---|
 | 1 | Néons | 3 305 + 680 | 3 985 s | 17 |
-| 2 | Feu de camp | 1 829 + 255 | 2 084 s | 10 |
-| 3 | Marée | 1 229 + 210 | 1 439 s | 7 |
+| 2 | Feu de camp | 1 829 + 255 | 2 084 s | 13 |
+| 3 | Marée | 1 229 + 210 | 1 439 s | 8 |
 | 4 | Dimanche | 1 080 + 180 | 1 260 s | 7 |
-| 5 | Escale | 780 + 240 | 1 020 s | 5 |
-| 6 | Brume | 630 + 225 | 855 s | 5 |
-| 7 | Néons (Live) | | 620 s | 2 |
-| 8 | Plage | | 495 s | 2 |
-| 9 | Sans titre | | 465 s | 3 |
-| 10 | Feu de camp - Remix | | 425 s | 2 |
+| 5 | Escale | 780 + 240 | 1 020 s | 6 |
+| 6 | Brume | 630 + 225 | 855 s | 6 |
+| 7 | Néons (Live) | | 620 s | 3 |
+| 8 | Plage | | 495 s | 3 |
+| 9 | Sans titre | | 465 s | 4 |
+| 10 | Feu de camp - Remix | | 425 s | 3 |
 | 11 | Démo maison | | 150 s | 1 |
 
 | Rang | Artiste | Calcul | Temps |

@@ -26,6 +26,7 @@ l'étape notée, et pendant la lecture au premier morceau non noté.
 import io
 import logging
 import tempfile
+from collections import deque
 from contextlib import closing
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -79,6 +80,9 @@ class BaseImports(Protocol):
                             blocs: dict[str, dict]) -> None:
         """Remplace le résumé, les classements et les blocs (graphiques, récaps…) de l'utilisateur."""
 
+    def ids_imports(self, utilisateur_id: str) -> set[str]:
+        """Imports de l'utilisateur qui existent encore (tous statuts)."""
+
 
 class Stockage(Protocol):
     def telecharger(self, espace: str, chemin: str) -> bytes | None:
@@ -89,6 +93,25 @@ class Stockage(Protocol):
 
     def effacer(self, espace: str, chemins: list[str]) -> None:
         """Efface les fichiers (ceux qui n'existent pas sont ignorés)."""
+
+
+def garder_ecoutes(historique: pd.DataFrame, existants: set[str]) -> tuple[pd.DataFrame, bool]:
+    """Garde chaque écoute qui a au moins un import encore là.
+
+    Ses imports (l'origine, puis les autres) sont réduits à ceux qui existent ; le premier
+    restant devient son import d'origine. Renvoie aussi si quelque chose a changé.
+    """
+    origines, autres = [], []
+    for origine, texte in zip(historique["import_id"], historique["autres_imports"].fillna("")):
+        restants = [i for i in [origine, *texte.split(",")] if i and i in existants]
+        origines.append(restants[0] if restants else None)
+        autres.append(",".join(restants[1:]))
+    resultat = historique.assign(import_id=origines, autres_imports=autres)
+    resultat = resultat[resultat["import_id"].notna()]
+    change = (len(resultat) != len(historique)
+              or not resultat["import_id"].equals(historique["import_id"])
+              or not resultat["autres_imports"].equals(historique["autres_imports"].fillna("")))
+    return resultat, change
 
 
 class ErreurImport(Exception):
@@ -207,7 +230,7 @@ class Import:
         l'import reprend avec exactement les mêmes, même si le catalogue a changé.
         """
         if "exceptions" not in self.avancement:
-            self.avancement["exceptions"] = sorted(self.magasin.noms_avec_virgule())
+            self.avancement["exceptions"] = sorted(self.magasin.noms_proteges())
         return regles.ARTISTES_AVEC_VIRGULE | set(self.avancement["exceptions"])
 
     # 1. Lecture -------------------------------------------------------------
@@ -302,12 +325,17 @@ class Import:
     def _historique_sans_cet_import(self, colonnes: list[str] | None = None) -> pd.DataFrame:
         """Historique actuel, comme avant cet import s'il a déjà été ajouté (coupure entre
         l'enregistrement de l'historique et la note de l'étape) : sans ses écoutes, et
-        sans lui dans les « autres imports »."""
+        sans lui dans les « autres imports ».
+
+        Sans non plus les écoutes des imports déjà retirés, dont le recalcul n'est pas encore
+        passé (lot 5d) : sinon, réimporter un fichier juste après l'avoir retiré ne rafraîchit
+        rien, toutes ses écoutes étant vues comme des doublons des anciennes."""
         historique = _depuis_octets(
             self.stockage.telecharger(ESPACE_HISTORIQUES, chemin_historique(self.utilisateur_id)), colonnes
         )
         historique = historique[historique["import_id"] != self.id].copy()
         historique["autres_imports"] = retirer_des_autres(historique["autres_imports"], {self.id})
+        historique, _ = garder_ecoutes(historique, self.base.ids_imports(self.utilisateur_id) | {self.id})
         return historique
 
     def _chemin_communes(self) -> str:
@@ -466,8 +494,45 @@ def precalculer(base: BaseImports, magasin: catalogue.MagasinCatalogue, utilisat
         # Pages détail des premiers de chaque catégorie (lot 5c) : affichées sans calcul.
         blocs.update(details.precalculer(vue.ecoutes, vue_defaut.Classements(vue.artistes, vue.sons, vue.albums),
                                          ids, seuil or details.SEUIL_PRECALCUL))
+    a_prioriser = sons_des_artistes_affiches(vue)
     del vue
     base.remplacer_resultats(utilisateur_id, resume, lignes, blocs)
+    images_a_preparer.extend((l["categorie"], l["element_id"]) for l in lignes
+                             if l["categorie"] != "mix" and l["element_id"] is not None
+                             and l["rang"] <= IMAGES_PREPAREES)
+    if a_prioriser and hasattr(magasin, "file_lire"):
+        file.prioriser(a_prioriser, magasin)   # photos des artistes affichés d'abord (lot 5d)
+
+
+# Images du top 50 de chaque catégorie, cherchées par l'ouvrier juste après le précalcul
+# (lot 5d) : au premier affichage de la page Stats, elles sont déjà dans le cache Spotify.
+# Seulement des numéros du catalogue, rien de personnel. Vidée par app/imports/ouvrier.py.
+IMAGES_PREPAREES = 50
+images_a_preparer: deque[tuple[str, int]] = deque(maxlen=10 * 3 * IMAGES_PREPAREES)
+
+ARTISTES_AFFICHES = 50       # top 50 artistes (podium compris)
+SONS_PAR_ARTISTE_AFFICHE = 3  # un son trouvé suffit pour la fiche d'artiste ; 3 au cas où
+
+
+def sons_des_artistes_affiches(vue: vue_defaut.VueDefaut) -> list[int]:
+    """Sons du catalogue les plus écoutés de chaque artiste affiché sur la page Stats :
+    top 50 artistes, course et plus skippés. Leur recherche donne la fiche MusicBrainz
+    de l'artiste, donc sa photo."""
+    if vue.artistes is None or vue.sons is None or vue.artistes.empty:
+        return []
+    cles = set(vue.artistes.sort_values("rang")["cle"].head(ARTISTES_AFFICHES))
+    for nom in ("course", "skips"):
+        cles |= {a["cle"] for a in (vue.blocs.get(nom) or {}).get("artistes", [])}
+    restants = dict.fromkeys(cles, SONS_PAR_ARTISTE_AFFICHE)
+    choisis = []
+    sons = vue.sons[vue.sons["element"].notna()].sort_values("rang")
+    for son_id, noms in zip(sons["element"], sons["artistes"]):
+        vises = [c for c in {regles.normaliser(n) for n in noms} if restants.get(c, 0) > 0]
+        if vises:
+            choisis.append(int(son_id))
+            for c in vises:
+                restants[c] -= 1
+    return choisis
 
 
 def _element(dans_historique, par_cle) -> int | None:

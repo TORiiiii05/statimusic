@@ -2,8 +2,9 @@
 
 - Pochettes (sons, albums) : Cover Art Archive (catalogue), puis Spotify, puis Deezer.
 - Photos d'artistes : Spotify, puis Deezer. Artiste Spotify retrouvé par l'identifiant
-  donné par MusicBrainz, sinon par l'ISRC d'un de ses sons (option A, 09/12/2026) ;
-  jamais par une recherche sur le nom seul.
+  donné par MusicBrainz, sinon par un de ses sons (option A, 09/12/2026) : identifiant
+  Spotify du son (appel groupé, lot 5d), sinon son ISRC ; jamais par une recherche sur le nom seul.
+- Sons, albums et artistes sont cherchés en même temps (lot 5d).
 - Spotify : adresse gardée 30 jours au plus dans cache_spotify (y compris « rien
   trouvé », pour ne pas redemander à chaque affichage).
 - Deezer : rien ne passe par le serveur. On renvoie au navigateur de quoi demander
@@ -38,7 +39,8 @@ class SourceImages(Protocol):
     def infos_albums(self, ids: list[int]) -> dict[int, dict]:
         """{titre, artiste, isrcs (de quelques-uns de ses sons)}"""
     def infos_artistes(self, ids: list[int]) -> dict[int, dict]:
-        """{nom, spotify_id, deezer_id, isrcs (de quelques-uns de ses sons, principal d'abord)}"""
+        """{nom, spotify_id, deezer_id, isrcs et spotify_sons (identifiants Spotify)
+        de quelques-uns de ses sons, principal d'abord}"""
     def noter_spotify_artiste(self, artiste_id: int, spotify_id: str) -> None:
         """Identifiant Spotify trouvé par ISRC, gardé dans le catalogue (sauf s'il est déjà pris)."""
 
@@ -65,26 +67,37 @@ def chercher(elements: list[tuple[str, int]], source: SourceImages, spotify: Cli
                 reponses[f"{type_}:{i}"] = {"url": url}
 
     manquants = {t: [i for i in ids if f"{t}:{i}" not in reponses] for t, ids in par_type.items()}
-    infos = {
-        "son": source.infos_sons(manquants["son"]) if manquants["son"] else {},
-        "album": source.infos_albums(manquants["album"]) if manquants["album"] else {},
-        "artiste": source.infos_artistes(manquants["artiste"]) if manquants["artiste"] else {},
-    }
+    lire_infos = {"son": source.infos_sons, "album": source.infos_albums, "artiste": source.infos_artistes}
 
-    # 2. Spotify : cache, puis appels.
-    if spotify is not None:
-        for type_, ids in manquants.items():
-            if ids:
-                _spotify(type_, ids, infos[type_], source, spotify, reponses)
+    # 2. Spotify : cache, puis appels. Les trois types en même temps : la page attend
+    # le plus lent d'entre eux, plus leur somme (lot 5d).
+    def un_type(type_: str) -> dict:
+        ids = manquants[type_]
+        infos = lire_infos[type_](ids) if ids else {}
+        if spotify is not None and ids:
+            _spotify(type_, ids, infos, source, spotify, reponses)
+        return infos
+
+    a_faire = [t for t in TYPES if manquants[t]]
+    with ThreadPoolExecutor(max_workers=max(len(a_faire), 1)) as groupe:
+        infos = dict(zip(a_faire, groupe.map(un_type, a_faire)))
 
     # 3. Deezer : le navigateur demandera lui-même.
     if deezer:
         for type_, ids in manquants.items():
             for i in ids:
                 cle = f"{type_}:{i}"
-                if cle not in reponses and (indice := _indice_deezer(type_, infos[type_].get(i))):
+                if cle not in reponses and (indice := _indice_deezer(type_, infos.get(type_, {}).get(i))):
                     reponses[cle] = {"deezer": indice}
     return {f"{t}:{i}": reponses.get(f"{t}:{i}", {}) for t, i in elements}
+
+
+def preparer(elements: list[tuple[str, int]], source: SourceImages, spotify: ClientSpotify | None) -> None:
+    """Remplit le cache Spotify d'avance (fin d'import, lot 5d) : par groupes, comme le
+    navigateur les demanderait. Ce qui est déjà en cache ne coûte aucun appel."""
+    elements = list(dict.fromkeys(elements))
+    for debut in range(0, len(elements), MAX_ELEMENTS):
+        chercher(elements[debut:debut + MAX_ELEMENTS], source, spotify, deezer=False)
 
 
 def _spotify(type_: str, ids: list[int], infos: dict[int, dict], source: SourceImages,
@@ -149,18 +162,30 @@ def _albums_spotify(ids, infos, source, spotify) -> dict[int, str | None]:
     return trouves
 
 
+def _meme_artiste(son: dict | None, nom: str) -> str | None:
+    """Identifiant Spotify de l'artiste du son qui porte ce nom."""
+    nom = regles.normaliser(nom)
+    return next((a["id"] for a in (son or {}).get("artists") or []
+                 if a.get("id") and regles.normaliser(a.get("name") or "") == nom), None)
+
+
 def _artistes_spotify(ids, infos, source, spotify) -> dict[int, str | None]:
     spotify_ids = {i: infos[i]["spotify_id"] for i in ids if infos[i].get("spotify_id")}
-    # Option A : un de ses sons (principal d'abord, sinon un featuring), cherché par ISRC ;
-    # on prend l'artiste Spotify de ce son qui porte le même nom. Jamais par le nom seul.
+    # Option A : un de ses sons (principal d'abord, sinon un featuring) ; on prend l'artiste
+    # Spotify de ce son qui porte le même nom. Jamais par le nom seul.
+    # a. Sons dont Spotify a donné l'identifiant : un appel groupé pour 50 sons (lot 5d).
+    sons_connus = {i: infos[i].get("spotify_sons") or [] for i in ids if i not in spotify_ids}
+    groupes = spotify.sons([s for liste in sons_connus.values() for s in liste]) if any(sons_connus.values()) else {}
+    for i, liste in sons_connus.items():
+        if trouve := next((a for s in liste if (a := _meme_artiste(groupes.get(s), infos[i]["nom"]))), None):
+            spotify_ids[i] = trouve
+            source.noter_spotify_artiste(i, trouve)
+    # b. Sinon, par ISRC, une recherche par son.
     par_isrc = _par_isrc(spotify, {i: infos[i]["isrcs"] for i in ids if i not in spotify_ids})
     for i, son in par_isrc.items():
-        nom = regles.normaliser(infos[i]["nom"])
-        artiste = next((a for a in (son or {}).get("artists") or []
-                        if a.get("id") and regles.normaliser(a.get("name") or "") == nom), None)
-        if artiste:
-            spotify_ids[i] = artiste["id"]
-            source.noter_spotify_artiste(i, artiste["id"])
+        if trouve := _meme_artiste(son, infos[i]["nom"]):
+            spotify_ids[i] = trouve
+            source.noter_spotify_artiste(i, trouve)
     profils = spotify.artistes(list(spotify_ids.values())) if spotify_ids else {}
     return {i: choisir_image((profils.get(spotify_ids.get(i)) or {}).get("images")) for i in ids}
 

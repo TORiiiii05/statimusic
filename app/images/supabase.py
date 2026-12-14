@@ -39,14 +39,6 @@ class SourceImagesSupabase:
         """Efface les adresses Spotify de plus de 30 jours."""
         self.client.table("cache_spotify").delete().lt("cree_le", _limite()).execute()
 
-    def _isrcs(self, son_ids) -> dict[int, list[str]]:
-        par_son = {}
-        if son_ids:
-            for l in (self.client.table("sons_identifiants").select("son_id,valeur").eq("type", "isrc")
-                      .in_("son_id", sorted(set(son_ids))).order("valeur").execute().data):
-                par_son.setdefault(l["son_id"], []).append(l["valeur"])
-        return par_son
-
     def infos_sons(self, ids):
         sons = self.client.table("sons").select("id,titre,artiste_principal").in_("id", ids).execute().data
         identifiants = (self.client.table("sons_identifiants").select("son_id,type,valeur")
@@ -67,6 +59,10 @@ class SourceImagesSupabase:
         return infos
 
     def _quelques_isrcs(self, lien_table, colonne, ids) -> dict[int, list[str]]:
+        return self._quelques_identifiants(lien_table, colonne, ids)[0]
+
+    def _quelques_identifiants(self, lien_table, colonne, ids) -> tuple[dict[int, list[str]], dict[int, list[str]]]:
+        """ISRC et identifiants Spotify de quelques-uns des sons de chaque élément."""
         avec_position = lien_table == "sons_artistes"
         requete = (self.client.table(lien_table).select(f"{colonne},son_id" + (",position" if avec_position else ""))
                    .in_(colonne, ids))
@@ -76,8 +72,15 @@ class SourceImagesSupabase:
             lignes.sort(key=lambda l: l["position"] != 1)
         for l in lignes:
             sons_par.setdefault(l[colonne], []).append(l["son_id"])
-        isrcs = self._isrcs([s for sons in sons_par.values() for s in sons])
-        return {e: [i for s in sons for i in isrcs.get(s, [])][:ISRC_PAR_ELEMENT] for e, sons in sons_par.items()}
+        tous = sorted({s for sons in sons_par.values() for s in sons})
+        isrcs, spotify = {}, {}
+        for l in (self.client.table("sons_identifiants").select("son_id,type,valeur").in_("type", ["isrc", "spotify"])
+                  .in_("son_id", tous).order("valeur").execute().data if tous else []):
+            (isrcs if l["type"] == "isrc" else spotify).setdefault(l["son_id"], []).append(l["valeur"])
+
+        def quelques(par_son):
+            return {e: [v for s in sons for v in par_son.get(s, [])][:ISRC_PAR_ELEMENT] for e, sons in sons_par.items()}
+        return quelques(isrcs), quelques(spotify)
 
     def infos_albums(self, ids):
         albums = self.client.table("albums").select("id,titre,artistes(nom)").in_("id", ids).execute().data
@@ -89,9 +92,11 @@ class SourceImagesSupabase:
         artistes = (self.client.table("artistes").select("id,nom,spotify_id,deezer_id")
                     .in_("id", ids).execute().data)
         sans_spotify = [a["id"] for a in artistes if not a.get("spotify_id")]
-        isrcs = self._quelques_isrcs("sons_artistes", "artiste_id", sans_spotify) if sans_spotify else {}
+        isrcs, spotify = (self._quelques_identifiants("sons_artistes", "artiste_id", sans_spotify)
+                          if sans_spotify else ({}, {}))
         return {a["id"]: {"nom": a["nom"], "spotify_id": a.get("spotify_id"), "deezer_id": a.get("deezer_id"),
-                          "isrcs": isrcs.get(a["id"], [])} for a in artistes}
+                          "isrcs": isrcs.get(a["id"], []), "spotify_sons": spotify.get(a["id"], [])}
+                for a in artistes}
 
     def noter_spotify_artiste(self, artiste_id, spotify_id):
         pris = (self.client.table("artistes").select("id").eq("spotify_id", spotify_id)

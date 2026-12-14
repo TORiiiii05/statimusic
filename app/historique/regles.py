@@ -1,6 +1,8 @@
 """Règles de données communes à toutes les plateformes (cadrage_v2.md).
 
-- Écoute valide : 30 s ou plus réellement écoutées ; en dessous, c'est un skip.
+- Écoute valide : 10 s ou plus réellement écoutées ; en dessous, c'est un skip (seuil passé
+  de 30 s à 10 s, décidé le 13/12/2026, lot 5d). Les sons courts écoutés jusqu'au bout sont
+  aussi valides : app/stats/vue_defaut.py, ecoutes_valides.
 - Le champ artiste peut contenir plusieurs artistes : toujours les séparer.
 - Versions d'un même morceau (single, album, remaster) regroupées en un seul son
   (titre nettoyé + artiste principal). Live, remix, versions accélérées : à part.
@@ -9,7 +11,7 @@
 import re
 import unicodedata
 
-SEUIL_ECOUTE_VALIDE = 30  # secondes
+SEUIL_ECOUTE_VALIDE = 10  # secondes
 
 # Artistes dont le nom contient une virgule : on ne les coupe pas.
 # Liste à compléter quand on en rencontre (le catalogue Deezer aidera plus tard).
@@ -51,7 +53,11 @@ def separer_artistes(champ: str, exceptions=None) -> list[str]:
     exceptions = ARTISTES_AVEC_VIRGULE if exceptions is None else exceptions
     texte = champ.strip()
     proteges = {}
-    for i, nom in enumerate(sorted(exceptions, key=len, reverse=True)):
+    # Seuls les noms avec une virgule risquent d'être coupés ; et seulement s'ils sont dans le
+    # champ (test rapide avant l'expression régulière : la liste du catalogue peut être longue).
+    en_minuscules = texte.lower()
+    utiles = [nom for nom in exceptions if "," in nom and nom.lower() in en_minuscules]
+    for i, nom in enumerate(sorted(utiles, key=len, reverse=True)):
         motif = re.compile(r"(?<![^,\s])" + re.escape(nom) + r"(?![^,\s])", re.IGNORECASE)
         if motif.search(texte):
             jeton = f"\x00{i}\x00"

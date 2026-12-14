@@ -12,6 +12,9 @@
 // vue s'affiche donc tout de suite sur la page suivante, sans redemander /images.
 // Les emplacements data-precharger (cachés) ne s'affichent pas : leur image est seulement
 // téléchargée d'avance (photo des artistes d'un son, déjà là en arrivant sur leur page).
+//
+// Lot 5d : les images des podiums partent dans leur propre demande, avant les autres :
+// petite, elle revient sans attendre les longues listes.
 (function () {
   "use strict";
 
@@ -24,6 +27,7 @@
 
   let enAttente = new Set();
   let minuterie = null;
+  const enTete = new Set(); // clés d'images de podium
 
   // ---------- affichage ----------
 
@@ -105,9 +109,14 @@
 
   function envoyer() {
     minuterie = null;
-    const cles = [...enAttente];
+    const toutes = [...enAttente];
     enAttente = new Set();
-    // Par groupes de 50 : le serveur n'en traite pas plus par demande.
+    // Podiums d'abord, dans leur propre demande ; puis le reste par groupes de 50 :
+    // le serveur n'en traite pas plus par demande.
+    const podiums = toutes.filter((cle) => enTete.has(cle));
+    const cles = toutes.filter((cle) => !enTete.has(cle));
+    if (podiums.length) envoyerGroupe(podiums.slice(0, GROUPE));
+    cles.push(...podiums.slice(GROUPE));
     for (let debut = 0; debut < cles.length; debut += GROUPE) {
       envoyerGroupe(cles.slice(debut, debut + GROUPE));
     }
@@ -159,6 +168,7 @@
     }
     racine.querySelectorAll("[data-image]").forEach((e) => {
       const cle = e.dataset.image;
+      if (e.closest(".podium")) enTete.add(cle);
       const adresse = retenue(cle);
       if (adresse) {
         afficher(e, adresse, true); // déjà trouvée dans cet onglet : tout de suite, sans fondu

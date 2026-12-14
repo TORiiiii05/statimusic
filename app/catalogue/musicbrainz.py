@@ -32,6 +32,10 @@ DELAI = 15                # secondes d'attente d'une réponse
 RESULTATS = 50            # enregistrements demandés par recherche : un son connu a
                           # souvent des dizaines de fiches (lives, compilations…)
 TAILLE_POCHETTE = 500     # pixels : nette sur les écrans haute densité
+GROUPE_ISRC = 10          # ISRC par recherche groupée (lot 5d)
+RESULTATS_GROUPES = 100   # le plus que MusicBrainz renvoie en une page
+
+_ISRC = re.compile(r"[A-Za-z0-9]{12}")
 
 _SPOTIFY_ARTISTE = re.compile(r"open\.spotify\.com/artist/([A-Za-z0-9]{22})")
 _DEEZER_ARTISTE = re.compile(r"deezer\.com/(?:[a-z]{2}/)?artist/(\d+)")
@@ -52,6 +56,9 @@ class ClientMusicBrainz:
         self._artistes: dict[str, tuple] = {}   # fiches déjà lues : une seule requête par artiste
         self._verrous_artistes: dict[str, threading.Lock] = {}
         self._verrou_artistes = threading.Lock()
+        # Réponses de la recherche groupée des ISRC d'un paquet (lot 5d) : ISRC → enregistrements.
+        self._par_isrc: dict[str, list[dict]] = {}
+        self._verrou_isrc = threading.Lock()
 
     # ---------- appels ----------
 
@@ -85,10 +92,38 @@ class ClientMusicBrainz:
             raise MusicBrainzIndisponible()
 
     def chercher_par_isrc(self, isrc: str) -> list[dict]:
-        if not re.fullmatch(r"[A-Za-z0-9]{12}", isrc or ""):
+        if not _ISRC.fullmatch(isrc or ""):
             return []
+        with self._verrou_isrc:
+            if isrc.upper() in self._par_isrc:   # déjà dans la recherche groupée du paquet
+                return self._par_isrc.pop(isrc.upper())
         donnees = self._get("/recording", {"query": f"isrc:{isrc}", "limit": RESULTATS})
         return (donnees or {}).get("recordings") or []
+
+    def prechercher_isrcs(self, isrcs: list[str]) -> None:
+        """Recherche groupée : une requête pour GROUPE_ISRC ISRC (« isrc:A OR isrc:B… », lot 5d),
+        au lieu d'une par son. Chaque enregistrement trouvé donne ses ISRC : on range les réponses
+        par ISRC, lues ensuite par chercher_par_isrc. Réponse tronquée (plus de 100 enregistrements) :
+        rien n'est rangé, chaque son fera sa propre recherche, comme avant."""
+        valides = list(dict.fromkeys(i.upper() for i in isrcs if _ISRC.fullmatch(i or "")))
+        trouves = {}
+        for debut in range(0, len(valides), GROUPE_ISRC):
+            paquet = valides[debut:debut + GROUPE_ISRC]
+            if len(paquet) < 2:   # un seul : la recherche du son coûte autant
+                continue
+            donnees = self._get("/recording", {"query": " OR ".join(f"isrc:{i}" for i in paquet),
+                                               "limit": RESULTATS_GROUPES}) or {}
+            enregistrements = donnees.get("recordings") or []
+            if (donnees.get("count") or 0) > len(enregistrements):
+                continue
+            par_isrc = {i: [] for i in paquet}
+            for enregistrement in enregistrements:
+                for isrc in {i.upper() for i in enregistrement.get("isrcs") or []}:
+                    if isrc in par_isrc:
+                        par_isrc[isrc].append(enregistrement)
+            trouves.update(par_isrc)
+        with self._verrou_isrc:
+            self._par_isrc = trouves   # celles du paquet précédent, pas lues, ne servent plus
 
     def chercher_par_titre(self, titre: str, artiste: str) -> list[dict]:
         if not titre.strip() or not artiste.strip():

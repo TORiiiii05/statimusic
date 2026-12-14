@@ -62,7 +62,7 @@ def main() -> int:
     if bilan.quota_epuise:
         print("Attention : l'API YouTube a refusé (quota épuisé ou clé refusée).")
     magasin = catalogue()
-    exceptions = regles.ARTISTES_AVEC_VIRGULE | (magasin.noms_avec_virgule() if magasin else set())
+    exceptions = regles.ARTISTES_AVEC_VIRGULE | (magasin.noms_proteges() if magasin else set())
 
     couches = {}
     for v in videos:

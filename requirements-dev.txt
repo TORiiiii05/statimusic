@@ -1,3 +1,5 @@
 -r requirements.txt
 pytest==9.2.0
 psutil==7.2.2
+# Tests des fonctions SQL des migrations dans un PostgreSQL jetable (GitHub Actions, lot 5d)
+psycopg[binary]==3.3.10

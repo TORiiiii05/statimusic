@@ -291,7 +291,7 @@ def test_import_d_un_coup(reference):
     assert imp["premiere_ecoute"] < imp["derniere_ecoute"]
 
     resume = site.base.resumes[UTILISATEUR]
-    assert (resume["secondes"], resume["jours"], resume["nb_ecoutes"]) == (8539, 213, 41)
+    assert (resume["secondes"], resume["jours"], resume["nb_ecoutes"]) == (8539, 213, 47)
     assert (resume["nb_artistes"], resume["nb_sons"]) == (5, 8)
     sons = [c for c in site.base.classements[UTILISATEUR] if c["categorie"] == "son"]
     assert [(c["rang"], c["nom"], c["secondes"]) for c in sons[:2]] == [(1, "Néons", 2580), (2, "Feu de camp", 1360)]

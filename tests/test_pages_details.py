@@ -75,7 +75,7 @@ def test_page_son_et_photo_des_artistes_prechargee(client, site_importe):
     texte = texte_de(html)
     # Chiffre au-dessus du libellé (dans la page : libellé puis chiffre, affichés à l'envers).
     assert re.search(r'cartes__legende">d(?:\'|&#39;)écoute</dt><dd class="cartes__chiffre">22.min<', html)
-    assert re.search(r'cartes__legende">écoutes</dt><dd class="cartes__chiffre">7<', html)
+    assert re.search(r'cartes__legende">écoutes</dt><dd class="cartes__chiffre">8<', html)
     assert "#2 de tes sons – #1 des sons de Kalo" in texte
     kalo, mira = ident(site_importe, "artistes", "kalo"), ident(site_importe, "artistes", "mira sol")
     assert f'href="/stats/artiste/{kalo}"' in html and f'href="/stats/album/' in html

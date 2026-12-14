@@ -92,6 +92,28 @@ def main():
         "bloc", [filtres.PREFIXE + c for c in cles]).execute()
     print("Filtres mesurés effacés.")
 
+    # Lot 5d : récap filtré (l'année dernière, une seule plateforme, en écoutes).
+    recaps = filtres.CacheSupabase(client, filtres.PREFIXE_RECAP, filtres.RECAPS_GARDES)
+    lignes = (client.table("resultats").select("contenu").eq("utilisateur_id", uid).eq("bloc", "recaps")
+              .execute().data)
+    plateformes = sorted((lignes[0]["contenu"] or {}).get("plateformes", [])) if lignes else []
+    choix = Filtres(unite="ecoutes", plateformes=tuple(plateformes[:1]))
+    periode = str(jour.year - 1)
+    with Memoire() as memoire:
+        debut = time.perf_counter()
+        range_ = filtres.calculer_et_ranger_recap(uid, fuseau, choix, periode, jour, stockage, magasin, recaps)
+        duree = time.perf_counter() - debut
+    cle = filtres.cle_recap(periode, choix, jour)
+    debut = time.perf_counter()
+    contenu = recaps.lire(uid, cle)
+    lecture = time.perf_counter() - debut
+    vide = contenu is None or contenu.get("recap") is None
+    print(f"- Récap de l'année dernière, une plateforme, en écoutes : nouveau {duree:.1f} s, mémoire au plus "
+          f"{memoire.maximum / 2**20:.0f} Mo, déjà calculé {lecture:.2f} s{' – vide' if vide else ''}"
+          f"{'' if range_ else ' – NON RANGÉ'}")
+    client.table("resultats").delete().eq("utilisateur_id", uid).eq("bloc", filtres.PREFIXE_RECAP + cle).execute()
+    print("Récap mesuré effacé.")
+
 
 if __name__ == "__main__":
     main()

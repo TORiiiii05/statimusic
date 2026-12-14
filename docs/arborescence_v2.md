@@ -28,7 +28,7 @@
 - **Mentions légales**
 - **Politique de confidentialité** : inclut les cookies (V2 : cookie de session uniquement, pas de bandeau).
 - **404** : « Ce titre n'existe pas dans ton historique », vinyle rayé.
-- **Comment on compte tes écoutes** : les règles de calcul du cadrage en langage simple (écoute valide à partir de 30 s, skips, temps réellement écouté, mix YouTube, versions regroupées, featurings, fuseau horaire). Ton sobre. Reliée depuis les infobulles des indicateurs.
+- **Comment on compte tes écoutes** : les règles de calcul du cadrage en langage simple (écoute valide à partir de 10 s, skips, temps réellement écouté, mix YouTube, versions regroupées, featurings, fuseau horaire). Ton sobre. Reliée depuis les infobulles des indicateurs.
 
 Liens dans Paramètres et en pied de page (liens en bas des pages, pas dans la barre du bas ; emplacement exact à voir).
 
@@ -54,7 +54,7 @@ Liens dans Paramètres et en pied de page (liens en bas des pages, pas dans la b
   - Horloge : disque à forme arrondie (trou au centre, heures écrites à l'intérieur du trou, pas de barres).
   - Artistes les plus skippés, sons les plus skippés : 5 chacun, avec le taux de skip ; « Tout voir » à droite du titre → Top skips.
   - Mix les plus écoutés : podium à 3 + « Tout voir » → page top des mix. Bloc caché si l'utilisateur n'a pas de YouTube.
-  - Récap : deux colonnes, les 5 derniers mois et les 5 dernières années (le plus récent en plus gros), puis « Voir plus » (ajoute 5 éléments sur place, avec un nouveau « Voir plus » en dessous) ; chaque élément ouvre son récap. Les récaps ignorent la période mais suivent l'unité et les plateformes ; une ligne au-dessus rappelle les plateformes sélectionnées.
+  - Récap : deux colonnes, les 5 derniers mois et les 5 dernières années (le plus récent en plus gros), puis « Voir plus » (ajoute 5 éléments sur place, avec un nouveau « Voir plus » en dessous) ; chaque élément ouvre son récap. Les récaps ignorent la période mais suivent l'unité et les plateformes ; une ligne au-dessus rappelle les plateformes sélectionnées et ouvre Paramètres > Filtres (décidé le 14/12/2026).
 - **Récap d'une année ou d'un mois** : temps total, minutes par jour, nombre d'artistes ; top 5 artistes, sons, albums avec « Tout voir » → top 50 ; course des artistes.
 - **Période par défaut : tout l'historique** (décidé le 26/11/2026). L'écran Révélation (V3) mettra en scène le top artiste de tous les temps.
 - **Filtres** dans Paramètres > Filtres, pour tout le site : période (préréglages + dates libres), minutes ↔ écoutes, plateformes. Rappel des filtres actifs sous les raccourcis (« Tout l'historique · minutes · toutes plateformes »), qui ouvre les filtres.

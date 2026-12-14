@@ -55,7 +55,7 @@ def test_meme_resultat_quelle_que_soit_la_taille_des_morceaux():
 def test_bilan_apres_dedoublonnage():
     tableau = dedoublonne()
     assert len(tableau) == 16
-    assert (int(tableau["valide"].sum()), int(tableau["skip"].sum())) == (12, 4)
+    assert (int(tableau["valide"].sum()), int(tableau["skip"].sum())) == (14, 2)
     assert tableau["secondes"].sum() == 2469
 
 
@@ -69,9 +69,10 @@ def test_heure_de_debut_et_secondes():
     tableau = lire_tout()
     # ts 20:07:20, 200 500 ms → 200 s, début 20:03:59
     assert ecoute(tableau, "Brume", "2025-08-10 20:03:59")["secondes"] == 200
-    # 29 999 ms → 29 s : skip ; 30 000 ms → valide
-    assert bool(ecoute(tableau, "Feu de camp (feat. Mira Sol)", "2025-06-05 09:03:40")["skip"])
-    assert bool(ecoute(tableau, "Brume", "2025-06-05 09:04:10")["valide"])
+    # 29 999 ms → 29 s (arrondi à la seconde inférieure) : valide depuis le seuil des 10 s
+    feu = ecoute(tableau, "Feu de camp (feat. Mira Sol)", "2025-06-05 09:03:40")
+    assert feu["secondes"] == 29 and bool(feu["valide"])
+    assert bool(ecoute(tableau, "Néons", "2025-11-15 19:04:05")["skip"])   # 5 s
     assert bool(ecoute(tableau, "Brume", "2025-07-01 07:00:00")["skip"])   # 0 s
 
 

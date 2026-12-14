@@ -33,7 +33,8 @@ def test_l_import_met_ses_sons_dans_la_file(site_importe):
     assert all(l["statut"] == "en_attente" for l in magasin.file.values())
     neons = magasin.file[son_id(magasin, "Néons")]
     # Valeurs de tests/donnees/deezer_test_attendu.md : 2 580 s d'écoute pour Néons.
-    assert neons["priorite"] == 2580
+    # Ses artistes sont affichés sur la page Stats : il passe en tête de file (lot 5d).
+    assert neons["priorite"] == file.PRIORITE_AFFICHES + 2580
     premier = magasin.file_prochains(1)[0]
     assert premier["son_id"] == son_id(magasin, "Néons")   # le plus écouté d'abord
 
@@ -57,8 +58,8 @@ def ecoutes(son, secondes):
 
 def test_durees_et_priorite_d_un_son():
     magasin = MagasinMemoire()
-    file.mettre_en_file(ecoutes(7, [200, 200, 410, 12]), magasin)
-    assert magasin.file[7] == {"son_id": 7, "priorite": 822, "duree_reference_s": 200, "ecoute_max_s": 410,
+    file.mettre_en_file(ecoutes(7, [200, 200, 410, 8]), magasin)
+    assert magasin.file[7] == {"son_id": 7, "priorite": 818, "duree_reference_s": 200, "ecoute_max_s": 410,
                                "nb_ecoutes": 3, "statut": "en_attente", "tentatives": 0}
 
 
@@ -85,6 +86,41 @@ def test_un_son_deja_trouve_reste_trouve():
                                  "nb_ecoutes": 2, "statut": "trouve", "tentatives": 0})
     file.mettre_en_file(ecoutes(7, [200, 200, 200]), magasin)
     assert magasin.file[7]["statut"] == "trouve"
+
+
+# ---------- artistes affichés en tête de file (lot 5d) ----------
+
+def ligne_file(son, priorite, statut="en_attente"):
+    return {"son_id": son, "priorite": priorite, "duree_reference_s": 200, "ecoute_max_s": 200,
+            "nb_ecoutes": 1, "statut": statut, "tentatives": 0}
+
+
+def test_prioriser_passe_devant_sans_toucher_aux_sons_deja_cherches():
+    magasin = MagasinMemoire()
+    magasin.file_ecrire([ligne_file(1, 5000), ligne_file(2, 100), ligne_file(3, 300),
+                         ligne_file(4, 900, "trouve")])
+    assert file.prioriser([2, 3, 4, 99], magasin) == 2
+    assert [l["son_id"] for l in magasin.file_prochains(3)] == [3, 2, 1]   # ordre des secondes gardé
+    assert magasin.file[4]["priorite"] == 900
+    assert file.prioriser([2, 3], magasin) == 0   # refaire ne change rien
+    assert magasin.file[2]["priorite"] == file.PRIORITE_AFFICHES + 100
+
+
+def test_sons_choisis_pour_les_artistes_affiches(site_importe, monkeypatch):
+    """Classements de tests/donnees/deezer_test_attendu.md : Lune Rousse, Kalo, Mira Sol en tête."""
+    from app.imports import traitement
+    from app.stats import vue_defaut
+    vue = vue_defaut.calculer(site_importe.historique())
+    vue.blocs.clear()   # sans course ni skips : seulement le top des artistes
+    magasin = site_importe.magasin
+    ids = {t: son_id(magasin, t) for t in ("Néons", "Marée", "Feu de camp")}
+    monkeypatch.setattr(traitement, "ARTISTES_AFFICHES", 1)
+    monkeypatch.setattr(traitement, "SONS_PAR_ARTISTE_AFFICHE", 2)
+    assert traitement.sons_des_artistes_affiches(vue) == [ids["Néons"], ids["Marée"]]
+    # Feu de camp (Kalo, Mira Sol) compte pour les deux : Escale et Sans titre restent à leur place.
+    monkeypatch.setattr(traitement, "ARTISTES_AFFICHES", 3)
+    monkeypatch.setattr(traitement, "SONS_PAR_ARTISTE_AFFICHE", 1)
+    assert traitement.sons_des_artistes_affiches(vue) == [ids["Néons"], ids["Feu de camp"]]
 
 
 # ---------- traitement de la file ----------
@@ -202,6 +238,45 @@ def test_les_identifiants_d_un_artiste_sont_cherches_une_seule_fois():
     file.traiter_file(m, chercheur)
     assert chercheur.artistes_demandes == ["mb-lune", "mb-kalo"]
     assert m._par_id("artistes", ids["kalo"])["spotify_id"] == "spotifyKalo"
+
+
+def test_isrc_du_paquet_cherches_ensemble_avant_les_sons():
+    m, _ = catalogue_simule()
+
+    class Groupe(ChercheurSimule):
+        def prechercher_isrcs(self, isrcs):
+            self.groupes = getattr(self, "groupes", []) + [list(isrcs)]
+            assert self.cherches == []   # avant la recherche de chaque son
+
+    chercheur = Groupe({"Néons": trouvaille()})
+    file.traiter_file(m, chercheur)
+    assert chercheur.groupes == [["FRAB12100001"]]   # Marée n'a pas d'ISRC
+
+
+def test_recherche_groupee_en_echec_chaque_son_cherche_seul():
+    """Relecture du lot 5d : une erreur inattendue de la recherche groupée ne bloque pas la file."""
+    m, _ = catalogue_simule()
+
+    class GroupeEnPanne(ChercheurSimule):
+        def prechercher_isrcs(self, isrcs):
+            raise ValueError("réponse inattendue")
+
+    chercheur = GroupeEnPanne({"Néons": trouvaille()})
+    assert file.traiter_file(m, chercheur) is False   # file vidée, pas arrêtée
+    assert sorted(s.titre for s in chercheur.cherches) == ["Marée", "Néons"]
+    assert {l["statut"] for l in m.file.values()} == {"trouve", "introuvable"}
+
+
+def test_fiche_d_artiste_deja_au_catalogue_pas_redemandee():
+    """Lot 5d : « Kalo » a déjà la fiche MusicBrainz mb-lune (autre écriture du même artiste) ;
+    après un redémarrage du serveur, rien n'est redemandé à MusicBrainz pour Lune Rousse."""
+    m, ids = catalogue_simule()
+    m.maj("artistes", ids["kalo"], {"musicbrainz_id": "mb-lune", "spotify_id": "spotifyLune", "deezer_id": 111})
+    chercheur = ChercheurSimule({"Néons": trouvaille()})
+    file.traiter_file(m, chercheur)
+    assert chercheur.artistes_demandes == []
+    lune = m._par_id("artistes", ids["lune"])
+    assert lune["cherche_le"] and lune.get("musicbrainz_id") is None   # identifiants uniques, déjà pris
 
 
 def test_artiste_au_nom_different_pas_rattache():

@@ -43,7 +43,7 @@ def test_resume(vue):
     assert r.secondes == 8539
     assert r.jours == 213
     assert r.secondes_par_jour == pytest.approx(8539 / 213)
-    assert (r.artistes, r.sons, r.ecoutes) == (5, 8, 41)
+    assert (r.artistes, r.sons, r.ecoutes) == (5, 8, 47)
 
 
 def test_resume_affiche(vue):
@@ -55,35 +55,35 @@ def test_resume_affiche(vue):
 def test_classement_des_sons(vue):
     assert lignes(vue.sons) == [
         ("Néons", "Lune Rousse", 2580, 11, "29/03/2025 00:10"),
-        ("Feu de camp", "Kalo, Mira Sol", 1360, 7, "30/03/2025 03:00"),
-        ("Marée", "Lune Rousse", 1229, 6, "29/03/2025 09:00"),
+        ("Feu de camp", "Kalo, Mira Sol", 1360, 8, "30/03/2025 03:00"),
+        ("Marée", "Lune Rousse", 1229, 7, "29/03/2025 09:00"),
         ("Dimanche", "Ciel, Mon Mari", 1080, 6, "30/03/2025 03:05"),
-        ("Escale", "Kalo", 780, 4, "05/04/2025 20:08"),
-        ("Néons (Live)", "Lune Rousse", 620, 2, "19/05/2025 00:00"),
-        ("Sans titre", "Mira Sol", 465, 3, "20/04/2025 22:00"),
-        ("Feu de camp - Remix", "Kalo, Mira Sol, DJ Opale", 425, 2, "10/05/2025 09:30"),
+        ("Escale", "Kalo", 780, 5, "29/03/2025 09:04"),
+        ("Néons (Live)", "Lune Rousse", 620, 3, "19/05/2025 00:00"),
+        ("Sans titre", "Mira Sol", 465, 4, "20/04/2025 22:00"),
+        ("Feu de camp - Remix", "Kalo, Mira Sol, DJ Opale", 425, 3, "10/05/2025 09:30"),
     ]
 
 
 def test_classement_des_artistes(vue):
     assert lignes(vue.artistes) == [
-        ("Lune Rousse", "Lune Rousse", 4429, 19, "29/03/2025 00:10"),
-        ("Kalo", "Kalo", 2565, 13, "30/03/2025 03:00"),
-        ("Mira Sol", "Mira Sol", 2250, 12, "30/03/2025 03:00"),
+        ("Lune Rousse", "Lune Rousse", 4429, 21, "29/03/2025 00:10"),
+        ("Kalo", "Kalo", 2565, 16, "29/03/2025 09:04"),
+        ("Mira Sol", "Mira Sol", 2250, 15, "30/03/2025 03:00"),
         ("Ciel, Mon Mari", "Ciel, Mon Mari", 1080, 6, "30/03/2025 03:05"),
-        ("DJ Opale", "DJ Opale", 425, 2, "10/05/2025 09:30"),
+        ("DJ Opale", "DJ Opale", 425, 3, "10/05/2025 09:30"),
     ]
 
 
 def test_classement_des_albums(vue):
     assert lignes(vue.albums) == [
-        ("Ville Basse", "Lune Rousse", 2909, 13, "29/03/2025 00:10"),
-        ("Braises", "Kalo", 2140, 11, "30/03/2025 03:00"),
+        ("Ville Basse", "Lune Rousse", 2909, 14, "29/03/2025 00:10"),
+        ("Braises", "Kalo", 2140, 13, "29/03/2025 09:04"),
         ("Le Salon", "Ciel, Mon Mari", 1080, 6, "30/03/2025 03:05"),
-        ("Live à la Cigale", "Lune Rousse", 620, 2, "19/05/2025 00:00"),
+        ("Live à la Cigale", "Lune Rousse", 620, 3, "19/05/2025 00:00"),
         ("Ville Basse (Deluxe)", "Lune Rousse", 480, 2, "20/06/2025 18:04"),
-        ("Démos", "Mira Sol", 465, 3, "20/04/2025 22:00"),
-        ("Feu de camp (Remixes)", "Kalo", 425, 2, "10/05/2025 09:30"),
+        ("Démos", "Mira Sol", 465, 4, "20/04/2025 22:00"),
+        ("Feu de camp (Remixes)", "Kalo", 425, 3, "10/05/2025 09:30"),
         ("Néons - Single", "Lune Rousse", 420, 2, "05/04/2025 20:00"),
     ]
 
@@ -112,13 +112,23 @@ def test_historique_vide():
 def test_artiste_seulement_skippe_pas_compte_mais_son_temps_oui():
     historique = pd.DataFrame([
         ecoute("2025-01-01 10:00", "A", "Groupe", 200),
-        ecoute("2025-01-01 11:00", "B", "Zappé", 20),
+        ecoute("2025-01-01 11:00", "B", "Zappé", 8),   # une seule écoute de 8 s : un skip, pas un son court
     ])
     vue = vue_defaut.calculer(historique)
-    assert vue.resume.secondes == 220
+    assert vue.resume.secondes == 208
     assert vue.resume.artistes == 1
     assert list(vue.artistes["nom"]) == ["Groupe"]
     assert list(vue.sons["nom"]) == ["A"]
+
+
+def test_un_skip_ne_fait_pas_la_decouverte():
+    historique = pd.DataFrame([
+        ecoute("2025-01-01 10:00", "A", "Groupe", 9),    # skip : moins de 10 s
+        ecoute("2025-01-02 10:00", "A", "Groupe", 10),   # première écoute valide (limite)
+    ])
+    vue = vue_defaut.calculer(historique, fuseau="UTC")
+    assert vue.sons["decouverte_utc"].iloc[0] == pd.Timestamp("2025-01-02 10:00", tz="UTC")
+    assert vue.sons["ecoutes"].iloc[0] == 1
 
 
 def test_jours_calendaires_meme_sans_ecoute():
