@@ -131,7 +131,8 @@ def convertir(brut: pd.DataFrame, infos: dict[str, InfosVideo], magasin, import_
     distinctes = videos[["video_id", "titre_video", "chaine", "plateforme"]].drop_duplicates()
     decisions = {}
     a_chercher = {}
-    vues = videos["video_id"].value_counts()
+    # Vues à des instants différents : deux copies d'une même entrée (même seconde) comptent pour une.
+    vues = videos.drop_duplicates(["video_id", "date_utc"])["video_id"].value_counts()
     for video_id, titre_video, chaine, plateforme in distinctes.itertuples(index=False):
         cle_video = (video_id, titre_video, chaine, plateforme)
         info = infos.get(video_id)

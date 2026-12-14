@@ -443,3 +443,27 @@ def test_quota_epuise_apres_une_coupure_aucun_fichier_de_travail_ne_reste():
         assert site.tourner(), coupure
         restes = [c for (_, c) in site.stockage.fichiers if f"/imports/{import_id}/" in c]
         assert not restes, f"coupure avant l'action {coupure} : {restes}"
+
+
+class MagasinVide:
+    """Catalogue qui ne reconnaît rien (couche 3 sans effet)."""
+    def ids_par_identifiants(self, type_, valeurs):
+        return {}
+
+    def ids_par_cles(self, table, cles):
+        return {}
+
+
+def test_vue_une_fois_aux_indices_meme_recopiee_dans_l_export():
+    """Relecture du lot 5c : deux copies d'une entrée (même seconde) ne font pas deux vues."""
+    def entree(video, quand):
+        return {"date_utc": pd.Timestamp(quand, tz="UTC"), "garder": True, "video_id": video,
+                "titre_video": "Kalo - Escale (Clip officiel)", "chaine": "Kalo", "plateforme": "youtube"}
+    infos = {v: InfosVideo(200, "10", True) for v in ("copie000001", "revue000001")}
+    brut = pd.DataFrame([
+        entree("copie000001", "2025-04-12 18:00:00"), entree("copie000001", "2025-04-12 18:00:00"),  # recopiée
+        entree("revue000001", "2025-04-13 18:00:00"), entree("revue000001", "2025-04-14 18:00:00"),  # vraiment revue
+    ])
+    ecoutes, bilan = youtube_musique.convertir(brut, infos, MagasinVide(), "import-1")
+    assert set(ecoutes["id_plateforme"]) == {"revue000001"}
+    assert bilan.ignorees == 2 and bilan.couches["indices"] == 2
