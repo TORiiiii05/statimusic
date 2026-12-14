@@ -43,8 +43,8 @@ REGLES = {
     "mail_ip": (5, 3600),               # mails (inscription, mot de passe oublié) : 5 par heure
     "mdp_compte": (5, 300),             # mot de passe redemandé dans Paramètres
     "images": (60, 60),                 # demandes /images : 60 par minute et par personne
-    "envoi": (20, 3600),
-    "recherche": (120, 60),             # recherche du header : 120 par minute et par personne                # autorisations d'envoi : 20 par heure et par personne
+    "envoi": (20, 3600),                # autorisations d'envoi : 20 par heure et par personne
+    "recherche": (120, 60),             # recherche du header : 120 par minute et par personne
 }
 
 

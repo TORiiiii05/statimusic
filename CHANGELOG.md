@@ -33,6 +33,11 @@
 - Lecture de YouTube (retours de Jules, 14/12/2026) : une vidéo reconnue seulement aux indices et vue une seule fois est ignorée (presque toujours une interview ou un sketch), sauf si le catalogue la reconnaît ; « A x B » avant le tiret d'un titre de vidéo donne deux artistes. Faux export YouTube : le mix passe sur YouTube Music, « Lumières » (vue une fois) est ignorée ; valeurs attendues mises à jour.
 - Tests : `tests/test_recherche.py` (accents, majuscules, début des mots, featurings, ordre, YouTube, route POST, limite).
 
+Après relecture :
+- Règle YouTube « vue une seule fois » : deux copies d'une même entrée de l'export (même seconde) comptent pour une seule vue (une interview recopiée dans l'export passait le seuil). Test ajouté.
+- Commentaire des limites de demandes remis en place.
+- Notés : limite par personne des pages détail à la demande (avant l'étape 12), test de la fonction de recherche de la base et exceptions de « A x B » (5d).
+
 ## Lot 5b – Stats complètes : filtres (13/12/2026)
 
 - Page Paramètres › Filtres (`/parametres/filtres`, maquette « Filtres ») : période (tout l'historique, 30 derniers jours, cette année, l'année dernière, dates choisies), unité (temps d'écoute ou nombre d'écoutes), plateformes (seulement celles importées, au moins une). Filtres rangés sur le compte, jamais dans l'adresse des pages.
