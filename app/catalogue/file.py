@@ -25,7 +25,7 @@ from app.historique import regles
 
 journal = logging.getLogger(__name__)
 
-PAQUET = 20            # sons pris dans la file à la fois
+PAQUET = 20            # sons pris dans la file à la fois (leurs ISRC cherchés en 2 requêtes groupées)
 TENTATIVES_MAX = 3     # erreurs inattendues sur un son avant de le laisser de côté
 OUVRIERS = 4           # sons traités en même temps (MusicBrainz reste à une requête par seconde)
 _CHAMPS_DUREES = ("duree_reference_s", "ecoute_max_s", "nb_ecoutes")
@@ -43,6 +43,8 @@ class MagasinFile(Protocol):
     def son_details(self, son_id: int) -> dict | None:
         """{titre, artistes: [{id, nom, cherche_le}] (principal d'abord), isrcs,
         albums: [{id, titre, pochette_url, musicbrainz_id, date_sortie}]}"""
+    def premiers_isrcs(self, son_ids: list[int]) -> dict[int, str]:
+        """Premier ISRC de chaque son (le premier essayé par la recherche)."""
     def maj(self, table: str, element_id: int, champs: dict) -> None: ...
     def deja_pris(self, table: str, colonne: str, valeur, sauf_id: int) -> bool:
         """Un autre élément de la table a-t-il déjà cette valeur (colonne unique) ?"""
@@ -93,6 +95,21 @@ def mettre_en_file(rattachees: pd.DataFrame, magasin: MagasinFile) -> int:
                 ligne.update(statut="en_attente", tentatives=0)
         if ligne != ancienne:
             a_ecrire.append(ligne)
+    magasin.file_ecrire(a_ecrire)
+    return len(a_ecrire)
+
+
+PRIORITE_AFFICHES = 10**12   # au-dessus de toute somme de secondes d'écoute
+
+
+def prioriser(son_ids: list[int], magasin: MagasinFile) -> int:
+    """Passe en tête de file les sons encore en attente (lot 5d) : sons des artistes
+    affichés sur la page Stats, pour que leur photo arrive vite. Leur ordre entre eux
+    reste celui des secondes d'écoute. Renvoie le nombre de lignes écrites."""
+    a_ecrire = []
+    for ligne in magasin.file_lire(sorted(set(son_ids))).values():
+        if ligne["statut"] == "en_attente" and ligne["priorite"] < PRIORITE_AFFICHES:
+            a_ecrire.append({**ligne, "priorite": PRIORITE_AFFICHES + ligne["priorite"]})
     magasin.file_ecrire(a_ecrire)
     return len(a_ecrire)
 
@@ -155,6 +172,14 @@ def traiter_file(magasin: MagasinFile, chercheur: ChercheurSons, arreter=lambda:
             lignes = magasin.file_prochains(PAQUET)
             if not lignes:
                 return False
+            # Recherche groupée des ISRC du paquet (lot 5d) : une requête MusicBrainz pour 10 sons.
+            prechercher = getattr(chercheur, "prechercher_isrcs", None)
+            if prechercher:
+                try:
+                    prechercher(list(magasin.premiers_isrcs([l["son_id"] for l in lignes]).values()))
+                except MusicBrainzIndisponible:
+                    journal.warning("MusicBrainz indisponible : la file reprendra plus tard")
+                    return False
             list(groupe.map(un_son, lignes))
             if etat["indisponible"]:
                 journal.warning("MusicBrainz indisponible : la file reprendra plus tard")
@@ -236,6 +261,12 @@ def _ranger_artistes(magasin: MagasinFile, chercheur: ChercheurSons, nos_artiste
         mb = next((a for a in trouve.artistes
                    if cle in {regles.normaliser(a.nom), regles.normaliser(a.credite)}), None)
         if mb is None:
+            continue
+        # Fiche déjà lue pour un autre de nos artistes (autre écriture du même nom) : ses
+        # identifiants sont uniques et déjà pris, rien à redemander à MusicBrainz. Le cache du
+        # client MusicBrainz s'efface au redémarrage du serveur, le catalogue non (lot 5d).
+        if magasin.deja_pris("artistes", "musicbrainz_id", mb.id, artiste["id"]):
+            magasin.maj("artistes", artiste["id"], {"cherche_le": maintenant})
             continue
         spotify, deezer = chercheur.identifiants_artiste(mb.id)
         champs = {"cherche_le": maintenant}

@@ -1,12 +1,12 @@
-"""Règles de données : seuil des 30 s, artistes multiples, regroupement des versions."""
+"""Règles de données : seuil des 10 s, artistes multiples, regroupement des versions."""
 
 import pytest
 
 from app.historique.regles import cle_son, est_valide, nettoyer_titre, normaliser, separer_artistes
 
 
-@pytest.mark.parametrize("secondes, attendu", [(0, False), (29, False), (30, True), (240, True)])
-def test_seuil_des_30_secondes(secondes, attendu):
+@pytest.mark.parametrize("secondes, attendu", [(0, False), (9, False), (10, True), (29, True), (240, True)])
+def test_seuil_des_10_secondes(secondes, attendu):
     assert est_valide(secondes) is attendu
 
 

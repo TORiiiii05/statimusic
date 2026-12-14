@@ -52,16 +52,16 @@ def test_meme_resultat_quelle_que_soit_la_taille_des_morceaux():
 def test_bilan_de_l_import(historique):
     bilan, tableau, _ = historique
     assert (bilan.lues, bilan.doublons, bilan.gardees) == (50, 1, 49)
-    assert (bilan.valides, bilan.skips) == (41, 8)
+    assert (bilan.valides, bilan.skips) == (47, 2)
     assert len(tableau) == 49
 
 
 def test_secondes_et_skips(historique):
     _, tableau, _ = historique
     assert tableau["secondes"].sum() == 8539
-    limite = tableau[tableau["secondes"].isin([0, 29, 30])].set_index("secondes")
-    assert bool(limite.loc[0, "skip"]) and bool(limite.loc[29, "skip"])
-    assert bool(limite.loc[30, "valide"])
+    limite = tableau[tableau["secondes"].isin([0, 5, 10])].set_index("secondes")
+    assert bool(limite.loc[0, "skip"]) and bool(limite.loc[5, "skip"])
+    assert bool(limite.loc[10, "valide"])   # n°21 : limite des 10 s
 
 
 def test_plateforme_et_mix(historique):

@@ -10,7 +10,7 @@ Chaque bloc est un dictionnaire prêt à ranger en JSON dans la table `resultats
   top 50 artistes, sons, albums, course de la période).
 - « recaps » : liste des années et des mois qui ont un récap, plateformes de l'historique.
 
-Règles (cadrage_v2.md) : skip = écoute de moins de 30 s ; taux de skip affiché seulement
+Règles (cadrage_v2.md) : skip = écoute de moins de 10 s (lot 5d) ; taux de skip affiché seulement
 pour un titre lancé au moins 10 fois ; mix exclus des tops et des skips ; un featuring
 compte pour chaque artiste. Pas des courbes : en jours jusqu'à un mois, en semaines
 jusqu'à un an, en mois au-delà (cadrage_v2.md, « Courbes »).
@@ -156,28 +156,14 @@ def _plus_skippes(lignes: pd.DataFrame, cle: str, nom: str, artistes: str | None
     ]
 
 
-COURT_MIN = 5          # en dessous, une écoute qui revient est un skip au même moment, pas une fin de son
-COURT_MARGE = 2        # écart toléré avec l'écoute la plus longue (arrondis des exports)
-COURT_PART = 0.5       # part des écoutes arrivées « au bout »
-
-
 def sons_courts(df: pd.DataFrame) -> set:
-    """Sons de moins de 30 s (intros, interludes) : chaque écoute y est un « skip » alors que
-    le son a été écouté en entier. Reconnus à l'historique, comme la durée de référence du
-    catalogue : leur écoute la plus longue fait moins de 30 s, et au moins la moitié des
-    écoutes s'arrêtent à 2 s près au même endroit, la fin du son (décidé le 13/12/2026)."""
-    if df.empty:
-        return set()
-    groupes = df["groupe_son"]
-    plus_longue = df.groupby(groupes)["secondes"].max()
-    au_bout = (df["secondes"] >= groupes.map(plus_longue) - COURT_MARGE).groupby(groupes).mean()
-    courts = plus_longue[(plus_longue < regles.SEUIL_ECOUTE_VALIDE) & (plus_longue >= COURT_MIN)
-                         & (au_bout >= COURT_PART)]
-    return set(courts.index)
+    """Sons plus courts que le seuil (intros, interludes) : vue_defaut.longueurs_sons_courts.
+    Leurs écoutes jusqu'au bout sont valides ; ils restent hors des plus skippés."""
+    return set(vue_defaut.longueurs_sons_courts(df).index)
 
 
 def skips(df: pd.DataFrame) -> dict:
-    """Plus skippés. Les sons de moins de 30 s n'y comptent pas, ni pour eux ni pour leurs artistes."""
+    """Plus skippés. Les sons courts n'y comptent pas, ni pour eux ni pour leurs artistes."""
     tops = df[~df["mix"]]
     tops = tops[~tops["groupe_son"].isin(sons_courts(tops))]
     return {
@@ -198,9 +184,11 @@ def lignes_classement(classement: pd.DataFrame, nombre: int) -> list[dict]:
     ]
 
 
-def recap(df: pd.DataFrame) -> dict:
-    """Récap d'une période : 3 chiffres, top 50 de chaque catégorie, course."""
-    tous = vue_defaut.classer_tout(df)
+def recap(df: pd.DataFrame, tri: str = vue_defaut.TRI_TEMPS) -> dict:
+    """Récap d'une période : 3 chiffres, top 50 de chaque catégorie, course.
+
+    `tri` : « ecoutes » quand l'unité choisie est le nombre d'écoutes (récaps filtrés, lot 5d)."""
+    tous = vue_defaut.classer_tout(df, tri)
     r = vue_defaut.resumer(df, tous)
     return {
         "resume": {"secondes": r.secondes, "jours": r.jours, "secondes_par_jour": r.secondes_par_jour,
@@ -208,7 +196,28 @@ def recap(df: pd.DataFrame) -> dict:
         "artistes": lignes_classement(tous.artistes, TOP_RECAP),
         "sons": lignes_classement(tous.sons, TOP_RECAP),
         "albums": lignes_classement(tous.albums, TOP_RECAP),
-        "course": course(df, tous.artistes),
+        "course": course(df, tous.artistes, valeur="valide" if tri == vue_defaut.TRI_ECOUTES else "secondes"),
+    }
+
+
+def periode_du_recap(df: pd.DataFrame, cle: str) -> pd.DataFrame:
+    """Écoutes d'une année (« 2025 ») ou d'un mois (« 2025-03 »), dans le fuseau de l'utilisateur."""
+    annee, _, mois = cle.partition("-")
+    garde = df["locale"].dt.year == int(annee)
+    if mois:
+        garde &= df["locale"].dt.month == int(mois)
+    return df[garde]
+
+
+def liste_recaps(df: pd.DataFrame, plateformes: list[str] | None = None) -> dict:
+    """Années et mois écoutés (les plus récents d'abord) et plateformes, pour la section Récap.
+    `plateformes` : celles choisies dans les filtres ; par défaut, celles de l'historique."""
+    annees = df["locale"].dt.year
+    mois = annees * 100 + df["locale"].dt.month
+    return {
+        "annees": sorted((f"{a:04d}" for a in annees.unique()), reverse=True),
+        "mois": sorted((f"{c // 100:04d}-{c % 100:02d}" for c in mois.unique()), reverse=True),
+        "plateformes": plateformes if plateformes is not None else sorted(p for p in df["plateforme"].unique() if p),
     }
 
 
@@ -217,18 +226,9 @@ def recaps(df: pd.DataFrame) -> dict[str, dict]:
     blocs = {}
     annees = df["locale"].dt.year
     mois = annees * 100 + df["locale"].dt.month
-    liste_annees, liste_mois = [], []
     for annee, partie in df.groupby(annees, sort=False):
         blocs[f"recap:{annee:04d}"] = recap(partie)
-        liste_annees.append(f"{annee:04d}")
     for code, partie in df.groupby(mois, sort=False):
-        cle = f"{code // 100:04d}-{code % 100:02d}"
-        blocs[f"recap:{cle}"] = recap(partie)
-        liste_mois.append(cle)
-    plateformes = sorted(p for p in df["plateforme"].unique() if p)
-    blocs["recaps"] = {
-        "annees": sorted(liste_annees, reverse=True),
-        "mois": sorted(liste_mois, reverse=True),
-        "plateformes": plateformes,
-    }
+        blocs[f"recap:{code // 100:04d}-{code % 100:02d}"] = recap(partie)
+    blocs["recaps"] = liste_recaps(df)
     return blocs

@@ -331,31 +331,44 @@ def lire_skips(source: SourceStats, utilisateur_id: str, categorie: str, liens) 
 
 # --- Récaps -----------------------------------------------------------------------
 
-def lire_recap(source: SourceStats, utilisateur_id: str, cle: str, liens) -> PageRecap | None:
-    blocs = source.blocs(utilisateur_id, [f"recap:{cle}"])
-    bloc = blocs.get(f"recap:{cle}")
+def bloc_recap(source: SourceStats, utilisateur_id: str, cle: str) -> dict | None:
+    """Récap précalculé à l'import (toutes plateformes, en temps d'écoute)."""
+    return source.blocs(utilisateur_id, [f"recap:{cle}"]).get(f"recap:{cle}")
+
+
+def lire_recap(source: SourceStats, bloc: dict | None, cle: str, liens, unite: str = TEMPS) -> PageRecap | None:
+    """Page d'un récap. `bloc` : précalculé (bloc_recap) ou calculé selon les filtres (lot 5d)."""
     if bloc is None:
         return None
     podiums = []
     for categorie in ("artiste", "son", "album"):
         lignes = bloc[SINGULIERS[categorie]]
         podium = _podium(source, categorie, lignes, lien=liens("recap_top", periode=cle,
-                                                                categorie=SINGULIERS[categorie]))
+                                                                categorie=SINGULIERS[categorie]), unite=unite)
         if podium:
             podiums.append(podium)
+    return PageRecap(*_periode_recap(cle), _chiffres(bloc["resume"], unite), podiums,
+                     course(source, bloc["course"], unite))
+
+
+def _periode_recap(cle: str) -> tuple[Periode, str, str | None]:
     annee, _, mois = cle.partition("-")
-    return PageRecap(Periode(cle, libelle_periode(cle)), annee, MOIS[int(mois) - 1].capitalize() if mois else None,
-                     _chiffres(bloc["resume"]), podiums, course(source, bloc["course"]))
+    return Periode(cle, libelle_periode(cle)), annee, MOIS[int(mois) - 1].capitalize() if mois else None
 
 
-def lire_recap_top(source: SourceStats, utilisateur_id: str, cle: str, categorie: str, liens) -> PageTop | None:
-    bloc = source.blocs(utilisateur_id, [f"recap:{cle}"]).get(f"recap:{cle}")
+def page_recap_vide(cle: str) -> PageRecap:
+    """En-tête seul : récap en cours de calcul, ou sans écoute sur les plateformes choisies."""
+    return PageRecap(*_periode_recap(cle), [], [], None)
+
+
+def lire_recap_top(source: SourceStats, bloc: dict | None, cle: str, categorie: str, liens,
+                   unite: str = TEMPS) -> PageTop | None:
     if bloc is None:
         return None
     onglets = [(CATEGORIES[c][1], liens("recap_top", periode=cle, categorie=SINGULIERS[c]), c == categorie)
                for c in ("artiste", "son", "album")]
     return PageTop(f"Top {libelle_periode(cle)}", onglets, CATEGORIES[categorie][4],
-                   elements(source, categorie, bloc[SINGULIERS[categorie]]))
+                   elements(source, categorie, bloc[SINGULIERS[categorie]], unite=unite))
 
 
 # --- Pages détail artiste, album, son (lot 5c) -------------------------------------------
@@ -542,7 +555,7 @@ def lire_detail_top(source: SourceStats, fiche: dict, categorie: str, liens, uni
 class SourceFiltree:
     """Résultats d'un filtre (cache des filtres), lus comme ceux de la vue par défaut.
 
-    Récaps (qui ne suivent jamais les filtres) et images : demandés à la source d'origine.
+    Récaps d'une période (calculés à part, lot 5d) et images : demandés à la source d'origine.
     """
 
     def __init__(self, source: SourceStats, contenu: dict):
@@ -566,7 +579,11 @@ class SourceFiltree:
         from app.stats.filtres import BLOCS
 
         resultat = {n: self.contenu[n] for n in noms if n in BLOCS and self.contenu.get(n) is not None}
-        autres = [n for n in noms if n not in BLOCS]
+        # Liste des récaps selon les plateformes choisies (lot 5d) ; un calcul plus ancien,
+        # rangé sans elle, reprend celle de la vue par défaut.
+        if "recaps" in noms and self.contenu.get("recaps"):
+            resultat["recaps"] = self.contenu["recaps"]
+        autres = [n for n in noms if n not in BLOCS and n not in resultat]
         if autres:
             resultat.update(self.source.blocs(utilisateur_id, autres))
         return resultat

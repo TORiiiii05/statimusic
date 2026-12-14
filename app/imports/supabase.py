@@ -261,6 +261,15 @@ class MagasinSupabase:
             "albums": [l["albums"] for l in albums if l.get("albums")],
         }
 
+    def premiers_isrcs(self, son_ids: list[int]) -> dict[int, str]:
+        """Premier ISRC (ordre alphabétique, comme son_details) de chaque son qui en a un."""
+        lignes = (self.client.table("sons_identifiants").select("son_id,valeur")
+                  .in_("son_id", son_ids).eq("type", "isrc").order("valeur").execute().data) if son_ids else []
+        premiers = {}
+        for ligne in lignes:
+            premiers.setdefault(ligne["son_id"], ligne["valeur"])
+        return premiers
+
     def maj(self, table: str, element_id: int, champs: dict) -> None:
         self.client.table(table).update(champs).eq("id", element_id).execute()
 
@@ -268,10 +277,15 @@ class MagasinSupabase:
         return bool(self.client.table(table).select("id").eq(colonne, valeur)
                     .neq("id", sauf_id).limit(1).execute().data)
 
-    def noms_avec_virgule(self) -> set[str]:
+    def noms_proteges(self) -> set[str]:
+        """Noms d'artistes avec une virgule, ou un « x » entouré d'espaces (lot 5d)."""
+        return self._noms("like", "%,%") | self._noms("ilike", "% x %")
+
+    def _noms(self, operateur: str, motif: str) -> set[str]:
         noms, debut = set(), 0
         while True:  # par pages : Supabase renvoie 1 000 lignes au plus par requête
-            lignes = (self.client.table("artistes").select("nom").like("nom", "%,%")
+            requete = self.client.table("artistes").select("nom")
+            lignes = (getattr(requete, operateur)("nom", motif)
                       .order("id").range(debut, debut + 999).execute().data)
             noms.update(ligne["nom"] for ligne in lignes)
             if len(lignes) < 1000:

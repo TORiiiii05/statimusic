@@ -15,6 +15,7 @@ Règles décidées avec Jules le 14/12/2026 :
 La recherche se fait dans la base (fonction rechercher_classements, migration 0010) sur
 des formes déjà normalisées à l'import (colonnes nom_recherche et artistes_recherche).
 `pertinence` est la même règle en Python : pour les tests et la source simulée.
+tests/test_recherche_sql.py vérifie que les deux donnent les mêmes résultats (lot 5d).
 """
 
 import unicodedata

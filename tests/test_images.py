@@ -86,7 +86,8 @@ class SpotifySimule:
 
     def sons(self, ids):
         self._appel("sons", tuple(ids))
-        return {}
+        par_id = {son["id"]: son for son in self.par_isrc.values()}
+        return {i: par_id[i] for i in ids if i in par_id}
 
     def artistes(self, ids):
         self._appel("artistes", tuple(ids))
@@ -118,6 +119,54 @@ def test_jamais_de_recherche_par_nom():
     spotify = SpotifySimule()
     recherche.chercher(ELEMENTS, SourceSimulee(), spotify, deezer=True)
     assert all(appel[0] in ("isrc", "sons", "artistes") for appel in spotify.appels)
+
+
+def test_artiste_retrouve_par_l_identifiant_spotify_d_un_de_ses_sons():
+    """Lot 5d : un appel groupé pour tous les artistes, plutôt qu'une recherche par ISRC chacun."""
+    source, spotify = SourceSimulee(), SpotifySimule()
+    spotify.profils["M" * 22] = {"images": img("mira")}
+    source.artistes[22]["spotify_sons"] = ["T" * 22]    # Feu de camp, chez Spotify : Mira Sol et Kalo
+    source.artistes[21]["spotify_sons"] = ["T" * 22]
+    r = recherche.chercher([("artiste", 21), ("artiste", 22)], source, spotify, deezer=True)
+    assert r["artiste:22"] == {"url": "https://i.scdn.co/image/mira-300"}
+    assert r["artiste:21"] == {"url": "https://i.scdn.co/image/kalo-300"}
+    assert (source.artistes[21]["spotify_id"], source.artistes[22]["spotify_id"]) == ("K" * 22, "M" * 22)
+    assert [a[0] for a in spotify.appels] == ["sons", "artistes"]   # aucune recherche par ISRC
+
+
+def test_son_spotify_d_un_autre_artiste_pas_pris():
+    source, spotify = SourceSimulee(), SpotifySimule()
+    source.artistes[22]["spotify_sons"] = ["S" * 22]   # Spotify n'y met que Lune Rousse
+    r = recherche.chercher([("artiste", 22)], source, spotify, deezer=True)
+    assert r["artiste:22"] == {"deezer": {"artiste": 99}}
+    assert source.artistes[22]["spotify_id"] is None
+
+
+def test_images_preparees_a_la_fin_de_l_import_puis_lues_dans_le_cache():
+    """Lot 5d : au premier affichage, plus aucun appel Spotify."""
+    source, spotify = SourceSimulee(), SpotifySimule()
+    recherche.preparer(ELEMENTS + [("son", 2)], source, spotify)
+    assert source.cache[("son", 2)] == "https://i.scdn.co/image/ville-basse-300"
+    assert source.cache[("artiste", 21)] == "https://i.scdn.co/image/kalo-300"
+    spotify.appels.clear()
+    r = recherche.chercher(ELEMENTS, source, spotify, deezer=True)
+    assert r["son:2"] == {"url": "https://i.scdn.co/image/ville-basse-300"}
+    assert spotify.appels == []
+
+
+def test_le_precalcul_note_les_images_du_top_a_preparer():
+    from test_import_reprise import Site
+    from app.imports import traitement
+    traitement.images_a_preparer.clear()
+    site = Site()
+    site.envoyer()
+    assert site.tourner()
+    notes = set(traitement.images_a_preparer)
+    traitement.images_a_preparer.clear()
+    # Faux export Deezer : 5 artistes classés, 8 sons (tests/donnees/deezer_test_attendu.md).
+    assert {t for t, _ in notes} == {"artiste", "son", "album"}
+    assert sum(t == "son" for t, _ in notes) == 8
+    assert sum(t == "artiste" for t, _ in notes) == 5
 
 
 def test_album_d_une_autre_edition_pas_pris():

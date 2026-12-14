@@ -96,6 +96,15 @@ def test_artiste_et_titre_d_une_video(titre, chaine, attendu):
     assert youtube.artiste_et_titre(titre, chaine) == attendu
 
 
+def test_un_nom_d_artiste_avec_un_x_n_est_pas_coupe():
+    """Lot 5d : « Duo x Trio » est un artiste du catalogue (un seul nom) ; Kalo reste à part."""
+    proteges = youtube.noms_avec_x({"Tyler, The Creator", "Duo x Trio"})
+    assert proteges == ["Duo x Trio"]
+    assert youtube.artiste_et_titre("Duo x Trio - Escale", "Duo", proteges) == ("Duo x Trio", "Escale")
+    assert youtube.artiste_et_titre("DUO X TRIO x Kalo - Escale", "Duo", proteges) == ("Duo x Trio, Kalo", "Escale")
+    assert youtube.artiste_et_titre("Duo x Triolet - Escale", "Duo", proteges) == ("Duo, Triolet", "Escale")
+
+
 def test_ecart_jusqu_a_l_entree_suivante_strictement_plus_tardive():
     dates = pd.Series(pd.to_datetime(["2025-01-01 10:00:00", "2025-01-01 10:03:00", "2025-01-01 10:03:00",
                                       "2025-01-01 10:10:00"], utc=True).astype("datetime64[s, UTC]"))
@@ -240,7 +249,7 @@ def test_youtube_seul_avancement(seul):
     imp = site.base.imports[import_id]
     assert imp["plateforme"] == "youtube"
     av = imp["avancement"]
-    assert (av["lues"], av["doublons"], av["gardees"], av["valides"], av["skips"]) == (19, 1, 10, 8, 2)
+    assert (av["lues"], av["doublons"], av["gardees"], av["valides"], av["skips"]) == (19, 1, 10, 10, 0)   # n°3 (20 s) et n°17 (25 s) : valides depuis le seuil des 10 s
     yt = av["youtube"]
     assert (yt["entrees"], yt["videos"], yt["musique"], yt["ignorees"], yt["mix"], yt["sans_duree"]) == (
         19, 16, 11, 5, 1, 1)
@@ -252,14 +261,14 @@ def test_youtube_seul_avancement(seul):
 def test_youtube_seul_resume(seul):
     site, _ = seul
     resume = site.base.resumes[UTILISATEUR]
-    assert (resume["secondes"], resume["jours"], resume["nb_ecoutes"]) == (4310, 205, 8)
+    assert (resume["secondes"], resume["jours"], resume["nb_ecoutes"]) == (4310, 205, 10)
     assert (resume["nb_sons"], resume["nb_artistes"]) == (5, 4)
 
 
 def test_youtube_seul_classements(seul):
     site, _ = seul
     assert classement(site, "son", True) == [
-        ("Néons", 680, 3), ("Feu de camp", 255, 1), ("Escale", 240, 1), ("Brume", 225, 1),
+        ("Néons", 680, 3), ("Feu de camp", 255, 2), ("Escale", 240, 1), ("Brume", 225, 2),
         ("Marée", 210, 1)]
     assert classement(site, "artiste") == [
         ("Lune Rousse", 890), ("Kalo", 495), ("Mira Sol", 255), ("Orage Doux", 225)]

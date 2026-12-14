@@ -140,8 +140,8 @@ def test_images_du_catalogue_sinon_emplacement_gris(site_importe):
 def test_emplacements_gris_demandes_par_le_navigateur(site_importe):
     html = creer_client(SourceMemoire(site_importe), IMAGES_DEEZER=True).get("/stats").get_data(as_text=True)
     elements = re.findall(r'data-image="(\w+):\d+"', html)
-    # 9 marches de podium, 5 photos de la course, 3 artistes les plus skippés.
-    assert sorted(set(elements)) == ["album", "artiste", "son"] and len(elements) == 17
+    # 9 marches de podium, 5 photos de la course, 1 artiste le plus skippé (Kalo).
+    assert sorted(set(elements)) == ["album", "artiste", "son"] and len(elements) == 15
     assert "js/images.js" in html and "data-cadre-deezer=" in html
     sans_deezer = creer_client(SourceMemoire(site_importe), IMAGES_DEEZER=False).get("/stats").get_data(as_text=True)
     assert "data-cadre-deezer=" not in sans_deezer
@@ -191,6 +191,8 @@ def test_graphiques_de_la_page_stats(site_importe):
     assert f'data-part="9,7{ESP}%" data-tranche="20{ESP}h – 21{ESP}h"' in html
     # Une seule plateforme dans le faux export.
     assert "Plateformes : Deezer" in texte
+    # La ligne des plateformes du récap ouvre Paramètres > Filtres, avec retour vers Stats (lot 5d).
+    assert '<a class="recap-plateformes" href="/parametres/filtres?retour=/stats"' in html
     # Pas de YouTube : pas de bloc des mix. Aucun son lancé 10 fois et skippé : pas de bloc.
     assert "Mix les plus écoutés" not in texte and "Sons les plus skippés" not in texte
     assert "·" not in texte
@@ -207,7 +209,7 @@ def test_barres_mennent_aux_recaps(site_importe):
 def test_skips_en_apercu(site_importe):
     html = page(site_importe, "/stats").get_data(as_text=True)
     noms = re.findall(r'grille-skips__nom" title="[^"]*">([^<]*)</span>\s*<span class="grille-skips__taux">([^<]*)<', html)
-    assert noms == [("Kalo", f"24{ESP}%"), ("Mira Sol", f"20{ESP}%"), ("Lune Rousse", f"10{ESP}%")]
+    assert noms == [("Kalo", f"6{ESP}%")]   # 1 skip sur 17 lancements
 
 
 def lignes_de_liste(html):
@@ -230,10 +232,9 @@ def test_top_complet(site_importe):
 
 def test_les_plus_skippes(site_importe):
     html = page(site_importe, "/stats/skips/artistes").get_data(as_text=True)
-    assert lignes_de_liste(html) == [("1", "Kalo", f"24{ESP}%"), ("2", "Mira Sol", f"20{ESP}%"),
-                                     ("3", "Lune Rousse", f"10{ESP}%")]
+    assert lignes_de_liste(html) == [("1", "Kalo", f"6{ESP}%")]
     assert "17 lancements" in html
-    assert "moins de 30 s" in texte_de(html)
+    assert "moins de 10 s" in texte_de(html)
     assert "Rien à classer" in page(site_importe, "/stats/skips/sons").get_data(as_text=True)
 
 

@@ -35,7 +35,7 @@ def noms(lignes):
 
 def test_fiche_artiste(contexte):
     f = contexte.fiche("artiste", "lune rousse")
-    assert (f["nom"], f["rang"], f["secondes"], f["ecoutes"]) == ("Lune Rousse", 1, 4429, 19)
+    assert (f["nom"], f["rang"], f["secondes"], f["ecoutes"]) == ("Lune Rousse", 1, 4429, 21)
     assert f["decouverte"]["date_utc"] == "2025-03-28T23:10:00+00:00"   # 29/03 00:10 à Paris
     assert f["decouverte"]["son"]["nom"] == "Néons"
     assert noms(f["sons"]) == [("Néons", 2580), ("Marée", 1229), ("Néons (Live)", 620)]
@@ -44,11 +44,11 @@ def test_fiche_artiste(contexte):
     assert [l["rang"] for l in f["albums"]] == [1, 2, 3, 4]
 
 
-def test_decouverte_apres_un_skip(contexte):
-    """Kalo : n°3 (skip, 29/03) puis n°6 (valide, 30/03 03:00 à Paris)."""
+def test_decouverte_avec_une_ecoute_de_15_s(contexte):
+    """Kalo : n°3 (Escale, 15 s, 29/03 09:04 à Paris), valide depuis le seuil des 10 s (lot 5d)."""
     f = contexte.fiche("artiste", "kalo")
-    assert f["decouverte"]["date_utc"] == "2025-03-30T01:00:00+00:00"
-    assert f["decouverte"]["son"]["nom"] == "Feu de camp"
+    assert f["decouverte"]["date_utc"] == "2025-03-29T08:04:00+00:00"
+    assert f["decouverte"]["son"]["nom"] == "Escale"
     assert noms(f["sons"]) == [("Feu de camp", 1360), ("Escale", 780), ("Feu de camp - Remix", 425)]
 
 
@@ -61,7 +61,7 @@ def test_featuring_dans_le_top_titres(contexte):
 
 def test_fiche_album(contexte):
     f = contexte.fiche("album", "ville basse|lune rousse")
-    assert (f["nom"], f["rang"], f["rang_artiste"], f["secondes"], f["ecoutes"]) == ("Ville Basse", 1, 1, 2909, 13)
+    assert (f["nom"], f["rang"], f["rang_artiste"], f["secondes"], f["ecoutes"]) == ("Ville Basse", 1, 1, 2909, 14)
     assert f["artiste"]["nom"] == "Lune Rousse"
     # Néons compté seulement sur cet album (7 × 240 s), pas ses autres versions.
     assert noms(f["sons"]) == [("Néons", 1680), ("Marée", 1229)]
@@ -72,7 +72,7 @@ def test_fiche_album(contexte):
 
 def test_fiche_son(contexte):
     f = contexte.fiche("son", "feu de camp|kalo")
-    assert (f["nom"], f["rang"], f["rang_artiste"], f["secondes"], f["ecoutes"]) == ("Feu de camp", 2, 1, 1360, 7)
+    assert (f["nom"], f["rang"], f["rang_artiste"], f["secondes"], f["ecoutes"]) == ("Feu de camp", 2, 1, 1360, 8)
     assert [a["nom"] for a in f["liste_artistes"]] == ["Kalo", "Mira Sol"]
     assert f["album"]["nom"] == "Braises"
     f = contexte.fiche("son", "escale|kalo")
@@ -86,7 +86,7 @@ def test_plateformes_pas_a_pas(contexte):
     p = f["plateformes"]
     assert p["pas"] == "semaine" and len(p["periodes"]) == 32
     assert list(p["series"]) == ["deezer"]
-    assert sum(p["series"]["deezer"]["secondes"]) == 4429 and sum(p["series"]["deezer"]["ecoutes"]) == 19
+    assert sum(p["series"]["deezer"]["secondes"]) == 4429 and sum(p["series"]["deezer"]["ecoutes"]) == 21
     assert p["series"]["deezer"]["secondes"][0] == 709
 
 

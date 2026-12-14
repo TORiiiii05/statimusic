@@ -4,7 +4,8 @@ Reprend la logique de la V1 (dashboard/analytics/home.py), corrigée selon les
 règles de la V2 (cadrage_v2.md) :
 - le temps compte toutes les secondes, skips compris ;
 - les écoutes, la date de découverte et la présence d'un artiste, d'un son ou
-  d'un album dans les classements ne comptent que les écoutes valides (30 s ou plus) ;
+  d'un album dans les classements ne comptent que les écoutes valides (10 s ou plus, ou un
+  son court écouté jusqu'au bout : lot 5d) ;
 - un featuring compte en entier pour chaque artiste (la V1 ne les séparait pas) ;
 - un son = son identifiant interne quand il est rattaché au catalogue (décidé le
   13/12/2026, lot 5a), sinon titre nettoyé + artiste principal (la V1 prenait l'ISRC) ;
@@ -86,7 +87,7 @@ def classement_vide() -> pd.DataFrame:
 
 def preparer(historique: pd.DataFrame, fuseau: str = FUSEAU_DEFAUT, exceptions=None) -> pd.DataFrame:
     """Colonnes utiles aux calculs, une ligne par écoute (dates aussi dans le fuseau de l'utilisateur)."""
-    df = historique[["date_utc", "titre", "artiste", "album", "secondes", "valide"]].copy()
+    df = historique[["date_utc", "titre", "artiste", "album", "secondes"]].copy()
     # Historiques sans ces colonnes (tests anciens) : aucun mix, plateforme inconnue, son non rattaché.
     df["mix"] = historique["mix"].fillna(False).astype(bool) if "mix" in historique else False
     df["plateforme"] = historique["plateforme"].fillna("").astype(str) if "plateforme" in historique else ""
@@ -95,7 +96,6 @@ def preparer(historique: pd.DataFrame, fuseau: str = FUSEAU_DEFAUT, exceptions=N
     for colonne in ("titre", "artiste", "album"):
         df[colonne] = df[colonne].fillna("").astype(str).str.strip()
     df["secondes"] = df["secondes"].astype("int64")
-    df["valide"] = df["valide"].astype(bool)
     df["locale"] = df["date_utc"].dt.tz_convert(fuseau)
 
     # Calculs faits une fois par valeur distincte : bien plus rapide sur 150 000 écoutes.
@@ -132,7 +132,49 @@ def preparer(historique: pd.DataFrame, fuseau: str = FUSEAU_DEFAUT, exceptions=N
                         for i, c in zip(df["son_id"].tolist(), df["cle_son"].tolist())]
     df["cle_album"] = [cle(a, p) for a, p in zip(df["album"].tolist(), principaux)]
     df["cle_mix"] = [cle(t, a) for t, a in zip(df["titre"].tolist(), df["artiste"].tolist())]
+    df["valide"] = ecoutes_valides(df)
     return df
+
+
+COURT_MIN = 5          # en dessous, une écoute qui revient est un skip au même moment, pas une fin de son
+COURT_MARGE = 2        # écart toléré avec l'écoute la plus longue (arrondis des exports)
+COURT_PART = 0.5       # part des écoutes arrivées « au bout »
+COURT_REPETITIONS = 2  # écoutes arrivées « au bout », au moins (comme la durée de référence du catalogue)
+
+
+def longueurs_sons_courts(df: pd.DataFrame) -> pd.Series:
+    """Sons plus courts que le seuil de l'écoute valide (intros, interludes) et leur longueur.
+
+    Reconnus à l'historique, comme la durée de référence du catalogue : leur écoute la plus
+    longue fait moins que le seuil (et au moins 5 s), et au moins la moitié des écoutes
+    s'arrêtent à 2 s près au même endroit, la fin du son (décidé le 13/12/2026). Au moins 2
+    écoutes arrivées au même endroit (lot 5d) : un son zappé une seule fois après 7 s n'est
+    pas un son de 7 s. Mix exclus."""
+    tops = df[~df["mix"]] if "mix" in df else df
+    if tops.empty:
+        return pd.Series(dtype="int64")
+    groupes = tops["groupe_son"]
+    plus_longue = tops.groupby(groupes)["secondes"].max()
+    arrivees = (tops["secondes"] >= groupes.map(plus_longue) - COURT_MARGE).groupby(groupes)
+    return plus_longue[(plus_longue < regles.SEUIL_ECOUTE_VALIDE) & (plus_longue >= COURT_MIN)
+                       & (arrivees.mean() >= COURT_PART) & (arrivees.sum() >= COURT_REPETITIONS)]
+
+
+def ecoutes_valides(df: pd.DataFrame) -> pd.Series:
+    """Écoute valide : au moins le seuil (10 s, décidé le 13/12/2026), ou un son court écouté
+    jusqu'au bout (sons courts comptés comme des sons classiques, décidé le 13/12/2026, lot 5d).
+
+    Recalculé à chaque préparation depuis les secondes, pas lu dans l'historique : un
+    historique importé avec l'ancien seuil suit la nouvelle règle sans être réimporté."""
+    valide = df["secondes"] >= regles.SEUIL_ECOUTE_VALIDE
+    courts = longueurs_sons_courts(df)
+    if courts.empty:
+        return valide
+    longueur = df["groupe_son"].map(courts)
+    au_bout = longueur.notna() & (df["secondes"] >= longueur.fillna(0) - COURT_MARGE)
+    if "mix" in df:
+        au_bout &= ~df["mix"]
+    return valide | au_bout
 
 
 def par_artiste(tops: pd.DataFrame) -> pd.DataFrame:

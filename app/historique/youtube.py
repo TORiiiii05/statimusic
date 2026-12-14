@@ -438,11 +438,32 @@ def nettoyer_titre_video(titre: str) -> str:
     return " ".join(propre.split()) or " ".join((titre or "").split())
 
 
-def artiste_et_titre(titre_video: str, chaine: str) -> tuple[str, str]:
+def noms_avec_x(exceptions) -> list[str]:
+    """Noms d'artistes protégés qui contiennent un « x » entouré d'espaces, les plus longs d'abord."""
+    return sorted((n for n in (exceptions or ()) if _X_ARTISTES.search(n)), key=len, reverse=True)
+
+
+def _separer_x(texte: str, proteges: list[str]) -> str:
+    """« A x B » → « A, B », sauf dans un nom protégé (catalogue ou liste fixe, lot 5d)."""
+    jetons = {}
+    for i, nom in enumerate(proteges):
+        motif = re.compile(r"(?<!\S)" + re.escape(nom) + r"(?!\S)", re.IGNORECASE)
+        if motif.search(texte):
+            jeton = f"\x00{i}\x00"
+            texte = motif.sub(jeton, texte)
+            jetons[jeton] = nom
+    texte = _X_ARTISTES.sub(", ", texte)
+    for jeton, nom in jetons.items():
+        texte = texte.replace(jeton, nom)
+    return texte
+
+
+def artiste_et_titre(titre_video: str, chaine: str, proteges: list[str] = ()) -> tuple[str, str]:
     """(champ artiste, titre) d'un son écouté sur YouTube.
 
     - chaîne « Artiste - Topic » (fiches automatiques de YouTube) : la chaîne est l'artiste ;
-    - titre « Artiste - Titre (Official Video) » : découpé au premier tiret ; « A x B » : deux artistes ;
+    - titre « Artiste - Titre (Official Video) » : découpé au premier tiret ; « A x B » : deux artistes,
+      sauf si « A x B » est un nom protégé (`proteges` : noms_avec_x des exceptions) ;
     - sinon : le titre de la vidéo et le nom de la chaîne (règle « sons non reconnus »).
     Les « feat. » de l'artiste ou du titre s'ajoutent au champ artiste, séparés aux virgules.
     """
@@ -452,7 +473,7 @@ def artiste_et_titre(titre_video: str, chaine: str) -> tuple[str, str]:
         propre = nettoyer_titre_video(titre_video)
         morceaux = _TIRET.split(propre, maxsplit=1)
         if len(morceaux) == 2 and morceaux[0].strip() and morceaux[1].strip():
-            artiste, titre = _X_ARTISTES.sub(", ", morceaux[0].strip()), morceaux[1].strip()
+            artiste, titre = _separer_x(morceaux[0].strip(), proteges), morceaux[1].strip()
         else:
             artiste, titre = nom_de_chaine(chaine), propre
     artiste = ", ".join(a.strip() for a in _FEAT_ARTISTE.split(artiste) if a.strip())

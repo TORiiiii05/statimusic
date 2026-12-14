@@ -19,7 +19,7 @@ Valeurs calculées à la main. Les tests vérifient que le site trouve exactemen
 | Fichier vidéo | n°22 | jamais lu |
 | Doublon exact dans un fichier | n°9 = n°8 | n°9 retirée |
 | Doublon entre les deux fichiers du zip | n°16 = n°10 | n°16 retirée |
-| Limite des 30 s | n°11 (29 999 ms) skip ; n°12 (30 000 ms) valide | |
+| Arrondi et seuil des 10 s | n°11 (29 999 ms → 29 s) valide ; n°21 (5 000 ms) skip | (avant le lot 5d : n°11 skip, n°12 valide) |
 | 0 s | n°15 | gardée, compte comme skip |
 | Fraction de seconde | n°18 : fin 20:07:20, 200 500 ms | 200 s, début 20:03:59 |
 | Écoute à cheval sur minuit | n°7 : fin 22:02 UTC le 02/05 | début 23:58 le 02/05 à Paris |
@@ -37,16 +37,16 @@ Valeurs calculées à la main. Les tests vérifient que le site trouve exactemen
 | Écoutes lues | 21 lignes audio − 3 écartées | 18 |
 | Doublons | n°9, n°16 | 2 |
 | Écoutes gardées | 18 − 2 | 16 |
-| Skips | n°3, 11, 15, 21 | 4 |
-| Écoutes valides | 16 − 4 | 12 |
+| Skips | n°15 (0 s), 21 (5 s) | 2 |
+| Écoutes valides | 16 − 2 | 14 |
 | Temps total | détail par son ci-dessous | 2 469 s |
 
 | Son | Écoutes (n°) | Temps | Valides |
 |---|---|---|---|
 | Néons (Lune Rousse) | 1, 7, 17 (240 s) ; 21 (5 s) | 725 s | 3 |
 | Brume (Orage Doux) | 2, 8, 18 (200 s) ; 12 (30 s) ; 15 (0 s) | 630 s | 4 |
-| Plage (Orage Doux, Kalo, DJ Opale) | 4, 20 (240 s) ; 3 (15 s) | 495 s | 2 |
-| Feu de camp (Kalo, Mira Sol) | 10, 19 (220 s) ; 11 (29 s) | 469 s | 2 |
+| Plage (Orage Doux, Kalo, DJ Opale) | 4, 20 (240 s) ; 3 (15 s) | 495 s | 3 |
+| Feu de camp (Kalo, Mira Sol) | 10, 19 (220 s) ; 11 (29 s) | 469 s | 3 |
 | Démo maison (Orage Doux) | 13 (150 s) | 150 s | 1 |
 
 Contrôle : 725 + 630 + 495 + 469 + 150 = 2 469 s.
@@ -58,7 +58,7 @@ Contrôle : 725 + 630 + 495 + 469 + 150 = 2 469 s.
 | Indicateur | Calcul | Valeur | Affichage |
 |---|---|---|---|
 | Temps total | 8 539 + 2 469 | 11 008 s | 3 h 03 |
-| Écoutes valides | 41 + 12 | 53 | |
+| Écoutes valides | 47 + 14 | 61 | |
 | Jours | 29/03/2025 → 15/11/2025 inclus : 213 + 4 (28 au 31/10) + 15 | 232 | |
 | Par jour | 11 008 ÷ 232 | 47,45 s | 47 s |
 | Artistes | Lune Rousse, Kalo, Mira Sol, Orage Doux, Ciel, Mon Mari, DJ Opale | 6 | 6 |
@@ -69,15 +69,15 @@ Contrôle : 725 + 630 + 495 + 469 + 150 = 2 469 s.
 | Rang | Son | Calcul | Temps | Valides |
 |---|---|---|---|---|
 | 1 | Néons | 2 580 + 725 | 3 305 s | 14 |
-| 2 | Feu de camp | 1 360 + 469 | 1 829 s | 9 |
-| 3 | Marée | Deezer seul | 1 229 s | 6 |
+| 2 | Feu de camp | 1 360 + 469 | 1 829 s | 11 |
+| 3 | Marée | Deezer seul | 1 229 s | 7 |
 | 4 | Dimanche | Deezer seul | 1 080 s | 6 |
-| 5 | Escale | Deezer seul | 780 s | 4 |
+| 5 | Escale | Deezer seul | 780 s | 5 |
 | 6 | Brume | Spotify seul | 630 s | 4 |
-| 7 | Néons (Live) | Deezer seul | 620 s | 2 |
-| 8 | Plage | Spotify seul | 495 s | 2 |
-| 9 | Sans titre | Deezer seul | 465 s | 3 |
-| 10 | Feu de camp - Remix | Deezer seul | 425 s | 2 |
+| 7 | Néons (Live) | Deezer seul | 620 s | 3 |
+| 8 | Plage | Spotify seul | 495 s | 3 |
+| 9 | Sans titre | Deezer seul | 465 s | 4 |
+| 10 | Feu de camp - Remix | Deezer seul | 425 s | 3 |
 | 11 | Démo maison | Spotify seul | 150 s | 1 |
 
 ### Artistes

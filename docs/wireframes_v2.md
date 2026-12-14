@@ -65,10 +65,10 @@ Communs aux trois : flèche retour et pastille de la période en haut (tout l'hi
 - Une seule page avec raccourcis collés en haut (Résumé · Tops · Évolution · Habitudes · Récap ; la rangée défile à l'horizontale si elle dépasse), un titre par visualisation, pas de grands titres de section.
 - Résumé : 3 chiffres (temps total, par jour, nombre d'artistes). Puis podiums top artistes / sons / albums sur le modèle de la V1 (n°1 au centre et plus grand, sans contour ; nom, durée, « #1 » mis en valeur ; petite flèche ronde à droite, centrée en hauteur, au lieu d'un « Tout voir » écrit).
 - Rappel des filtres actifs sous les raccourcis, qui ouvre les filtres.
-- Écoute au fil du temps (bascule Années / Mois, une barre ouvre son récap), course des artistes animée (pastilles 3 / 5 / 7, pas de plein écran), répartition par plateforme (la plus écoutée en bas), horloge en disque (forme arrondie avec contour et zone grise, trou au centre, heures 0 h · 6 h · 12 h · 18 h écrites à l'intérieur du trou), skips artistes et sons (5 chacun, taux, « Tout voir » à droite du titre → page Top skips), mix les plus écoutés (podium + « Tout voir », caché sans YouTube), récap (5 derniers mois et 5 dernières années, le plus récent en plus gros, « Voir plus » qui ajoute 5 éléments sur place à chaque appui, avec un nouveau « Voir plus » en dessous ; ligne « Plateformes : … » au-dessus).
+- Écoute au fil du temps (bascule Années / Mois, une barre ouvre son récap), course des artistes animée (pastilles 3 / 5 / 7, pas de plein écran), répartition par plateforme (la plus écoutée en bas), horloge en disque (forme arrondie avec contour et zone grise, trou au centre, heures 0 h · 6 h · 12 h · 18 h écrites à l'intérieur du trou), skips artistes et sons (5 chacun, taux, « Tout voir » à droite du titre → page Top skips), mix les plus écoutés (podium + « Tout voir », caché sans YouTube), récap (5 derniers mois et 5 dernières années, le plus récent en plus gros, « Voir plus » qui ajoute 5 éléments sur place à chaque appui, avec un nouveau « Voir plus » en dessous ; ligne « Plateformes : … » au-dessus, qui ouvre Paramètres > Filtres, décidé par Jules le 14/12/2026).
 - Barre du bas (téléphone) : toujours visible en bas de l'écran.
 - Header (tout le site, accueil public compris) : collé en haut, il se cache quand on descend et réapparaît dès qu'on remonte ; les raccourcis de Stats générales suivent le même mouvement.
-- Top skips : onglets Artistes / Sons, liste de 10 avec le nombre de lancements et le taux de skip, rappel de la règle (moins de 30 s, titres lancés au moins 10 fois).
+- Top skips : onglets Artistes / Sons, liste de 10 avec le nombre de lancements et le taux de skip, rappel de la règle (moins de 10 s, titres lancés au moins 10 fois).
 - Compte démo : bandeau fin en couleur d'accent sous le header, entièrement cliquable vers Importer.
 - État vide : « Ay caramba, pas assez de données sur la période » + bouton vers les filtres.
 - Récap d'une année ou d'un mois : 3 chiffres, top 5 artistes / sons / albums (« Tout voir » → top 50), course des artistes.
@@ -109,7 +109,7 @@ Rangée « Autres pages » du canvas. Contenu repris de l'arborescence ; les tex
 - **Amis** : bloc « Invite tes amis » avec le lien et « Copier » ; demandes reçues (Accepter / Refuser) ; liste d'amis, retrait par le menu « ⋯ ».
 - **Profil d'un ami** : son prénom en titre, puis la mise en page de Stats générales avec ses données.
 - **Paramètres** : Compte, Stats (Filtres, Mes imports), Confidentialité (partage avec les amis, tout ou rien), Apparence (thème), À propos (Comment on compte tes écoutes, mentions légales, confidentialité), Se déconnecter, Supprimer mon compte et mes données (en rouge).
-- **Comment on compte tes écoutes** : les règles du cadrage en phrases simples (30 s, skips, temps réellement écouté, mix YouTube, versions, featurings, doublons, fuseau horaire).
+- **Comment on compte tes écoutes** : les règles du cadrage en phrases simples (10 s, skips, temps réellement écouté, mix YouTube, versions, featurings, doublons, fuseau horaire).
 - **Top complet** : onglets Artistes / Sons / Albums, liste numérotée avec durée.
 - **Posters** : « Les posters arrivent » + phrase courte (C).
 - **404** : « Ce titre n'existe pas dans ton historique », emplacement du vinyle rayé, « Retour à mes stats ».

@@ -55,7 +55,7 @@ def main(etape: str):
     octets = stockage.telecharger(traitement.ESPACE_HISTORIQUES, traitement.chemin_historique(uid))
     historique = traitement._depuis_octets(octets, traitement._COLONNES_PRECALCUL)
     del octets
-    exceptions = regles.ARTISTES_AVEC_VIRGULE | magasin.noms_avec_virgule()
+    exceptions = regles.ARTISTES_AVEC_VIRGULE | magasin.noms_proteges()
     print(f"{len(historique)} écoutes ; mémoire au départ : {psutil.Process().memory_info().rss / 2**20:.0f} Mo")
 
     if etape == "precalcul":

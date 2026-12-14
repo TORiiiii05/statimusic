@@ -186,11 +186,11 @@
 {%- endmacro %}
 
 {# Filtre sans aucune écoute (maquette « État vide ») #}
-{% macro vide_filtre() -%}
+{% macro vide_filtre(texte='Pas assez de données sur la période. Élargis-la pour voir tes stats.') -%}
 <div class="vide">
   {% with classe_logo = 'vide__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
   <h2 class="vide__titre">Ay caramba</h2>
-  <p class="vide__texte">Pas assez de données sur la période. Élargis-la pour voir tes stats.</p>
+  <p class="vide__texte">{{ texte }}</p>
   <a class="bouton bouton--secondaire" href="{{ url_for('parametres.filtres', retour=request.path) }}">Changer les filtres</a>
 </div>
 {%- endmacro %}

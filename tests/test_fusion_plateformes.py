@@ -10,9 +10,9 @@ import pytest
 from test_import_reprise import UTILISATEUR, Site
 
 SONS_ATTENDUS = [
-    ("Néons", 3305, 14), ("Feu de camp", 1829, 9), ("Marée", 1229, 6), ("Dimanche", 1080, 6),
-    ("Escale", 780, 4), ("Brume", 630, 4), ("Néons (Live)", 620, 2), ("Plage", 495, 2),
-    ("Sans titre", 465, 3), ("Feu de camp - Remix", 425, 2), ("Démo maison", 150, 1),
+    ("Néons", 3305, 14), ("Feu de camp", 1829, 11), ("Marée", 1229, 7), ("Dimanche", 1080, 6),
+    ("Escale", 780, 5), ("Brume", 630, 4), ("Néons (Live)", 620, 3), ("Plage", 495, 3),
+    ("Sans titre", 465, 4), ("Feu de camp - Remix", 425, 3), ("Démo maison", 150, 1),
 ]
 ARTISTES_ATTENDUS = [
     ("Lune Rousse", 5154), ("Kalo", 3529), ("Mira Sol", 2719), ("Orage Doux", 1275),
@@ -43,15 +43,15 @@ def fusion():
 def test_spotify_seul():
     site, (import_id,) = importer("spotify")
     av = site.base.imports[import_id]["avancement"]
-    assert (av["lues"], av["doublons"], av["gardees"], av["valides"], av["skips"]) == (18, 2, 16, 12, 4)
+    assert (av["lues"], av["doublons"], av["gardees"], av["valides"], av["skips"]) == (18, 2, 16, 14, 2)
     resume = site.base.resumes[UTILISATEUR]
-    assert (resume["secondes"], resume["nb_ecoutes"], resume["nb_sons"], resume["nb_artistes"]) == (2469, 12, 5, 5)
+    assert (resume["secondes"], resume["nb_ecoutes"], resume["nb_sons"], resume["nb_artistes"]) == (2469, 14, 5, 5)
 
 
 def test_totaux_de_l_historique_fusionne(fusion):
     site, _ = fusion
     resume = site.base.resumes[UTILISATEUR]
-    assert (resume["secondes"], resume["jours"], resume["nb_ecoutes"]) == (11008, 232, 53)
+    assert (resume["secondes"], resume["jours"], resume["nb_ecoutes"]) == (11008, 232, 61)
     assert (resume["nb_artistes"], resume["nb_sons"]) == (6, 11)
     assert round(resume["secondes_par_jour"], 2) == 47.45
 
@@ -150,7 +150,7 @@ def fusion3():
 def test_trois_plateformes_totaux(fusion3):
     site, (_, _, youtube) = fusion3
     resume = site.base.resumes[UTILISATEUR]
-    assert (resume["secondes"], resume["jours"], resume["nb_ecoutes"]) == (15498, 232, 62)
+    assert (resume["secondes"], resume["jours"], resume["nb_ecoutes"]) == (15498, 232, 72)
     # « Lumières » : seulement sur YouTube, aux indices, vue une fois : ignorée (14/12/2026).
     assert (resume["nb_artistes"], resume["nb_sons"]) == (6, 11)
     assert round(resume["secondes_par_jour"], 2) == 66.8
@@ -161,9 +161,9 @@ def test_trois_plateformes_totaux(fusion3):
 def test_trois_plateformes_sons(fusion3):
     site, _ = fusion3
     assert classement(site, "son", avec_ecoutes=True) == [
-        ("Néons", 3985, 17), ("Feu de camp", 2084, 10), ("Marée", 1439, 7), ("Dimanche", 1260, 7),
-        ("Escale", 1020, 5), ("Brume", 855, 5), ("Néons (Live)", 620, 2), ("Plage", 495, 2),
-        ("Sans titre", 465, 3), ("Feu de camp - Remix", 425, 2), ("Démo maison", 150, 1),
+        ("Néons", 3985, 17), ("Feu de camp", 2084, 13), ("Marée", 1439, 8), ("Dimanche", 1260, 7),
+        ("Escale", 1020, 6), ("Brume", 855, 6), ("Néons (Live)", 620, 3), ("Plage", 495, 3),
+        ("Sans titre", 465, 4), ("Feu de camp - Remix", 425, 3), ("Démo maison", 150, 1),
     ]
 
 

@@ -1,5 +1,18 @@
 # Journal des changements
 
+## Lot 5d – Stats complètes : points techniques (14/12/2026)
+
+- Seuil du skip à 10 s (au lieu de 30 s) : moins de 10 s est un skip, 10 s ou plus une écoute valide, partout. La validité est recalculée à partir des secondes : les anciens historiques suivent la règle sans réimport. `supabase/migrations/0011_lot5d.sql` demande le recalcul de tous les comptes. Valeurs attendues des tests refaites (`tests/donnees/*_attendu.md`).
+- Sons courts (intros, interludes de 5 à 10 s) comptés comme des sons classiques : une écoute arrivée au bout (à 2 s près) est une écoute valide (écoutes, classements, découverte, course, recos). Toujours hors des plus skippés. Garde-fou : au moins 2 écoutes arrivées au bout.
+- Récaps filtrés : ils suivent les plateformes et l'unité de Paramètres > Filtres, jamais la période. Page d'un récap filtré calculée à la demande (logo qui tourne), puis gardée (10 au plus) ; état vide si rien n'a été écouté sur ces plateformes à cette période. La ligne « Plateformes : … » de la section Récap ouvre Paramètres > Filtres (demandé par Jules).
+- Réimport juste après un retrait : les écoutes des imports retirés sont enlevées avant le dédoublonnage, les nouvelles lignes remplacent bien les anciennes.
+- Recherche : la fonction de la base (`rechercher_classements`) est testée dans un vrai PostgreSQL sur GitHub Actions (`tests/test_recherche_sql.py`, sauté en local).
+- « A x B » dans les titres de vidéos YouTube : les noms du catalogue contenant « x » ne sont plus coupés.
+- File du catalogue : recherche MusicBrainz groupée des ISRC (10 par requête), environ 3 à 4 fois plus rapide (`scripts/mesurer_file.py`) ; fiche d'artiste MusicBrainz lue dans le catalogue quand il la connaît déjà ; les sons des artistes affichés sur la page Stats (top 50, course, plus skippés) passent en tête de file.
+- Images : sons, albums et artistes cherchés en même temps ; artiste retrouvé par l'identifiant Spotify d'un de ses sons (appel groupé) ; images des podiums demandées d'abord ; cache Spotify du top 50 rempli juste après l'import. Top 50 affiché en 0,6 s après un import (`scripts/mesurer_images.py`).
+- Sons seulement YouTube : 1 sur les 500 plus écoutés, point clos. Images YouTube : écartées, revues avant l'étape 12.
+- Lenteur corrigée : pour séparer les artistes, seuls les noms protégés qui contiennent une virgule sont encore comparés au champ artiste. Filtres et récap filtré mesurés (`scripts/mesurer_filtres.py`) : voir architecture_v2.md, « Lot 5d ».
+
 ## Lot 5c – Stats complètes : recherche et pages détail (14/12/2026)
 
 - Étape 1 : calcul des pages détail artiste, album et son (`app/stats/details.py`). Rang (et rang parmi les sons ou albums de l'artiste), temps et écoutes, découverte sur tout l'historique, top titres et albums, titres d'un album, courbe au fil du temps (jours, semaines ou mois), temps d'écoute par plateforme, recommandations « À la même période ». Les recommandations portent sur le même jour et suivent la période choisie (décidé le 13/12/2026). Elles excluent l'élément, ses artistes et leurs sons et albums. Il faut au moins 2 jours en commun.
@@ -43,7 +56,7 @@ Après relecture :
 - Page Paramètres › Filtres (`/parametres/filtres`, maquette « Filtres ») : période (tout l'historique, 30 derniers jours, cette année, l'année dernière, dates choisies), unité (temps d'écoute ou nombre d'écoutes), plateformes (seulement celles importées, au moins une). Filtres rangés sur le compte, jamais dans l'adresse des pages.
 - `supabase/migrations/0008_lot5b.sql` : colonne `filtres` de la table utilisateurs (RLS déjà en place).
 - Calcul d'un filtre à la demande, en arrière-plan, un seul à la fois sur le serveur (`app/stats/filtres.py`) ; résultat gardé dans la table resultats (10 filtres au plus par utilisateur), effacé à chaque import, retrait d'import, recalcul et à la suppression du compte. Un calcul pendant lequel l'historique change n'est pas gardé.
-- Stats, Top complet, Les plus skippés et Mix suivent les filtres ; les récaps jamais. Unité « Nombre d'écoutes » : chiffres, tops (classés par écoutes valides, puis par temps) et graphiques en écoutes ; skips inchangés.
+- Stats, Top complet, Les plus skippés et Mix suivent les filtres ; les récaps jamais (revu au lot 5d : plateformes et unité). Unité « Nombre d'écoutes » : chiffres, tops (classés par écoutes valides, puis par temps) et graphiques en écoutes ; skips inchangés.
 - Attente d'un nouveau filtre (logo qui tourne, page rechargée quand c'est prêt), message et « Réessayer » si le calcul échoue, rappel des filtres cliquable, état vide « Ay caramba » avec « Changer les filtres ».
 - Préparation des écoutes accélérée (2,5 s → 1,1 s sur 139 000 écoutes), au profit des filtres et du précalcul de l'import.
 - `scripts/mesurer_filtres.py`. Mesuré sur l'historique fusionné de Jules : nouveau filtre 4,8 s au plus, filtre déjà utilisé 0,1 s, +170 Mo de mémoire pendant le calcul.

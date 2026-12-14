@@ -15,6 +15,7 @@ Le catalogue est rangé dans un « magasin » : Supabase sur le site, un magasin
 en mémoire dans les tests (aucune connexion à Supabase).
 """
 
+import re
 from collections import Counter
 from dataclasses import dataclass
 from typing import Protocol
@@ -33,8 +34,9 @@ class MagasinCatalogue(Protocol):
         """Ajoute les identifiants pas encore connus (type, valeur, son_id)."""
     def lier(self, table: str, lignes: list[dict]) -> None:
         """Ajoute les liens pas encore connus (sons_artistes ou sons_albums)."""
-    def noms_avec_virgule(self) -> set[str]:
-        """Noms d'artistes du catalogue qui contiennent une virgule (« Tyler, The Creator »)."""
+    def noms_proteges(self) -> set[str]:
+        """Noms d'artistes du catalogue à ne pas couper : avec une virgule (« Tyler, The Creator »)
+        ou un « x » entouré d'espaces (titres de vidéos YouTube « A x B », lot 5d)."""
 
 
 @dataclass
@@ -211,8 +213,9 @@ class MagasinMemoire:
             cle = tuple(v for k, v in ligne.items() if k != "position")
             self.liens[table].setdefault(cle, ligne)
 
-    def noms_avec_virgule(self):
-        return {ligne["nom"] for ligne in self.tables["artistes"].values() if "," in ligne["nom"]}
+    def noms_proteges(self):
+        return {ligne["nom"] for ligne in self.tables["artistes"].values()
+                if "," in ligne["nom"] or re.search(r"\s[xX]\s", ligne["nom"])}
 
     # File d'attente du catalogue (app/catalogue/file.py) -----------------
 
@@ -250,6 +253,13 @@ class MagasinMemoire:
                         "musicbrainz_id": a.get("musicbrainz_id"), "date_sortie": a.get("date_sortie")}
                        for a in sorted(albums, key=lambda a: a["id"])],
         }
+
+    def premiers_isrcs(self, son_ids):
+        premiers = {}
+        for (t, v), s in sorted(self.identifiants.items()):
+            if t == "isrc" and s in son_ids:
+                premiers.setdefault(s, v)
+        return premiers
 
     def maj(self, table, element_id, champs):
         self._par_id(table, element_id).update(champs)

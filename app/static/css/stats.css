@@ -329,12 +329,18 @@ a:hover .graphique__axe { fill: var(--rose); }
 
 /* Récap : deux colonnes, la période la plus récente en bloc crème */
 .recap-plateformes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0 0 var(--e-3);
   padding: 10px 12px;
   border: 1px solid var(--texte-doux);
   font-size: var(--t-legende);
   color: var(--texte-doux);
+  text-decoration: none;
 }
+.recap-plateformes__icone { width: 16px; height: 16px; flex: none; }
+.recap-plateformes:hover { color: var(--texte); border-color: var(--texte); }
 .recaps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-3); }
 .recaps__colonne { display: flex; flex-direction: column; gap: var(--e-2); }
 .recaps__titre { font-size: var(--t-petit); color: var(--texte-doux); text-align: center; }

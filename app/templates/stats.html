@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from 'partials/icones.html' import icone %}
 {% from 'partials/stats.html' import podium, resume, titre, image, course, barres, rappel_filtres, tout_voir, attente_filtre, vide_filtre, plateformes, cliquable %}
 {% set nav = 'stats' %}
 
@@ -123,7 +124,8 @@
       {% if page.recaps %}
         <section class="bloc stats__recap">
           {{ titre('Récap', id='recap') }}
-          {% if page.recaps.plateformes %}<p class="recap-plateformes">{{ page.recaps.plateformes }}</p>{% endif %}
+          {% if page.recaps.plateformes %}{# Ouvre Paramètres > Filtres, pour choisir les plateformes des récaps (lot 5d) #}
+          <a class="recap-plateformes" href="{{ url_for('parametres.filtres', retour=request.path) }}">{{ icone('filtres', 'recap-plateformes__icone') }}<span>{{ page.recaps.plateformes }}</span></a>{% endif %}
           <div class="recaps">
             {% for nom, periodes in (('Mois', page.recaps.mois), ('Années', page.recaps.annees)) %}
               <div class="recaps__colonne" data-voir-plus>

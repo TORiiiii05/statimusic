@@ -26,8 +26,8 @@ def blocs(tmp_path_factory):
 def test_evolution_par_mois(blocs):
     lignes = [(l["mois"], l["plateforme"], l["secondes"], l["ecoutes"]) for l in blocs["evolution"]["lignes"]]
     assert lignes == [
-        ("2025-03", "deezer", 934, 5), ("2025-04", "deezer", 965, 5), ("2025-05", "deezer", 1180, 5),
-        ("2025-06", "deezer", 840, 4), ("2025-07", "deezer", 1015, 5), ("2025-08", "deezer", 1140, 5),
+        ("2025-03", "deezer", 934, 7), ("2025-04", "deezer", 965, 6), ("2025-05", "deezer", 1180, 5),
+        ("2025-06", "deezer", 840, 5), ("2025-07", "deezer", 1015, 6), ("2025-08", "deezer", 1140, 6),
         ("2025-09", "deezer", 775, 4), ("2025-10", "deezer", 1690, 8),
     ]
     assert sum(l[2] for l in lignes) == 8539
@@ -37,7 +37,7 @@ def test_horloge(blocs):
     heures = {h["heure"]: (h["secondes"], h["ecoutes"]) for h in blocs["horloge"]["heures"]}
     assert len(heures) == 24
     assert heures[0] == (920, 4)
-    assert heures[1] == (269, 1)     # n°5, 29 s : un skip compte dans le temps, pas dans les écoutes
+    assert heures[1] == (269, 2)     # n°4 et n°5 (29 s : valide depuis le seuil des 10 s)
     assert heures[2] == (620, 3)     # n°43 et n°44 : 02:30 à Paris toutes les deux
     assert heures[20] == (825, 4)
     assert heures[4] == heures[5] == heures[6] == heures[7] == heures[8] == (0, 0)
@@ -47,7 +47,8 @@ def test_horloge(blocs):
 
 def test_skips(blocs):
     artistes = [(s["nom"], s["lancements"], s["skips"], round(s["taux"] * 100, 1)) for s in blocs["skips"]["artistes"]]
-    assert artistes == [("Kalo", 17, 4, 23.5), ("Mira Sol", 15, 3, 20.0), ("Lune Rousse", 21, 2, 9.5)]
+    # Seuls skips : n°12 (0 s, Dimanche : 7 lancements) et n°38 (5 s, Escale de Kalo).
+    assert artistes == [("Kalo", 17, 1, 5.9)]
     # Néons : 11 lancements, aucun skip ; les autres sons : moins de 10 lancements.
     assert blocs["skips"]["sons"] == []
 
@@ -81,7 +82,7 @@ def test_recap_d_un_mois(blocs):
 def test_recap_de_l_annee_egale_la_vue_par_defaut(blocs):
     annee = blocs["recap:2025"]
     assert annee["resume"]["secondes"] == 8539 and annee["resume"]["jours"] == 213
-    assert annee["resume"]["nb_artistes"] == 5 and annee["resume"]["nb_ecoutes"] == 41
+    assert annee["resume"]["nb_artistes"] == 5 and annee["resume"]["nb_ecoutes"] == 47
     assert [l["nom"] for l in annee["artistes"]] == ["Lune Rousse", "Kalo", "Mira Sol", "Ciel, Mon Mari", "DJ Opale"]
     assert [l["secondes"] for l in annee["albums"]] == [2909, 2140, 1080, 620, 480, 465, 425, 420]
 
@@ -138,16 +139,16 @@ def test_sans_identifiant_on_regroupe_par_titre_et_artiste():
 def test_mix_dans_l_evolution_mais_ni_dans_la_course_ni_dans_les_skips():
     historique = pd.DataFrame(
         [ecoute("2025-01-01 10:00", "Long mix", "Chaîne", 3600, mix=True)]
-        + [ecoute(f"2025-01-02 1{i}:00", "Court", "Groupe", 10 if i < 3 else 100) for i in range(10)]
+        + [ecoute(f"2025-01-02 1{i}:00", "Court", "Groupe", 5 if i < 3 else 100) for i in range(10)]
     )
     blocs = vue_defaut.calculer(historique, fuseau="UTC").blocs
-    assert sum(l["secondes"] for l in blocs["evolution"]["lignes"]) == 3600 + 3 * 10 + 7 * 100
+    assert sum(l["secondes"] for l in blocs["evolution"]["lignes"]) == 3600 + 3 * 5 + 7 * 100
     assert [a["nom"] for a in blocs["course"]["artistes"]] == ["Groupe"]
     assert [(s["nom"], s["lancements"], s["skips"]) for s in blocs["skips"]["sons"]] == [("Court", 10, 3)]
 
 
 def test_moins_de_10_lancements_pas_de_taux():
-    historique = pd.DataFrame([ecoute(f"2025-01-02 1{i}:00", "Court", "Groupe", 10) for i in range(9)])
+    historique = pd.DataFrame([ecoute(f"2025-01-02 1{i}:00", "Court", "Groupe", 3) for i in range(9)])
     assert vue_defaut.calculer(historique).blocs["skips"] == {"artistes": [], "sons": []}
 
 
@@ -201,19 +202,31 @@ def test_reperes_en_mots():
     assert [r["texte"] for r in dessins.reperes_dates(jours, [0, 1, 2])] == ["1 mai", "10 mai", "19 mai"]
 
 
-def test_un_son_de_moins_de_30_s_n_est_pas_un_skip():
-    """Une intro de 25 s écoutée en entier 12 fois, et un vrai son skippé à des moments variés."""
+def test_un_son_court_compte_comme_un_son_classique():
+    """Une intro de 8 s écoutée en entier 12 fois, et un vrai son skippé à des moments variés.
+    Lot 5d : les écoutes de l'intro jusqu'au bout sont valides ; elle reste hors des plus skippés."""
     historique = pd.DataFrame(
-        [ecoute(f"2025-01-{j:02d} 10:00", "Intro", "Groupe", 25 if j % 3 else 24) for j in range(1, 13)]
+        [ecoute(f"2025-01-{j:02d} 10:00", "Intro", "Groupe", 8 if j % 3 else 7) for j in range(1, 13)]
         + [ecoute(f"2025-01-{j:02d} 11:00", "Vrai son", "Groupe", s)
            for j, s in zip(range(1, 13), [3, 12, 200, 7, 210, 1, 205, 18, 200, 9, 190, 2])]
     )
     df = vue_defaut.preparer(historique, "UTC")
     assert graphiques.sons_courts(df) == {"intro|groupe"}
-    blocs = vue_defaut.calculer(historique, fuseau="UTC").blocs["skips"]
-    assert [(s["nom"], s["lancements"], s["skips"]) for s in blocs["sons"]] == [("Vrai son", 12, 7)]
-    # L'artiste ne compte que le vrai son : 12 lancements, 7 skips (sans l'intro).
-    assert [(s["nom"], s["lancements"], s["skips"]) for s in blocs["artistes"]] == [("Groupe", 12, 7)]
+    vue = vue_defaut.calculer(historique, fuseau="UTC")
+    # Vrai son : 7 écoutes de 10 s ou plus ; intro : 12 écoutes jusqu'au bout (7 ou 8 s).
+    assert [(n, e) for n, e in zip(vue.sons["nom"], vue.sons["ecoutes"])] == [("Vrai son", 7), ("Intro", 12)]
+    assert vue.resume.ecoutes == 19
+    blocs = vue.blocs["skips"]
+    assert [(s["nom"], s["lancements"], s["skips"]) for s in blocs["sons"]] == [("Vrai son", 12, 5)]
+    # L'artiste ne compte que le vrai son : 12 lancements, 5 skips (3, 7, 1, 9 et 2 s ; sans l'intro).
+    assert [(s["nom"], s["lancements"], s["skips"]) for s in blocs["artistes"]] == [("Groupe", 12, 5)]
+
+
+def test_un_son_zappe_une_fois_n_est_pas_un_son_court():
+    historique = pd.DataFrame([ecoute("2025-01-01 10:00", "Zappé", "Groupe", 7),
+                               ecoute("2025-01-02 10:00", "Autre", "Groupe", 200)])
+    vue = vue_defaut.calculer(historique, fuseau="UTC")
+    assert list(vue.sons["nom"]) == ["Autre"] and vue.resume.ecoutes == 1
 
 
 def test_legende_de_la_course_pas_a_pas(blocs):

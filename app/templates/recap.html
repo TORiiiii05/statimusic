@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'partials/stats.html' import podium, resume, titre, course %}
+{% from 'partials/stats.html' import podium, resume, titre, course, attente_filtre, vide_filtre %}
 {% from 'partials/icones.html' import icone %}
 {% set nav = 'stats' %}
 
@@ -11,6 +11,7 @@
           data-adresse="{{ url_for('pages.images') }}"
           {% if deezer %}data-cadre-deezer="{{ static_v('deezer/cadre.html') }}"{% endif %}></script>
   <script src="{{ static_v('js/stats.js') }}" defer></script>
+  <script src="{{ static_v('js/attente.js') }}" defer></script>
 {% endblock %}
 
 {% block contenu %}
@@ -23,15 +24,22 @@
       {% if page.mois %}<span class="recap-haut__mois">{{ page.mois }}</span>{% endif %}
       <span class="recap-haut__annee">{{ page.annee }}</span>
     </h1>
-    {{ resume(page.chiffres, 'resume--recap') }}
+    {% if page.chiffres %}{{ resume(page.chiffres, 'resume--recap') }}{% endif %}
   </section>
 
-  {% for p in page.podiums %}{{ podium(p) }}{% endfor %}
+  {# Récap selon les plateformes et l'unité choisies (lot 5d) : calcul, puis état vide s'il n'y a rien #}
+  {% if attente %}
+    {{ attente_filtre(attente, etat) }}
+  {% elif vide %}
+    {{ vide_filtre("Rien d'écouté sur ces plateformes à cette période. Coches-en d'autres pour voir ton récap.") }}
+  {% else %}
+    {% for p in page.podiums %}{{ podium(p) }}{% endfor %}
 
-  {% if page.course %}
-    <section class="bloc">
-      {{ titre('Course des artistes') }}
-      {{ course(page.course, 'course-recap') }}
-    </section>
+    {% if page.course %}
+      <section class="bloc">
+        {{ titre('Course des artistes') }}
+        {{ course(page.course, 'course-recap') }}
+      </section>
+    {% endif %}
   {% endif %}
 {% endblock %}
