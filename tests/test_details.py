@@ -79,24 +79,41 @@ def test_fiche_son(contexte):
     assert (f["rang"], f["rang_artiste"]) == (5, 2)   # Kalo : Feu de camp, Escale, Remix
 
 
-def test_courbe_et_plateformes(contexte):
+def test_plateformes_pas_a_pas(contexte):
     """213 jours : par semaine, 32 semaines (comme la course) ; total = temps de l'artiste."""
     f = contexte.fiche("artiste", "lune rousse")
-    assert f["courbe"]["pas"] == "semaine" and len(f["courbe"]["periodes"]) == 32
-    assert sum(f["courbe"]["secondes"]) == 4429 and sum(f["courbe"]["ecoutes"]) == 19
-    assert f["courbe"]["secondes"][0] == 709
-    assert sum(l["secondes"] for l in f["plateformes"]["lignes"]) == 4429
-    assert {l["plateforme"] for l in f["plateformes"]["lignes"]} == {"deezer"}
+    assert "courbe" not in f   # retirée le 14/12/2026
+    p = f["plateformes"]
+    assert p["pas"] == "semaine" and len(p["periodes"]) == 32
+    assert list(p["series"]) == ["deezer"]
+    assert sum(p["series"]["deezer"]["secondes"]) == 4429 and sum(p["series"]["deezer"]["ecoutes"]) == 19
+    assert p["series"]["deezer"]["secondes"][0] == 709
+
+
+def test_discographie_sans_les_singles(contexte):
+    """« Néons - Single » : « single » dans le titre."""
+    f = contexte.fiche("artiste", "lune rousse")
+    assert [a["nom"] for a in f["discographie"]] == ["Ville Basse", "Live à la Cigale", "Ville Basse (Deluxe)"]
+    assert "Néons - Single" in [a["nom"] for a in f["albums"]]   # le Top albums les garde
+
+
+def test_single_reconnu_a_son_titre():
+    """Un seul son écouté sur l'album, du même titre que l'album : un single."""
+    lignes = [ecoute(j, "Seum", "A", album="Seum") for j in (1, 2)]
+    lignes += [ecoute(j, t, "A", album="Le Grand Album") for j in (1, 2) for t in ("Un", "Deux")]
+    lignes += [ecoute(3, "Trois", "A", album="Autre Album")]   # un seul son, autre titre : gardé
+    f = contexte_de(lignes).fiche("artiste", "a")
+    assert sorted(a["nom"] for a in f["discographie"]) == ["Autre Album", "Le Grand Album"]
 
 
 def test_fiche_sur_une_periode(ecoutes):
-    """Mai 2025 : la courbe passe en jours, la découverte reste celle de tout l'historique."""
+    """Mai 2025 : le graphique passe en jours, la découverte reste celle de tout l'historique."""
     mai = filtres.Filtres("dates", date(2025, 5, 1), date(2025, 5, 31))
     periode = filtres.filtrer(ecoutes, mai, "Europe/Paris", date(2026, 12, 13))
     ctx = details.Contexte(ecoutes, periode, bornes=mai.bornes(date(2026, 12, 13)))
     f = ctx.fiche("artiste", "lune rousse")
     assert (f["rang"], f["secondes"]) == (1, 980)
-    assert f["courbe"]["pas"] == "jour" and len(f["courbe"]["periodes"]) == 31
+    assert f["plateformes"]["pas"] == "jour" and len(f["plateformes"]["periodes"]) == 31
     assert f["decouverte"]["date_utc"] == "2025-03-28T23:10:00+00:00"
     assert ctx.fiche("artiste", "ciel mon mari") is None   # rien d'écouté en mai
 
@@ -264,7 +281,7 @@ def test_fiche_a_la_demande(site):
     assert details.calculer_et_ranger(UTILISATEUR, "Europe/Paris", mai, jour, "artiste", kalo, "kalo",
                                       site.stockage, site.magasin, cache)
     fiche = cache.lire(UTILISATEUR, details.cle_demande(mai.cle(jour), "artiste", kalo))["fiche"]
-    assert (fiche["element"], fiche["secondes"], fiche["courbe"]["pas"]) == (kalo, 200, "jour")   # le remix
+    assert (fiche["element"], fiche["secondes"], fiche["plateformes"]["pas"]) == (kalo, 200, "jour")   # le remix
     assert [s["nom"] for s in fiche["sons"]] == ["Feu de camp - Remix"]
     assert fiche["sons"][0]["element"] is not None
 

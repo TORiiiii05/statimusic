@@ -6,6 +6,12 @@
 // demander l'image à Deezer. Deezer est appelé dans une fenêtre invisible et isolée
 // (option B, 09/12/2026) : son code ne voit ni la page ni les cookies du site.
 // L'image est téléchargée en arrière-plan, puis apparaît en fondu à la place du gris.
+//
+// Lot 5c : l'adresse de chaque image trouvée est gardée le temps de l'onglet (stockage de
+// session du navigateur, effacé à sa fermeture, rien n'est envoyé au serveur). Une image déjà
+// vue s'affiche donc tout de suite sur la page suivante, sans redemander /images.
+// Les emplacements data-precharger (cachés) ne s'affichent pas : leur image est seulement
+// téléchargée d'avance (photo des artistes d'un son, déjà là en arrivant sur leur page).
 (function () {
   "use strict";
 
@@ -21,13 +27,34 @@
 
   // ---------- affichage ----------
 
-  function afficher(emplacement, adresse) {
+  // ---------- mémoire de l'onglet ----------
+
+  const MEMOIRE = "image:";
+
+  function retenue(cle) {
+    try { return window.sessionStorage.getItem(MEMOIRE + cle); } catch (e) { return null; }
+  }
+
+  function retenir(cle, adresse) {
+    try { window.sessionStorage.setItem(MEMOIRE + cle, adresse); } catch (e) { /* stockage refusé ou plein */ }
+  }
+
+  function trouvee(cle, adresse) {
+    retenir(cle, adresse);
+    emplacements(cle).forEach((e) => afficher(e, adresse));
+  }
+
+  function afficher(emplacement, adresse, sansFondu) {
+    if (emplacement.hasAttribute("data-precharger")) {
+      new Image().src = adresse; // seulement téléchargée : le navigateur la garde pour la page suivante
+      return;
+    }
     const image = new Image();
     image.alt = "";
     image.referrerPolicy = "no-referrer";
     image.onload = () => {
       // « marche__image--vide » → « marche__image--apparition », de même pour « vignette--vide »
-      image.className = emplacement.className.replace(/--vide\b/g, "--apparition");
+      image.className = emplacement.className.replace(/--vide\b/g, sansFondu ? "" : "--apparition");
       emplacement.replaceWith(image);
     };
     image.src = adresse; // téléchargée en arrière-plan ; le gris reste tant qu'elle n'est pas là
@@ -59,7 +86,7 @@
         const cle = demandesDeezer.get(id);
         demandesDeezer.delete(id);
         if (cle && typeof adresse === "string" && IMAGES_DEEZER.test(adresse)) {
-          emplacements(cle).forEach((e) => afficher(e, adresse));
+          trouvee(cle, adresse);
         }
       });
     }
@@ -99,7 +126,7 @@
     for (const cle of cles) {
       const reponse = reponses[cle] || {};
       if (reponse.url) {
-        emplacements(cle).forEach((e) => afficher(e, reponse.url));
+        trouvee(cle, reponse.url);
       } else if (reponse.deezer && CADRE_DEEZER) {
         demanderDeezer(cle, reponse.deezer);
       }
@@ -124,7 +151,20 @@
         }
       }
     }, { rootMargin: "200px" }); // un peu avant d'arriver à l'écran
-    document.querySelectorAll("[data-image]").forEach((e) => observateur.observe(e));
+    document.querySelectorAll("[data-image]").forEach((e) => {
+      const cle = e.dataset.image;
+      const adresse = retenue(cle);
+      if (adresse) {
+        afficher(e, adresse, true); // déjà trouvée dans cet onglet : tout de suite, sans fondu
+      } else if (e.hasAttribute("data-precharger")) {
+        if (!vus.has(cle)) {
+          vus.add(cle);
+          demander(cle); // caché : pas d'observateur, demandé tout de suite
+        }
+      } else {
+        observateur.observe(e);
+      }
+    });
   }
 
   if (document.readyState === "loading") {

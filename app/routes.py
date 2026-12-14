@@ -11,7 +11,7 @@ from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_te
 from app import services
 from app.comptes.session import connexion_requise, limiteur, uid
 from app.images import recherche
-from app.stats import filtres, lecture
+from app.stats import details, filtres, lecture
 
 journal = logging.getLogger(__name__)
 
@@ -51,6 +51,16 @@ def cache_filtres() -> filtres.CacheFiltres:
         from app.supabase_client import client_serveur
 
         cache = filtres.CacheSupabase(client_serveur())
+    return cache
+
+
+def cache_fiches() -> filtres.CacheFiltres:
+    """Cache des fiches des pages détail calculées à la demande (lot 5c), à part des filtres."""
+    cache = current_app.extensions.get("cache_fiches")
+    if cache is None:
+        from app.supabase_client import client_serveur
+
+        cache = filtres.CacheSupabase(client_serveur(), details.PREFIXE_DEMANDE, details.FICHES_GARDEES)
     return cache
 
 
@@ -259,6 +269,83 @@ def recap_top(periode, categorie):
     if page is None:
         abort(404)
     return _rendu("top.html", page=page, retour=url_for("pages.recap", periode=periode), recap=True)
+
+
+# --- Pages détail artiste, album, son (lot 5c) ----------------------------------------
+# Adresse : l'identifiant du catalogue commun (rien de personnel), jamais un nom.
+
+def fiche_detail(type_: str, element: int, complete: bool = False, relancer: bool = False):
+    """(source, ligne, fiche, filtres, attente) de la page détail d'un élément de l'historique.
+
+    `ligne` : sa ligne du classement complet (404 s'il n'est pas dans l'historique).
+    Vue par défaut : fiche précalculée à l'import (les 200 premiers de chaque catégorie).
+    Sinon, ou pour « Tout voir » (`complete` : listes de 50), fiche du cache, ou calculée en
+    arrière-plan (`attente` : « en_cours » ou « erreur »), comme un filtre. `fiche` None et pas
+    d'attente : rien d'écouté sur la période (état vide)."""
+    source = source_stats()
+    ligne = source.ligne_element(uid(), type_, element)
+    if ligne is None:
+        abort(404)
+    choix = filtres_choisis(source)
+    if choix.par_defaut and not complete:
+        bloc = details.bloc_precalcule(type_, element)
+        fiche = source.blocs(uid(), [bloc]).get(bloc)
+        if fiche is not None:
+            return source, ligne, fiche, choix, None
+    fuseau = g.utilisateur["fuseau"]
+    jour = filtres.aujourdhui(fuseau)
+    cle = details.cle_demande(choix.cle(jour), type_, element)
+    cache = cache_fiches()
+    contenu = cache.lire(uid(), cle)
+    if contenu is not None:
+        return source, ligne, contenu["fiche"], choix, None
+    travail = (uid(), details.PREFIXE_DEMANDE + cle)
+    etat = filtres.CALCULS.etat(travail)
+    if etat is None or (etat == "erreur" and relancer):
+        compte, stockage, magasin = uid(), services.stockage(), services.magasin()
+        filtres.CALCULS.lancer(travail, lambda: details.calculer_et_ranger(
+            compte, fuseau, choix, jour, type_, element, ligne["cle"], stockage, magasin, cache))
+        etat = "en_cours"
+    return source, ligne, None, choix, etat
+
+
+_DETAIL = "/stats/<any(artiste, album, son):type_>/<int:element>"
+
+
+@pages.route(_DETAIL)
+@connexion_requise
+def detail(type_, element):
+    source, ligne, fiche, choix, attente = fiche_detail(type_, element, relancer=_relancer())
+    page = (lecture.lire_detail(source, fiche, _lien, choix.unite, g.utilisateur["fuseau"]) if fiche
+            else None)
+    haut = page.image if page else lecture.element_de_ligne(source, type_, dict(ligne, element=element))
+    return _rendu("detail.html", page=page, type_=type_, element=element, attente=attente,
+                  nom=page.nom if page else ligne["nom"], haut=haut, forme=lecture.CATEGORIES[type_][4],
+                  periode=choix.periode_courte())
+
+
+@pages.route(_DETAIL + "/etat")
+@connexion_requise
+def etat_detail(type_, element):
+    """Lu toutes les secondes par la page d'attente d'une fiche calculée à la demande."""
+    _, _, _, _, attente = fiche_detail(type_, element, complete=request.args.get("complete") == "1")
+    reponse = jsonify({"etat": attente or "pret"})
+    reponse.headers["Cache-Control"] = "no-store"
+    return reponse
+
+
+@pages.route("/stats/artiste/<int:element>/top/<any(sons, albums):categorie>")
+@connexion_requise
+def detail_top(element, categorie):
+    """« Tout voir » d'un artiste : Top complet filtré sur lui (fiche avec les listes de 50)."""
+    source, ligne, fiche, choix, attente = fiche_detail("artiste", element, complete=True, relancer=_relancer())
+    if fiche:
+        page = lecture.lire_detail_top(source, fiche, lecture.PLURIELS[categorie], _lien, choix.unite)
+    else:
+        page = lecture.PageTop(f"Top {ligne['nom']}", [], "carree", [])
+    return _rendu_filtre("top.html", choix, attente, page=page, vide=not attente and not fiche,
+                         retour=url_for("pages.detail", type_="artiste", element=element), retour_texte=ligne["nom"],
+                         etat=url_for("pages.etat_detail", type_="artiste", element=element) + "?complete=1")
 
 
 @pages.route("/posters")

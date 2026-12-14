@@ -128,7 +128,7 @@ Remplace la décision du 06/12/2026 (catalogue préchargé depuis l'API Deezer),
 - horloge : minutes par heure de la journée.
 - course des artistes : cumul de chaque artiste passé dans le top 7 à un moment de la période (la page montre le top du moment, design_v2.md), par jour (31 jours au plus), par semaine du lundi au dimanche (un an au plus) ou par mois.
 - récaps : chiffres clés et top 50 de chaque année et de chaque mois.
-- pages détail (fait au lot 5c) : une fiche par élément (rang, découverte, tops, courbe, plateformes, recommandations) dans la table resultats, bloc « detail:artiste:12 », pour le top 200 de chaque catégorie (seuil confirmé par la mesure du lot 5c). Les autres, et toutes celles d'une vue filtrée, sont calculées à la demande, en arrière-plan, et gardées dans un cache à part (bloc « fiche:<filtre>:artiste:12 », 30 au plus par utilisateur, effacé à chaque import ou recalcul).
+- pages détail (fait au lot 5c) : une fiche par élément (rang, découverte, tops, discographie, temps d'écoute par plateforme pas à pas, recommandations) dans la table resultats, bloc « detail:artiste:12 », pour le top 200 de chaque catégorie (seuil confirmé par la mesure du lot 5c). Les autres, et toutes celles d'une vue filtrée, sont calculées à la demande, en arrière-plan, et gardées dans un cache à part (bloc « fiche:<filtre>:artiste:12 », 30 au plus par utilisateur, effacé à chaque import ou recalcul).
 - cache des filtres : une ligne par filtre et par utilisateur dans la table resultats (bloc « filtre:… »), avec tous les blocs que les pages filtrées affichent (fait au lot 5b).
 
 **5. Jeux** (tables, option D de `jeux_temps_reel_v2.md`)
@@ -259,6 +259,7 @@ Script jetable, hors du dépôt, sur 3 sons connus (aucune donnée de Jules).
 | Top 400 | 1 199 | 32 s | 8,9 Mo |
 
 - **Seuil retenu : top 200.** L'import s'allonge de 17 s (en arrière-plan) ; une page du top 200 se lit en **0,15 s**.
+- **Revu le 14/12/2026** (courbe retirée, graphique par plateforme pas à pas, discographie sans singles) : 599 fiches en 14 s, 4,0 Mo (7 Ko par fiche, 12 Ko au plus) ; précalcul de l'import 434 Mo au plus ; fiche à la demande 2,5 à 4,2 s, 370 Mo au plus. Page détail complète (fiche, pochettes, dates de sortie) : environ 0,35 s une fois la connexion à Supabase ouverte.
 - **Mémoire de l'import** : 426 Mo au plus pendant le précalcul, fiches comprises (415 Mo mesurés au lot 2, sans les fiches).
 - **Fiche à la demande** : 4,8 s sur tout l'historique, 3,2 s sur une année. Mémoire du processus au plus 360 Mo, après trois réglages : historique brut libéré dès la préparation, mix retirés une seule fois, pas de copie des écoutes sans filtre (474 Mo avant).
 - **Point à surveiller** : 5 Mo de fiches s'ajoutent aux 7 Mo de classements pour un gros historique comme celui-ci. 40 utilisateurs comme lui rempliraient la moitié de la base gratuite (500 Mo). À revoir avec le poids des classements si la base se remplit (même décision que le 13/12/2026 : tout garder pour l'instant).

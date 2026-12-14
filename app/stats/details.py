@@ -6,8 +6,8 @@ Une fiche contient tout ce qu'affiche la page (wireframes_v2.md, design_v2.md) :
 - découverte : première écoute valide, toujours sur tout l'historique (cadrage_v2.md) ;
 - artiste : top titres et albums ; album : ses titres les plus écoutés ; son : ses artistes
   et son album ;
-- courbe au fil du temps (pas en jours, semaines ou mois, comme la course) et temps
-  d'écoute par plateforme (ajouté par Jules le 13/12/2026) ;
+- temps d'écoute par plateforme (ajouté par Jules le 13/12/2026), pas à pas (jours, semaines
+  ou mois, comme la course) ; la courbe « … au fil du temps » a été retirée le 14/12/2026 ;
 - recommandations « À la même période » (décidé le 13/12/2026) : ce qui pèse nettement plus
   les jours où l'élément a été écouté qu'en temps normal (même jour, avant comme après).
   Score = part ces jours-là × log(part ces jours-là ÷ part habituelle) : un son entendu un
@@ -42,7 +42,7 @@ class Contexte:
     `tout` : toutes les écoutes préparées (vue_defaut.preparer), pour la découverte.
     `periode` : celles de la période et des plateformes choisies (préparées aussi).
     `classements` : ceux de la période (vue_defaut.classer_tout), recalculés s'ils manquent.
-    `bornes` : premier et dernier jour de la courbe ; sinon, ceux des écoutes de la période.
+    `bornes` : premier et dernier jour du graphique ; sinon, ceux des écoutes de la période.
     """
 
     def __init__(self, tout: pd.DataFrame, periode: pd.DataFrame, tri: str = vue_defaut.TRI_TEMPS,
@@ -55,7 +55,7 @@ class Contexte:
             self.df = periode[~periode["mix"]].reset_index(drop=True)
         else:
             self.df = periode
-        # Colonnes de la courbe et des plateformes : filtrer peu de colonnes est bien plus rapide.
+        # Colonnes du graphique par plateforme : filtrer peu de colonnes est bien plus rapide.
         self.petit = self.df[["locale", "secondes", "valide", "plateforme"]]
         self.classements = classements if classements is not None else vue_defaut.classer_tout(periode, tri)
         locales = periode["locale"].dt.tz_localize(None)
@@ -111,14 +111,16 @@ class Contexte:
             "artistes": principale["artistes"], "element": principale["element"],
             "rang": principale["rang"], "secondes": principale["secondes"], "ecoutes": principale["ecoutes"],
             "decouverte": self._decouverte(type_, cle),
-            "courbe": self._courbe(les_siennes),
-            "plateformes": graphiques.evolution(les_siennes),
+            "plateformes": self._plateformes(les_siennes),
             "recos": self._recos(type_, cle, ecoutes),
         }
         if type_ == ARTISTE:
             nom = regles.normaliser(principale["nom"])
             fiche["sons"] = self._liste(SON, self.index()["sons_de"].get(nom, []), taille)
-            fiche["albums"] = self._liste(ALBUM, self.index()["albums_de"].get(nom, []), taille)
+            albums = self.index()["albums_de"].get(nom, [])
+            fiche["albums"] = self._liste(ALBUM, albums, taille)
+            # Discographie : sans les singles (décidé par Jules le 14/12/2026).
+            fiche["discographie"] = self._liste(ALBUM, [p for p in albums if not self._single(p)], taille)
         elif type_ == ALBUM:
             fiche.update(self._fiche_album(principale, ecoutes, taille))
         else:
@@ -207,23 +209,50 @@ class Contexte:
             return {"nom": nom, "cle": regles.normaliser(nom), "element": None}
         return {"nom": ligne["nom"], "cle": ligne["cle"], "element": ligne["element"]}
 
-    # --- Courbe -----------------------------------------------------------------------------
+    def _single(self, position: int) -> bool:
+        """Album de l'historique qui est sans doute un single : « single » dans son titre, ou un
+        seul son écouté dessus, qui porte le même titre que l'album (« Seum » sur « Seum »).
+        Le catalogue ne connaît pas le type des albums (nb_titres jamais rempli)."""
+        idx = self.index()
+        if "singles" not in idx:
+            # Avec les tableaux de nombres (pas de copie des écoutes : mémoire de l'import).
+            c = self._preparer_codes()
+            albums, sons = c[ALBUM], c[SON]
+            avec = np.flatnonzero(albums >= 0)
+            n_sons, n_albums = max(len(c["noms"][SON]), 1), len(c["noms"][ALBUM])
+            paires = np.unique(albums[avec].astype(np.int64) * n_sons + sons[avec])
+            nb_sons = np.bincount(paires // n_sons, minlength=n_albums)
+            _, premieres = np.unique(albums[avec], return_index=True)   # une écoute par album
+            titres = self.df["titre_propre"].to_numpy()[avec[premieres]]
+            titre_de = dict(zip(np.unique(albums[avec]).tolist(), titres))
+            idx["singles"] = {}
+            for cle, nom in zip(self.classements.albums["cle"], self.classements.albums["nom"]):
+                code = c["codes"][ALBUM].get(cle)
+                idx["singles"][cle] = "single" in regles.normaliser(nom).split() or (
+                    code is not None and nb_sons[code] == 1
+                    and regles.normaliser(regles.nettoyer_titre(nom)) == regles.normaliser(titre_de[code]))
+        return idx["singles"].get(idx["tables"][ALBUM][position]["cle"], False)
 
-    def _courbe(self, ecoutes: pd.DataFrame) -> dict:
-        """Temps et écoutes de l'élément, pas par pas, du premier au dernier jour de la période."""
+    # --- Temps d'écoute par plateforme ------------------------------------------------------
+
+    def _plateformes(self, ecoutes: pd.DataFrame) -> dict:
+        """Temps et écoutes de l'élément par plateforme, pas par pas (jours jusqu'à un mois,
+        semaines jusqu'à un an, mois au-delà), du premier au dernier jour de la période.
+        Seul graphique dans le temps des pages détail (la courbe « … au fil du temps » a été
+        retirée par Jules le 14/12/2026 : elle répétait celui-ci avec moins d'informations)."""
         pas = graphiques.choisir_pas(self.debut.date(), self.fin.date())
         frequence = graphiques._FREQUENCES[pas]
         periodes = pd.period_range(self.debut.to_period(frequence), self.fin.to_period(frequence), freq=frequence)
-        dates = ecoutes["locale"].dt.tz_localize(None).dt.to_period(frequence)
-        groupes = ecoutes.groupby(dates.rename("periode"))
-        secondes = groupes["secondes"].sum().reindex(periodes, fill_value=0)
-        valides = groupes["valide"].sum().reindex(periodes, fill_value=0)
-        return {
-            "pas": pas,
-            "periodes": [graphiques._etiquette(p, pas, self.debut) for p in periodes],
-            "secondes": [int(v) for v in secondes],
-            "ecoutes": [int(v) for v in valides],
-        }
+        dates = ecoutes["locale"].dt.tz_localize(None).dt.to_period(frequence).rename("periode")
+        series = {}
+        for plateforme, partie in ecoutes.groupby(ecoutes["plateforme"].rename("p")):
+            groupes = partie.groupby(dates[partie.index])
+            series[plateforme] = {
+                "secondes": [int(v) for v in groupes["secondes"].sum().reindex(periodes, fill_value=0)],
+                "ecoutes": [int(v) for v in groupes["valide"].sum().reindex(periodes, fill_value=0)],
+            }
+        return {"pas": pas, "periodes": [graphiques._etiquette(p, pas, self.debut) for p in periodes],
+                "series": series}
 
     # --- Recommandations ---------------------------------------------------------------
 
@@ -359,7 +388,7 @@ def completer(fiche: dict, ids: dict[str, dict]) -> dict:
             poser(element, categorie)
     for element in fiche.get("sons") or []:
         poser(element, SON)
-    for element in fiche.get("albums") or []:
+    for element in (fiche.get("albums") or []) + (fiche.get("discographie") or []):
         poser(element, ALBUM)
     for element in fiche.get("liste_artistes") or []:
         poser(element, ARTISTE)
@@ -383,7 +412,7 @@ def cles_a_chercher(fiche: dict) -> dict[str, set]:
             noter(element, categorie)
     for element in fiche.get("sons") or []:
         noter(element, SON)
-    for element in fiche.get("albums") or []:
+    for element in (fiche.get("albums") or []) + (fiche.get("discographie") or []):
         noter(element, ALBUM)
     for element in fiche.get("liste_artistes") or []:
         noter(element, ARTISTE)

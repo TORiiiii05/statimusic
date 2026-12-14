@@ -275,7 +275,7 @@ def test_page_filtres(client_filtre, site):
 
 def test_rappel_mene_aux_filtres(client_filtre):
     html = client_filtre().get("/stats").get_data(as_text=True)
-    assert 'class="rappel-filtres" href="/parametres/filtres"' in html
+    assert 'class="rappel-filtres" href="/parametres/filtres?retour=/stats"' in html
 
 
 def test_dix_filtres_gardes_au_plus(site):

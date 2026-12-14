@@ -136,12 +136,15 @@ class Filtres:
             "+".join(self.plateformes) or "toutes",
         ])
 
+    def periode_courte(self) -> str:
+        """Pastille de période des pages détail : « Tout l'historique », « Du 01/05/2025 au 31/05/2025 »."""
+        if self.periode == "dates":
+            return f"Du {self.debut:%d/%m/%Y} au {self.fin:%d/%m/%Y}"
+        return PERIODES[self.periode]
+
     def rappel(self) -> str:
         """« 30 derniers jours – en heures – toutes plateformes » (design_v2.md : séparé par un tiret)."""
-        if self.periode == "dates":
-            periode = f"Du {self.debut:%d/%m/%Y} au {self.fin:%d/%m/%Y}"
-        else:
-            periode = PERIODES[self.periode]
+        periode = self.periode_courte()
         unite = "en écoutes" if self.unite == ECOUTES else "en heures"
         plateformes = ", ".join(PLATEFORMES[p] for p in self.plateformes) or "toutes plateformes"
         return " – ".join([periode, unite, plateformes])

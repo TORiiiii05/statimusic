@@ -7,6 +7,20 @@
 - Étape 2 : fiches des 200 premiers artistes, albums et sons précalculées à l'import et au recalcul (table resultats, bloc « detail:… »). Les autres, et toutes celles d'une vue filtrée, sont calculées à la demande en arrière-plan, sur le même circuit que les filtres, et gardées à part (bloc « fiche:… », 30 au plus par utilisateur).
 - `supabase/migrations/0009_lot5c.sql` : index pour retrouver un élément par son identifiant du catalogue ; recalcul demandé pour les comptes existants. Pas de nouvelle table : RLS de resultats déjà en place.
 - Calcul à la demande des filtres et des fiches : l'historique brut est libéré dès que les écoutes sont préparées.
+- Étape 3 : pages détail `/stats/artiste/<id>`, `/stats/album/<id>`, `/stats/son/<id>` (identifiant du catalogue, rien de personnel dans l'adresse). Contenu :
+  - flèche retour et pastille de période ; image de 220 px, nom, rang (« #1 de tes artistes – 1 h 13 ») ;
+  - Top titres / Top albums avec « Tout voir » (Top complet filtré sur l'artiste), discographie, titres d'un album, cartes d'un son ;
+  - découverte, courbe « … au fil du temps », temps d'écoute par plateforme (caché avec une seule plateforme), « À la même période ».
+  
+  Mise en page à deux colonnes sur ordinateur. Logo qui tourne pendant un calcul à la demande. État vide si rien n'a été écouté sur la période.
+- Tout nom ou pochette mène à sa page détail (podiums, listes, skips, récaps) : nom en rose et image éclaircie au survol.
+- Photo déjà affichée en arrivant sur la page d'un artiste depuis celle d'un son : les adresses d'images trouvées sont gardées le temps de l'onglet (stockage de session du navigateur), et la page d'un son télécharge d'avance la photo de ses artistes.
+- Graphique « Temps d'écoute par plateforme » partagé entre Stats et les pages détail. Pochettes d'une page détail lues en une demande par table (page lue en 0,35 s environ).
+- Retours de Jules (14/12/2026) :
+  - la page Filtres ramène à la page d'où l'on vient (flèche retour et « Appliquer »), seulement une page de stats du site ;
+  - discographie sans les singles (« single » dans le titre, ou un seul son écouté, du même titre que l'album) ;
+  - courbe « … au fil du temps » retirée : le temps d'écoute par plateforme passe au même pas (jours, semaines ou mois) et s'affiche même avec une seule plateforme ;
+  - cartes d'un son : chiffre au-dessus du libellé.
 - `scripts/mesurer_details.py`. Mesuré sur l'historique de Jules (195 000 écoutes) : 600 fiches en 17 s et 5 Mo, page précalculée lue en 0,15 s, fiche à la demande en 3 à 5 s (360 Mo au plus), import à 426 Mo au plus.
 
 ## Lot 5b – Stats complètes : filtres (13/12/2026)

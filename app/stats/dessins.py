@@ -180,36 +180,48 @@ def _mois_entre(premier: str, dernier: str) -> list[str]:
 
 
 def plateformes(lignes: list[dict], noms: dict[str, str], unite: str = TEMPS) -> dict:
-    """Aires empilées mois par mois, la plateforme la plus écoutée en bas, avec une échelle
-    en heures à gauche et les mois ou les années dessous."""
-    largeur, gauche, droite, base, haut = 350, 52, 340, 150, 20
-    totaux, par_mois = {}, {}
+    """Aires empilées mois par mois (page Stats), la plateforme la plus écoutée en bas, avec une
+    échelle en heures à gauche et les mois ou les années dessous."""
+    par_mois = {}
     for ligne in lignes:
         p = ligne["plateforme"] or "autre"
-        valeur = ligne[champ(unite)]
-        totaux[p] = totaux.get(p, 0) + valeur
         par_mois.setdefault(ligne["mois"], {})
-        par_mois[ligne["mois"]][p] = par_mois[ligne["mois"]].get(p, 0) + valeur
-    ordre = sorted(totaux, key=lambda p: (-totaux[p], p))
+        par_mois[ligne["mois"]][p] = par_mois[ligne["mois"]].get(p, 0) + ligne[champ(unite)]
     mois = _mois_entre(min(par_mois), max(par_mois))
-    seul = len(mois) == 1
-    if seul:
-        mois = mois * 2   # un seul mois : une bande sur toute la largeur
-    xs = [round(gauche + (droite - gauche) * i / (len(mois) - 1), 1) for i in range(len(mois))]
-    piles = [sum(par_mois.get(m, {}).values()) for m in mois]
-    echelle, traits = graduations(max(piles) or 1, unite=unite)
+    toutes = {p for valeurs in par_mois.values() for p in valeurs}
+    series = {p: [par_mois.get(m, {}).get(p, 0) for m in mois] for p in toutes}
+    return _aires(mois, series, noms, unite)
+
+
+def plateformes_detail(bloc: dict, noms: dict[str, str], unite: str = TEMPS) -> dict:
+    """Même graphique pour une page détail (lot 5c), au pas de la fiche : jours, semaines ou mois."""
+    series = {p or "autre": valeurs[champ(unite)] for p, valeurs in bloc["series"].items()}
+    return _aires(bloc["periodes"], series, noms, unite)
+
+
+def _aires(periodes: list[str], series: dict[str, list[float]], noms: dict[str, str], unite: str) -> dict:
+    """Aires empilées : une série de valeurs par plateforme, une valeur par période."""
+    largeur, gauche, droite, base, haut = 350, 52, 340, 150, 20
+    ordre = sorted(series, key=lambda p: (-sum(series[p]), p))
+    seul = len(periodes) == 1
+    if seul:   # une seule période : une bande sur toute la largeur
+        periodes = periodes * 2
+        series = {p: v * 2 for p, v in series.items()}
+    xs = [round(gauche + (droite - gauche) * i / (len(periodes) - 1), 1) for i in range(len(periodes))]
+    piles = [sum(series[p][i] for p in series) for i in range(len(periodes))]
+    echelle, traits = graduations(max(piles, default=0) or 1, unite=unite)
 
     def y(valeur):
         return round(base - (base - haut) * valeur / echelle, 1)
 
-    aires, dessous = [], [0] * len(mois)
+    aires, dessous = [], [0] * len(periodes)
     for i, p in enumerate(ordre):
-        dessus = [d + par_mois.get(m, {}).get(p, 0) for d, m in zip(dessous, mois)]
+        dessus = [d + v for d, v in zip(dessous, series[p])]
         points = [f"{x},{y(v)}" for x, v in zip(xs, dessus)] + [f"{x},{y(v)}" for x, v in zip(reversed(xs), reversed(dessous))]
         aires.append({"points": " ".join(points), "couleur": COULEURS_PLATEFORMES[i % len(COULEURS_PLATEFORMES)],
                       "nom": noms.get(p, p)})
         dessous = dessus
-    reperes = reperes_dates(mois[:1] if seul else mois, xs[:1] if seul else xs)
+    reperes = reperes_dates(periodes[:1] if seul else periodes, xs[:1] if seul else xs)
     return {"aires": aires, "legende": aires, "base": base, "gauche": gauche, "droite": droite,
             "traits": [{"y": y(v), "libelle": t} for v, t in traits],
             "reperes": reperes, "largeur": largeur}

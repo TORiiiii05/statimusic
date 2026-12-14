@@ -55,6 +55,8 @@ class SourceStats(Protocol):
     def ligne_element(self, utilisateur_id: str, categorie: str, element_id: int) -> dict | None:
         """Ligne du classement complet (tout l'historique) d'un élément du catalogue :
         sa clé, pour calculer sa page détail (lot 5c). None : pas dans l'historique."""
+    def infos(self, table: str, ids: list[int], colonnes: list[str]) -> dict[int, dict]:
+        """Colonnes du catalogue commun (date de sortie, durée) des éléments demandés."""
 
 
 # --- Ce que montrent les pages ---------------------------------------------------
@@ -204,9 +206,11 @@ def _quantite(ligne: dict, unite: str) -> str:
 
 
 def elements(source: SourceStats, categorie: str, lignes: list[dict], note=None, valeur=None,
-             compte=None, unite: str = TEMPS) -> list[Element]:
-    """Lignes de classement → éléments affichables, avec leur image ou leur emplacement gris."""
-    images = _images(source, categorie, lignes)
+             compte=None, unite: str = TEMPS, images: dict[int, str] | None = None) -> list[Element]:
+    """Lignes de classement → éléments affichables, avec leur image ou leur emplacement gris.
+    `images` : déjà lues (pages détail : une seule demande par table pour toute la page)."""
+    if images is None:
+        images = _images(source, categorie, lignes)
     resultat = []
     for numero, ligne in enumerate(lignes, start=1):
         ident = _identifiant(ligne)
@@ -352,6 +356,185 @@ def lire_recap_top(source: SourceStats, utilisateur_id: str, cle: str, categorie
                    elements(source, categorie, bloc[SINGULIERS[categorie]]))
 
 
+# --- Pages détail artiste, album, son (lot 5c) -------------------------------------------
+
+TAILLE_DETAIL = 5         # Top titres, Top albums : 5 lignes, puis « Tout voir »
+TAILLE_DISCOGRAPHIE = 10  # albums de l'historique, du plus récent au plus ancien
+TABLES = {"artiste": "artistes", "album": "albums", "son": "sons"}
+LIBELLES_RANG = {"artiste": ("de tes artistes", "des artistes de"), "album": ("de tes albums", "des albums de"),
+                 "son": ("de tes sons", "des sons de")}
+PAS_DE_RECOS = "Pas encore assez d'écoutes pour te proposer quelque chose."
+RECOS_VIDES = "Rien ne ressort vraiment à la même période."
+
+
+@dataclass
+class Segment:
+    texte: str
+    fort: bool = False        # « #1 » : en Anton rose
+    lien: str | None = None   # nom cliquable (artiste, album)
+
+
+@dataclass
+class Recos:
+    titre: str                # « Artistes », « Sons », « Albums »
+    forme: str
+    elements: list[Element]
+
+
+@dataclass
+class PageDetail:
+    type: str                 # « artiste », « album » ou « son »
+    nom: str
+    image: Element
+    forme: str
+    sous_titre: list[Segment] = field(default_factory=list)   # artiste, album, année, durée
+    rang: list[Segment] = field(default_factory=list)          # « #1 de tes artistes – 420 h »
+    cartes: list[Chiffre] = field(default_factory=list)        # page d'un son
+    decouverte: list[Segment] = field(default_factory=list)    # « Découvert le 02/02/2018 avec Seum »
+    sons: list[Element] = field(default_factory=list)          # Top titres, ou titres de l'album
+    albums: list[Element] = field(default_factory=list)        # Top albums
+    discographie: list[Element] = field(default_factory=list)
+    plateformes: dict | None = None
+    recos: list[Recos] | None = None   # None : pas assez de jours d'écoute
+    unite: str = TEMPS
+
+
+def element_de_ligne(source: SourceStats, categorie: str, ligne: dict) -> Element:
+    """Image d'un élément du haut de page (pochette du catalogue, sinon demandée par le navigateur)."""
+    return elements(source, categorie, [dict(ligne, rang=ligne.get("rang") or 1)])[0]
+
+
+def _annee(date_sortie) -> str | None:
+    return str(date_sortie)[:4] if date_sortie else None
+
+
+def _duree_son(secondes) -> str | None:
+    """Durée d'un son : « 3:45 »."""
+    if not secondes:
+        return None
+    minutes, reste = divmod(int(secondes), 60)
+    return f"{minutes}:{reste:02d}"
+
+
+def _quantite_fiche(fiche: dict, unite: str) -> str:
+    return dessins.quantite(fiche[dessins.champ(unite)], unite)
+
+
+def lire_detail(source: SourceStats, fiche: dict, liens, unite: str = TEMPS,
+                fuseau: str = "Europe/Paris") -> PageDetail:
+    """Ce qu'affiche la page détail, à partir de sa fiche (app/stats/details.py).
+    `liens` : fonction (nom, **valeurs) → adresse, comme pour lire()."""
+    type_ = fiche["type"]
+    forme = CATEGORIES[type_][4]
+    recos = fiche.get("recos")
+    # Toutes les pochettes de la page en une demande par table (rapidité : moins d'1 s).
+    par_categorie = {"son": list(fiche.get("sons") or []) + list((recos or {}).get("sons") or []),
+                     "album": list(fiche.get("albums") or []) + list(fiche.get("discographie") or [])
+                     + list((recos or {}).get("albums") or [])}
+    par_categorie.setdefault(type_, []).append(fiche)
+    images = {c: _images(source, c, l) for c, l in par_categorie.items() if l}
+
+    def les_elements(categorie, lignes, **options):
+        return elements(source, categorie, lignes, unite=unite, images=images.get(categorie, {}), **options)
+
+    image = elements(source, type_, [dict(fiche, rang=fiche.get("rang") or 1)], images=images.get(type_, {}))[0]
+    page = PageDetail(type_, fiche["nom"], image, forme, unite=unite)
+
+    def lien(element):
+        if not element or element.get("element") is None:
+            return None
+        return liens("detail", type_=element["type"], element=element["element"])
+
+    # Rang : « #3 de tes albums – #1 des albums de Vald – 88 h »
+    tes, des = LIBELLES_RANG[type_]
+    page.rang = [Segment(f"#{fiche['rang']}", True), Segment(f" {tes}")]
+    if fiche.get("rang_artiste") and fiche.get("artistes"):
+        page.rang += [Segment(" – "), Segment(f"#{fiche['rang_artiste']}", True),
+                      Segment(f" {des} {fiche['artistes'][0]}")]
+    if type_ != "son":
+        page.rang.append(Segment(f" – {_quantite_fiche(fiche, unite)}"))
+    else:
+        page.cartes = [Chiffre(formats.duree(fiche["secondes"]), "d'écoute"),
+                       Chiffre(formats.nombre(fiche["ecoutes"]), "écoutes" if fiche["ecoutes"] > 1 else "écoute")]
+
+    # Sous le titre : artiste (et album) cliquables, année de sortie, durée du son.
+    # Dates de sortie (et durée du son) : une demande pour l'élément et ses albums.
+    ids_albums = [a["element"] for a in (fiche.get("albums") or []) + (fiche.get("discographie") or [])
+                  if a.get("element") is not None]
+    if type_ == "album" and fiche.get("element") is not None:
+        ids_albums.append(fiche["element"])
+    infos_albums = source.infos("albums", sorted(set(ids_albums)), ["date_sortie"]) if ids_albums else {}
+    if type_ == "son" and fiche.get("element") is not None:
+        info = source.infos("sons", [fiche["element"]], ["date_sortie", "duree_s"]).get(fiche["element"], {})
+    else:
+        info = infos_albums.get(fiche.get("element"), {}) if type_ == "album" else {}
+    if type_ == "album" and fiche.get("artiste"):
+        page.sous_titre.append(Segment(fiche["artiste"]["nom"], lien=lien(dict(fiche["artiste"], type="artiste"))))
+    if type_ == "son":
+        for i, artiste in enumerate(fiche.get("liste_artistes") or []):
+            if i:
+                page.sous_titre.append(Segment(", "))
+            page.sous_titre.append(Segment(artiste["nom"], lien=lien(dict(artiste, type="artiste"))))
+        if fiche.get("album"):
+            page.sous_titre += [Segment(" – "), Segment(fiche["album"]["nom"], lien=lien(dict(fiche["album"], type="album")))]
+    details_sortie = [t for t in (_annee(info.get("date_sortie")), _duree_son(info.get("duree_s"))) if t]
+    if details_sortie:
+        page.sous_titre += [Segment(" – " if page.sous_titre else ""), Segment(" – ".join(details_sortie))]
+
+    # Découverte : toujours sur tout l'historique.
+    d = fiche.get("decouverte")
+    if d:
+        from datetime import datetime
+
+        date = formats.date_courte(datetime.fromisoformat(d["date_utc"]), fuseau)
+        page.decouverte = [Segment("Découvert le "), Segment(date, True)]
+        if type_ != "son" and d.get("son"):
+            page.decouverte += [Segment(" avec "), Segment(d["son"]["nom"], lien=lien(dict(d["son"], type="son")))]
+
+    # Listes
+    if type_ == "artiste":
+        page.sons = les_elements("son", fiche.get("sons", [])[:TAILLE_DETAIL])
+        page.albums = les_elements("album", fiche.get("albums", [])[:TAILLE_DETAIL])
+        for e in page.sons + page.albums:
+            e.artiste = None   # déjà sur la page de l'artiste
+        # Discographie : albums de l'historique sans les singles (décidé le 14/12/2026).
+        albums = fiche.get("discographie", fiche.get("albums", []))
+        annees = {i: _annee(v.get("date_sortie")) for i, v in infos_albums.items()}
+        # Discographie : du plus récent au plus ancien ; année inconnue à la fin.
+        ordre = sorted(albums, key=lambda a: (annees.get(a.get("element")) is None,
+                                              -int(annees.get(a.get("element")) or 0), a["rang"]))
+        page.discographie = les_elements("album", ordre[:TAILLE_DISCOGRAPHIE],
+                                         note=lambda a: annees.get(a.get("element")) or "–")
+    elif type_ == "album":
+        page.sons = les_elements("son", fiche.get("sons", []))
+        for e in page.sons:
+            e.artiste = None   # la page est déjà celle de l'album et de son artiste
+
+    # Temps d'écoute par plateforme : seul graphique dans le temps (courbe retirée le 14/12/2026).
+    if (fiche.get("plateformes") or {}).get("series"):
+        page.plateformes = dessins.plateformes_detail(fiche["plateformes"], PLATEFORMES, unite)
+
+    # À la même période
+    if recos is not None:
+        page.recos = []
+        for categorie, titre in (("artiste", "Artistes"), ("son", "Sons"), ("album", "Albums")):
+            liste = recos.get(SINGULIERS[categorie])
+            if liste:
+                page.recos.append(Recos(titre, CATEGORIES[categorie][4], les_elements(categorie, liste)))
+    return page
+
+
+def lire_detail_top(source: SourceStats, fiche: dict, categorie: str, liens, unite: str = TEMPS) -> PageTop:
+    """« Tout voir » d'un artiste : ses 50 premiers sons ou albums (Top complet filtré sur l'artiste)."""
+    onglets = [("Sons", liens("detail_top", type_="artiste", element=fiche["element"], categorie="sons"),
+                categorie == "son"),
+               ("Albums", liens("detail_top", type_="artiste", element=fiche["element"], categorie="albums"),
+                categorie == "album")]
+    lignes = fiche.get(SINGULIERS[categorie], [])
+    return PageTop(f"Top {fiche['nom']}", onglets, CATEGORIES[categorie][4],
+                   elements(source, categorie, lignes, unite=unite))
+
+
 # --- Filtres (lot 5b) ------------------------------------------------------------
 
 class SourceFiltree:
@@ -392,6 +575,9 @@ class SourceFiltree:
     def ligne_element(self, utilisateur_id, categorie, element_id):
         return self.source.ligne_element(utilisateur_id, categorie, element_id)
 
+    def infos(self, table, ids, colonnes):
+        return self.source.infos(table, ids, colonnes)
+
 
 # --- Supabase ---------------------------------------------------------------------
 
@@ -431,3 +617,9 @@ class SourceSupabase:
                   .eq("utilisateur_id", utilisateur_id).eq("categorie", categorie).eq("element_id", element_id)
                   .order("rang").limit(1).execute().data)
         return lignes[0] if lignes else None
+
+    def infos(self, table, ids, colonnes):
+        if not ids:
+            return {}
+        lignes = (self.client.table(table).select(",".join(["id", *colonnes])).in_("id", ids).execute().data)
+        return {ligne["id"]: ligne for ligne in lignes}
