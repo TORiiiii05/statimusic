@@ -180,6 +180,9 @@ def traiter_file(magasin: MagasinFile, chercheur: ChercheurSons, arreter=lambda:
                 except MusicBrainzIndisponible:
                     journal.warning("MusicBrainz indisponible : la file reprendra plus tard")
                     return False
+                except Exception as erreur:  # noqa: BLE001 – ne doit pas bloquer la file sur ce paquet
+                    # Rien de préchargé : chaque son fait sa propre recherche (avec ses 3 essais).
+                    journal.warning("recherche groupée des ISRC en échec (%s)", type(erreur).__name__)
             list(groupe.map(un_son, lignes))
             if etat["indisponible"]:
                 journal.warning("MusicBrainz indisponible : la file reprendra plus tard")

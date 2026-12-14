@@ -255,7 +255,8 @@ def calculer(historique: pd.DataFrame, filtres: Filtres, fuseau: str, jour: date
     }
 
 
-def calculer_recap(historique: pd.DataFrame, filtres: Filtres, cle: str, fuseau: str, exceptions=None) -> dict:
+def calculer_recap(historique: pd.DataFrame, filtres: Filtres, cle: str, fuseau: str, exceptions=None,
+                   jour: date | None = None) -> dict:
     """Récap d'une année ou d'un mois selon les plateformes et l'unité choisies (lot 5d).
     {"recap": None} : rien d'écouté sur ces plateformes à cette période (état vide)."""
     if historique.empty:
@@ -263,7 +264,7 @@ def calculer_recap(historique: pd.DataFrame, filtres: Filtres, cle: str, fuseau:
     tout = vue_defaut.preparer(historique, fuseau, exceptions)
     del historique
     choix = filtres.pour_recap()
-    df = graphiques.periode_du_recap(filtrer(tout, choix, fuseau, date.today()), cle)
+    df = graphiques.periode_du_recap(filtrer(tout, choix, fuseau, jour or date.today()), cle)
     del tout
     if df.empty:
         return {"recap": None}
@@ -382,7 +383,7 @@ def calculer_et_ranger_recap(utilisateur_id: str, fuseau: str, filtres: Filtres,
                              stockage, magasin, cache: CacheFiltres) -> bool:
     """Récap filtré à la demande, rangé dans le cache des récaps (même circuit que les filtres)."""
     def calcul(charger, exceptions):
-        contenu = calculer_recap(charger(), filtres, periode, fuseau, exceptions)
+        contenu = calculer_recap(charger(), filtres, periode, fuseau, exceptions, jour)
         completer_identifiants_recap(contenu, magasin)
         return contenu
 

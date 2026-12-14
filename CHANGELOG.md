@@ -12,6 +12,7 @@
 - Images : sons, albums et artistes cherchés en même temps ; artiste retrouvé par l'identifiant Spotify d'un de ses sons (appel groupé) ; images des podiums demandées d'abord ; cache Spotify du top 50 rempli juste après l'import. Top 50 affiché en 0,6 s après un import (`scripts/mesurer_images.py`).
 - Sons seulement YouTube : 1 sur les 500 plus écoutés, point clos. Images YouTube : écartées, revues avant l'étape 12.
 - Lenteur corrigée : pour séparer les artistes, seuls les noms protégés qui contiennent une virgule sont encore comparés au champ artiste. Filtres et récap filtré mesurés (`scripts/mesurer_filtres.py`) : voir architecture_v2.md, « Lot 5d ».
+- Corrections après relecture : fins de ligne de `app/imports/ouvrier.py` ; une erreur inattendue de la recherche groupée ne bloque plus la file (chaque son cherché seul) ; pas de calcul de récap filtré pour une période sans écoute (404, ou état vide tout de suite si la liste des récaps du filtre est connue) ; sons trouvés avec et sans regroupement reportés dans architecture_v2.md ; texte de l'état vide d'un récap ajouté à wireframes_v2.md.
 
 ## Lot 5c – Stats complètes : recherche et pages détail (14/12/2026)
 

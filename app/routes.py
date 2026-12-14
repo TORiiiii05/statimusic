@@ -278,6 +278,11 @@ def cache_recaps() -> filtres.CacheFiltres:
     return cache
 
 
+def _periodes(liste: dict | None) -> set[str]:
+    """Années et mois d'une liste de récaps (bloc « recaps »)."""
+    return set((liste or {}).get("annees", [])) | set((liste or {}).get("mois", []))
+
+
 def vue_recap(periode: str, relancer: bool = False):
     """(source, bloc, filtres, attente) d'un récap.
 
@@ -292,8 +297,16 @@ def vue_recap(periode: str, relancer: bool = False):
         if bloc is None:
             abort(404)
         return source, bloc, choix, None
+    # Relecture du lot 5d : pas de calcul (3 s, mémoire) pour une période sans écoute.
+    # Aucune écoute, toutes plateformes confondues : 404 comme sans filtre.
+    if periode not in _periodes(source.blocs(uid(), ["recaps"]).get("recaps")):
+        abort(404)
     fuseau = g.utilisateur["fuseau"]
     jour = filtres.aujourdhui(fuseau)
+    # Liste des récaps du filtre déjà calculée, sans cette période : état vide tout de suite.
+    contenu_filtre = cache_filtres().lire(uid(), filtres_choisis(source).cle(jour))
+    if contenu_filtre and contenu_filtre.get("recaps") and periode not in _periodes(contenu_filtre["recaps"]):
+        return source, None, choix, None
     cle = filtres.cle_recap(periode, choix, jour)
     cache = cache_recaps()
     contenu = cache.lire(uid(), cle)

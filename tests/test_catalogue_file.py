@@ -253,6 +253,20 @@ def test_isrc_du_paquet_cherches_ensemble_avant_les_sons():
     assert chercheur.groupes == [["FRAB12100001"]]   # Marée n'a pas d'ISRC
 
 
+def test_recherche_groupee_en_echec_chaque_son_cherche_seul():
+    """Relecture du lot 5d : une erreur inattendue de la recherche groupée ne bloque pas la file."""
+    m, _ = catalogue_simule()
+
+    class GroupeEnPanne(ChercheurSimule):
+        def prechercher_isrcs(self, isrcs):
+            raise ValueError("réponse inattendue")
+
+    chercheur = GroupeEnPanne({"Néons": trouvaille()})
+    assert file.traiter_file(m, chercheur) is False   # file vidée, pas arrêtée
+    assert sorted(s.titre for s in chercheur.cherches) == ["Marée", "Néons"]
+    assert {l["statut"] for l in m.file.values()} == {"trouve", "introuvable"}
+
+
 def test_fiche_d_artiste_deja_au_catalogue_pas_redemandee():
     """Lot 5d : « Kalo » a déjà la fiche MusicBrainz mb-lune (autre écriture du même artiste) ;
     après un redémarrage du serveur, rien n'est redemandé à MusicBrainz pour Lune Rousse."""

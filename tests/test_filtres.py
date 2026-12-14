@@ -398,6 +398,19 @@ def test_pages_de_recap_selon_les_filtres(deux_plateformes):
         texte = texte_de(client.get("/stats").get_data(as_text=True))
         assert "Plateformes : Spotify" in texte and 'href="/stats/recap/2025-10"' not in \
             client.get("/stats").get_data(as_text=True)
+
+        # Relecture du lot 5d : pas de calcul pour une période sans écoute.
+        rangements = cache.rangements
+        assert client.get("/stats/recap/1999").status_code == 404           # aucune écoute du tout
+        # Octobre 2025 : écouté seulement sur Deezer ; son récap Spotify (vide) est retiré du cache,
+        # la liste des récaps du filtre suffit à afficher l'état vide sans recalculer.
+        cle_octobre = filtres.cle_recap("2025-10", Filtres(plateformes=("spotify",)), TOUT)
+        assert cache.lire(UTILISATEUR, cle_octobre) == {"recap": None}
+        cache.effacer(UTILISATEUR, cle_octobre)
+        html = client.get("/stats/recap/2025-10").get_data(as_text=True)
+        assert "Rien d'écouté sur ces plateformes" in texte_de(html) and "On recompte" not in html
+        filtres.CALCULS.attendre()
+        assert cache.rangements == rangements   # rien calculé
     finally:
         site.base.utilisateurs[UTILISATEUR]["filtres"] = None
 

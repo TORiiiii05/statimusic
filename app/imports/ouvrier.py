@@ -83,8 +83,8 @@ def _boucle() -> None:
             journal.error("ouvrier des imports : %s", type(erreur).__name__)
         if not encore:
             _reveil.wait(ATTENTE)
-
-
+
+
 def _preparer_images(recherche, source, spotify, a_preparer) -> None:
     """Images du top 50 des stats tout juste calculées (lot 5d). Une panne n'arrête rien :
     elles seront cherchées au premier affichage, comme avant."""

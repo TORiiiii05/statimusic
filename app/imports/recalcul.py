@@ -20,7 +20,7 @@ from typing import Protocol
 
 from app.historique import catalogue, regles
 from app.imports import traitement
-from app.imports.traitement import ESPACE_HISTORIQUES, chemin_historique, garder_ecoutes  # noqa: F401
+from app.imports.traitement import ESPACE_HISTORIQUES, chemin_historique, garder_ecoutes
 
 journal = logging.getLogger(__name__)
 

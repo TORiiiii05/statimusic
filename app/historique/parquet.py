@@ -29,8 +29,8 @@ SCHEMA = pa.schema([
     ("album", pa.string()),
     ("isrc", pa.string()),
     ("secondes", pa.int32()),
-    ("valide", pa.bool_()),        # 30 s ou plus
-    ("skip", pa.bool_()),          # moins de 30 s
+    ("valide", pa.bool_()),        # à l'import : 10 s ou plus (les stats la recalculent, sons courts compris)
+    ("skip", pa.bool_()),          # à l'import : moins de 10 s
     ("mix", pa.bool_()),           # vidéo YouTube de plus de 10 min (jamais pour Deezer)
     ("import_id", pa.string()),
     ("autres_imports", pa.string()),   # « id1,id2 », vide s'il n'y en a pas
