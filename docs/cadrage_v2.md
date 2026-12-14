@@ -96,13 +96,14 @@ Vlogs, tutos et autres vidéos non musicales sont ignorés. Détection par couch
 1. Écoute venant de YouTube Music → musique (podcasts exclus).
 2. Chaîne « Artiste - Topic » → musique.
 3. Vidéo retrouvée dans un catalogue (recherche titre + artiste dans le catalogue commun, MusicBrainz) → musique, avec l'identifiant du son.
-4. Sinon, combinaison d'indices : catégorie « Musique » ou thème musical (`topicDetails`), titre au format « Artiste - Titre (Official Video / Audio / Lyrics) », durée plausible → musique probable.
+4. Sinon, combinaison d'indices : catégorie « Musique » ou thème musical (`topicDetails`), titre au format « Artiste - Titre (Official Video / Audio / Lyrics) », durée plausible → musique probable. Décidé le 14/12/2026 : une vidéo reconnue seulement par ces indices doit avoir été vue au moins 2 fois dans l'import (vue une seule fois : presque toujours une interview ou un sketch, environ 1 % du temps sur l'historique de Jules).
 5. Sinon → ignorée.
 
 Validation au lot 4b : Jules étiquette à la main un échantillon de 200 vidéos de son export Takeout ; mesure des sons ratés et des vidéos non musicales retenues ; réglage des couches 4 et 5.
 
 ### Regroupement et rattachement
 
+- **Artistes d'une vidéo YouTube** (décidé le 14/12/2026) : dans un titre « A x B - Titre », « x » entouré d'espaces sépare deux artistes.
 - **Versions** : single, album, remaster d'un même morceau regroupés en une seule chanson (titre nettoyé + artiste principal). Live, remix et versions accélérées restent séparés.
 - **Featurings** : l'écoute compte en entier pour chaque artiste crédité.
 - **Doublons** : dédoublonnage automatique sur plateforme + horodatage + titre lors d'un nouvel import (pour YouTube et YouTube Music, l'identifiant de la vidéo remplace le titre, décidé le 11/12/2026). L'utilisateur en est prévenu au moment d'ajouter un export (une période déjà importée ne compte pas deux fois). Des plateformes utilisées pendant la même période ne se gênent pas : chaque écoute garde sa plateforme.
@@ -145,7 +146,7 @@ Développées par lots, dans cet ordre.
 
 ### Lot 2 — Vue d'ensemble (Stats générales, une seule page avec raccourcis)
 
-- Recherche dans le header ; filtres dans Paramètres (période avec préréglages et dates libres, minutes (défaut) ↔ écoutes, plateformes).
+- Recherche dans le header (règles décidées le 14/12/2026) : dans tout l'historique, quelle que soit la période ; texte au début d'un mot du nom, accents, majuscules et ponctuation ignorés ; un son est aussi trouvé par ses artistes (featurings compris) ; une liste mélangée de 8 résultats au plus, moins s'il y en a moins, « Rien dans ton historique pour ça. » s'il n'y a rien ; ordre : nom qui commence par le texte, puis autre mot du nom, puis son trouvé par son artiste, à égalité le plus écouté ; jamais ce qui n'a été entendu que sur YouTube classique (noms tirés de titres de vidéos), sauf pour un compte qui n'a importé que YouTube ; filtres dans Paramètres (période avec préréglages et dates libres, minutes (défaut) ↔ écoutes, plateformes).
 - Tops artistes, sons, albums (podium à 3), et pages « top complet ».
 - Temps d'écoute total ; minutes moyennes par jour ; nombre d'artistes différents.
 - Écoute au fil des années et des mois (même visualisation, bascule), avec accès au récap de chaque année ou mois.
@@ -161,13 +162,18 @@ Développées par lots, dans cet ordre.
 
 **Artiste** : photo ; classement parmi ses artistes ; temps d'écoute ; top titres et top albums (bascule) ; date de découverte et premier son écouté ; courbe du temps d'écoute ; albums de l'artiste présents dans l'historique (année de sortie, temps d'écoute). Reportés en V3 (décidé le 07/12/2026) : bandeau nombre d'albums et de sons sortis, part de la discographie écoutée et discographie complète, car aucune source ne donne un nombre d'albums fiable sans un tri à tester. Retirés : part des écoutes totales. Reporté en V3 : frise des écoutes (album le plus écouté par période).
 
-**Album** : durée ; date de sortie ; date de découverte ; temps d'écoute ; écoutes dans le temps ; titres triés par écoute ou dans l'ordre de l'album ; classement parmi tous ses albums ; classement parmi les albums de l'artiste. Plan B si les appels API sont trop lents : retirer l'ordre de l'album et la durée de l'album.
+**Album** : durée ; date de sortie ; date de découverte ; temps d'écoute ; écoutes dans le temps ; titres triés par écoute ou dans l'ordre de l'album ; classement parmi tous ses albums ; classement parmi les albums de l'artiste. Plan B si les appels API sont trop lents : retirer l'ordre de l'album et la durée de l'album. Décidé le 13/12/2026 : plan B appliqué (seulement « Tes plus écoutés », pas de durée de l'album).
 
 **Son** : pochette ; durée ; date de sortie ; album ; artistes ; date de découverte ; temps d'écoute ; nombre d'écoutes ; courbe dans le temps ; classement parmi tous ses sons ; classement parmi les sons de l'artiste.
 
 **Recommandations sur chaque page « À la même période »** (décidé le 26/11/2026) : uniquement dans l'historique de l'utilisateur, pour naviguer dans le site. Ce que l'utilisateur écoutait pendant les mêmes périodes que l'élément affiché (avant comme après, pas seulement dans la même session). Artiste et son : artistes + sons ; album : artistes + sons + albums. Précalculées à l'import pour les éléments les plus écoutés, à la demande pour les autres (voir `architecture_v2.md`). Calcul à définir au lot 5 ; piste : comparer l'écoute mois par mois et corriger par la popularité, pour que les artistes les plus écoutés n'apparaissent pas partout. L'ancienne règle (enchaînements dans une session, lift) est remplacée.
+Calcul décidé le 13/12/2026 (lot 5c) : on prend les jours où l'élément a été écouté ; pour chaque candidat, p = sa part de l'écoute ces jours-là, q = sa part habituelle ; score p × log(p/q), gardé seulement si p > q et au moins 2 jours en commun. L'écoute de l'élément lui-même est retirée des deux parts. Exclus : l'élément, ses artistes, leurs sons et albums (pas les sons de l'artiste sur sa propre page) ; les mix. 10 artistes et 10 sons (et 10 albums sur une page album). Les recommandations suivent la période choisie ; trop peu de jours : « Pas encore assez d'écoutes pour te proposer quelque chose. »
 
-**Courbes** : de la première écoute à la fin de l'historique ; avec une période plus courte, la courbe zoome sur la période, en jours (un mois ou moins), en semaines (jusqu'à un an), en mois au-delà.
+**Discographie** (page artiste, décidé le 14/12/2026) : sans les singles (« single » dans le titre, ou un seul son écouté, du même titre que l'album).
+
+**Seuil des pages détail précalculées** (décidé le 13/12/2026, mesuré le 14/12/2026) : les 200 premiers artistes, albums et sons de la vue par défaut, précalculés à l'import ; les autres et toute vue filtrée, à la demande (quelques secondes).
+
+**Courbes** (retirées le 14/12/2026 : elles répétaient le graphique « Temps d'écoute par plateforme » avec moins d'information ; ce graphique passe au même pas, jours, semaines ou mois, et s'affiche même avec une seule plateforme) : de la première écoute à la fin de l'historique ; avec une période plus courte, la courbe zoome sur la période, en jours (un mois ou moins), en semaines (jusqu'à un an), en mois au-delà.
 
 ### Lot 4 — Social
 

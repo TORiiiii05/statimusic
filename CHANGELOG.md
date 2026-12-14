@@ -1,6 +1,6 @@
 # Journal des changements
 
-## Lot 5c – Stats complètes : recherche et pages détail (en cours)
+## Lot 5c – Stats complètes : recherche et pages détail (14/12/2026)
 
 - Étape 1 : calcul des pages détail artiste, album et son (`app/stats/details.py`). Rang (et rang parmi les sons ou albums de l'artiste), temps et écoutes, découverte sur tout l'historique, top titres et albums, titres d'un album, courbe au fil du temps (jours, semaines ou mois), temps d'écoute par plateforme, recommandations « À la même période ». Les recommandations portent sur le même jour et suivent la période choisie (décidé le 13/12/2026). Elles excluent l'élément, ses artistes et leurs sons et albums. Il faut au moins 2 jours en commun.
 - Tests : `tests/test_details.py`, valeurs attendues dans `tests/donnees/deezer_test_attendu.md` (section « Lot 5c »).
