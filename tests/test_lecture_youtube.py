@@ -87,6 +87,10 @@ def test_infos_de_l_api():
     ("Nova Rive - Lumières (Remix) | Official Music Video", "Nova Rive", ("Nova Rive", "Lumières (Remix)")),
     ("Lumières (Sped Up)", "NovaRiveVEVO", ("NovaRive", "Lumières (Sped Up)")),
     ("Ma semaine à Lyon | VLOG", "Julie Voyage", ("Julie Voyage", "Ma semaine à Lyon")),
+    # « x » entre deux artistes (14/12/2026) ; pas dans le titre, ni sans espaces.
+    ("Kalo x Mira Sol - Escale", "Kalo", ("Kalo, Mira Sol", "Escale")),
+    ("KALO X MIRA SOL - Escale x Braises", "Kalo", ("KALO, MIRA SOL", "Escale x Braises")),
+    ("Malcolm X - Discours", "Archives", ("Malcolm X", "Discours")),
 ])
 def test_artiste_et_titre_d_une_video(titre, chaine, attendu):
     assert youtube.artiste_et_titre(titre, chaine) == attendu
@@ -236,28 +240,29 @@ def test_youtube_seul_avancement(seul):
     imp = site.base.imports[import_id]
     assert imp["plateforme"] == "youtube"
     av = imp["avancement"]
-    assert (av["lues"], av["doublons"], av["gardees"], av["valides"], av["skips"]) == (19, 1, 11, 9, 2)
+    assert (av["lues"], av["doublons"], av["gardees"], av["valides"], av["skips"]) == (19, 1, 10, 8, 2)
     yt = av["youtube"]
     assert (yt["entrees"], yt["videos"], yt["musique"], yt["ignorees"], yt["mix"], yt["sans_duree"]) == (
-        19, 16, 12, 4, 1, 1)
-    assert yt["couches"] == {"youtube_music": 2, "topic": 2, "catalogue": 0, "indices": 8}
+        19, 16, 11, 5, 1, 1)
+    # n°5 « Lumières » : indices seuls et vue une seule fois, donc ignorée (14/12/2026).
+    assert yt["couches"] == {"youtube_music": 3, "topic": 2, "catalogue": 0, "indices": 6}
     assert (imp["premiere_ecoute"], imp["derniere_ecoute"]) == ("2025-04-12T18:00:00+00:00", "2025-11-02T08:04:00+00:00")
 
 
 def test_youtube_seul_resume(seul):
     site, _ = seul
     resume = site.base.resumes[UTILISATEUR]
-    assert (resume["secondes"], resume["jours"], resume["nb_ecoutes"]) == (4510, 205, 9)
-    assert (resume["nb_sons"], resume["nb_artistes"]) == (6, 5)
+    assert (resume["secondes"], resume["jours"], resume["nb_ecoutes"]) == (4310, 205, 8)
+    assert (resume["nb_sons"], resume["nb_artistes"]) == (5, 4)
 
 
 def test_youtube_seul_classements(seul):
     site, _ = seul
     assert classement(site, "son", True) == [
         ("Néons", 680, 3), ("Feu de camp", 255, 1), ("Escale", 240, 1), ("Brume", 225, 1),
-        ("Marée", 210, 1), ("Lumières", 200, 1)]
+        ("Marée", 210, 1)]
     assert classement(site, "artiste") == [
-        ("Lune Rousse", 890), ("Kalo", 495), ("Mira Sol", 255), ("Orage Doux", 225), ("Nova Rive", 200)]
+        ("Lune Rousse", 890), ("Kalo", 495), ("Mira Sol", 255), ("Orage Doux", 225)]
     assert classement(site, "album") == []
 
 
@@ -277,14 +282,15 @@ def test_le_mix_compte_dans_le_temps_mais_dans_aucun_top(seul):
 def test_historique_youtube(seul):
     site, _ = seul
     h = site.historique().sort_values("date_utc").reset_index(drop=True)
-    assert len(h) == 11
+    assert len(h) == 10
     assert set(h["plateforme"]) == {"youtube", "youtube_music"}
     assert (h["album"] == "").all() and h["isrc"].isna().all()
     maree = h[h["titre"] == "Marée"].iloc[0]
     assert (maree["date_utc"], maree["plateforme"], maree["secondes"], maree["id_plateforme"]) == (
         pd.Timestamp("2025-07-14 21:00:00", tz="UTC"), "youtube_music", 210, "maree000001")
     # Rien de ce qui n'est pas de la musique n'est enregistré.
-    assert not set(h["id_plateforme"]) & {"vlog0000001", "tuto0000001", "podcast0001", "pub00000001", "supprime001"}
+    assert not set(h["id_plateforme"]) & {"vlog0000001", "tuto0000001", "podcast0001", "pub00000001", "supprime001",
+                                           "nova0000001"}   # Lumières : indices seuls, vue une fois
 
 
 def test_identifiant_de_la_video_rattache_au_son(seul):
@@ -301,7 +307,7 @@ def test_le_json_apres_le_html_n_ajoute_rien(seul):
     assert site.tourner()
     av = site.base.imports[second]["avancement"]
     assert site.base.imports[second]["plateforme"] == "youtube"
-    assert (av["lues"], av["gardees"], av["doublons"]) == (19, 0, 12)
+    assert (av["lues"], av["gardees"], av["doublons"]) == (19, 0, 11)
     assert (site.base.resumes[UTILISATEUR], classement(site, "son", True), len(site.historique())) == avant
 
 
@@ -331,9 +337,9 @@ def test_quota_epuise_l_import_continue_sans_l_api():
     yt = site.base.imports[import_id]["avancement"]["youtube"]
     assert yt["quota_epuise"] is True
     # Sans infos : seulement YouTube Music et les chaînes Topic, durées plafonnées à 4 min.
-    assert yt["couches"] == {"youtube_music": 3, "topic": 2, "catalogue": 0, "indices": 0}
-    assert yt["sans_duree"] == 5
-    assert site.base.resumes[UTILISATEUR]["secondes"] == 20 + 215 + 210 + 240 + 240
+    assert yt["couches"] == {"youtube_music": 4, "topic": 2, "catalogue": 0, "indices": 0}
+    assert yt["sans_duree"] == 6
+    assert site.base.resumes[UTILISATEUR]["secondes"] == 20 + 215 + 240 + 210 + 240 + 240   # n°7 : 240 s
 
 
 def test_sans_cle_api_aucune_demande():

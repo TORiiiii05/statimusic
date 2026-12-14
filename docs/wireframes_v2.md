@@ -138,6 +138,6 @@ Aucune : les wireframes sont terminés (02/12/2026). Les autres pages sur ordina
 
 ## Points ouverts
 
-- **Recommandations** : calcul « à la même période » à définir à l'étape 9.
+- **Recommandations** : calcul « à la même période » défini au lot 5c (13/12/2026), voir `cadrage_v2.md`.
 - **Accueil public** : textes provisoires (promesse fusionnée à l'étape 7).
 - **Importer** : logos des plateformes, règles d'usage des marques à vérifier (étape 7).

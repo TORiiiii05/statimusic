@@ -469,6 +469,77 @@ a:hover .graphique__axe { fill: var(--rose); }
   .attente__logo { animation: none; }
 }
 
+/* Éléments cliquables vers une page détail (design_v2.md, décidé le 05/12/2026) : rien au repos,
+   au survol le nom passe en rose et l'image s'éclaircit légèrement. */
+.cliquable { color: inherit; text-decoration: none; }
+.cliquable img, .cliquable .vignette, .cliquable .marche__image { transition: filter .15s; }
+.cliquable :is(.marche__nom, .liste__nom, .grille-skips__nom, .grille-recos__nom) { transition: color .15s; }
+.cliquable:hover :is(.marche__nom, .liste__nom, .grille-skips__nom, .grille-recos__nom) { color: var(--rose); }
+.cliquable:hover :is(img, .vignette, .marche__image) { filter: brightness(1.15); }
+.cliquable:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
+.marche__lien { display: flex; flex-direction: column; align-items: center; max-width: 100%; min-width: 0; }
+.liste__element { list-style: none; }
+a.liste__ligne { color: inherit; }
+.grille-skips > li, .grille-recos > li { min-width: 0; }
+.lien-detail { color: inherit; text-decoration: none; font-weight: 600; transition: color .15s; }
+.lien-detail:hover { color: var(--rose); }
+
+/* Pages détail artiste, album, son (design_v2.md, « Pages détail ») */
+.detail-barre { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); margin: 0 0 var(--e-4); }
+.detail-barre__retour { display: flex; align-items: center; min-width: 44px; min-height: 44px; color: inherit; }
+.detail-barre__retour:hover { color: var(--rose); }
+.pastille-periode {
+  display: flex;
+  align-items: center;
+  gap: var(--e-1);
+  min-height: 36px;
+  padding: 0 var(--e-3);
+  border: var(--bordure);
+  font-size: var(--t-petit);
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+.pastille-periode:hover { color: var(--rose); border-color: var(--rose); }
+.pastille-periode__chevron { width: 14px; height: 14px; transform: rotate(90deg); }
+
+.detail-haut { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--e-3); }
+.detail-haut__image { display: block; width: 220px; height: 220px; object-fit: cover; }
+.detail-haut__image--ronde { border-radius: 50%; }
+.detail-haut__image--vide { background: var(--texte-doux); opacity: .25; }
+.detail-haut__image--apparition { animation: apparition .4s ease-out; }
+.detail-haut__nom { margin: 0; font-size: 44px; line-height: 1.05; overflow-wrap: anywhere; }
+.detail-haut__sous-titre { margin: var(--e-2) 0 0; }
+.detail-haut__rang { margin: var(--e-2) 0 0; color: var(--texte-doux); }
+.detail-haut__rang--centre { text-align: center; }
+.detail-haut__fort { font-family: var(--police-titre); font-weight: 400; color: var(--rose); font-size: var(--t-rang); }
+
+/* Page d'un son : deux cartes encadrées, chiffre en Anton 34 px au-dessus du libellé (Jules, 14/12/2026) */
+.cartes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-3); margin: var(--e-5) 0 0; }
+.cartes__carte { display: flex; flex-direction: column-reverse; align-items: center; padding: var(--e-3); border: var(--bordure); }
+.cartes__chiffre { margin: 0; font-family: var(--police-titre); font-size: 34px; line-height: 1.1; }
+.cartes__legende { font-size: var(--t-petit); color: var(--texte-doux); }
+
+.onglets-bascule--titre .onglets-bascule__bouton { font-family: var(--police-titre); font-weight: 400; font-size: var(--t-section); height: auto; padding-bottom: 4px; }
+.decouverte__phrase { margin: var(--e-5) 0 0; font-size: var(--t-intro); }
+.decouverte__phrase .detail-haut__fort { font-family: var(--police-texte); font-weight: 800; color: var(--texte); font-size: inherit; }
+.sous-titre-section { margin: var(--e-4) 0 var(--e-2); font-family: var(--police-texte); font-size: var(--t-petit); font-weight: 600; color: var(--texte-doux); }
+
+/* « À la même période » : rangées de 5, photos et pochettes à la même taille */
+.grille-recos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--e-3) var(--e-2); margin: 0; padding: 0; list-style: none; }
+.grille-recos__element { display: flex; flex-direction: column; align-items: center; gap: var(--e-1); min-width: 0; text-align: center; }
+.grille-recos .vignette { width: 100%; max-width: 64px; aspect-ratio: 1; height: auto; }
+.grille-recos__nom {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 /* Ordinateur : grille de 1 120 px ; chiffres sur une ligne, trois podiums côte à côte,
    graphiques deux par deux, skips et mix sur une ligne, récap en pleine largeur.
    Pas de rangée de raccourcis. */
@@ -486,10 +557,24 @@ a:hover .graphique__axe { fill: var(--rose); }
     align-items: start;
   }
   .stats__ligne--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Pages détail : haut en ligne (photo de 260 px à gauche, nom en Anton 96 px), puis deux colonnes */
+  .detail-haut { flex-direction: row; text-align: left; gap: var(--e-5); }
+  .detail-haut__image { width: 260px; height: 260px; flex: none; }
+  .detail-haut__nom { font-size: 96px; }
+  .detail-haut__rang--centre { text-align: left; }
+  .cartes { max-width: 560px; }
+  .detail {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 48px;
+    align-items: start;
+  }
   .recap-haut { margin: 0; padding: var(--e-5); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .marche__image--apparition, .vignette--apparition { animation: none; }
+  .marche__image--apparition, .vignette--apparition, .detail-haut__image--apparition { animation: none; }
+  .cliquable img, .cliquable .vignette, .cliquable .marche__image, .lien-detail { transition: none; }
+  .cliquable :is(.marche__nom, .liste__nom, .grille-skips__nom, .grille-recos__nom) { transition: none; }
   .raccourcis { transition: none; }
 }

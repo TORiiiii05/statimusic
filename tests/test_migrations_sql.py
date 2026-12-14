@@ -25,7 +25,9 @@ def test_il_y_a_des_migrations():
 def test_fonctions_de_la_base_jamais_ouvertes_au_navigateur():
     sql = tout_le_sql()
     for fonction in re.findall(r"create (?:or replace )?function ([\w.]+)", sql):
-        assert f"revoke all on function {fonction}() from public, anon, authenticated" in sql, fonction
+        # Avec ou sans paramètres : « f() » ou « f(uuid, text, integer) ».
+        assert re.search(rf"revoke all on function {re.escape(fonction)}\([\w ,]*\) from public, anon, authenticated",
+                         sql), fonction
 
 
 def test_chaque_table_a_la_rls(sql):

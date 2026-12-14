@@ -44,9 +44,27 @@
           boutons.forEach((b) => {
             const choisi = b === bouton;
             b.setAttribute("aria-selected", String(choisi));
-            document.getElementById(b.getAttribute("aria-controls")).hidden = !choisi;
+            // Un onglet peut montrer plusieurs blocs (liste et son « Tout voir », pages détail).
+            b.getAttribute("aria-controls").split(/\s+/).forEach((id) => {
+              document.getElementById(id).hidden = !choisi;
+            });
           });
         });
+      });
+    });
+  }
+
+  // ---------- Flèche retour des pages détail : la page d'avant, si elle est du site ----------
+
+  function retour() {
+    document.querySelectorAll("[data-retour]").forEach((lien) => {
+      lien.addEventListener("click", (evenement) => {
+        let memeSite = false;
+        try { memeSite = new URL(document.referrer).origin === window.location.origin; } catch (e) { /* aucune */ }
+        if (memeSite && window.history.length > 1) {
+          evenement.preventDefault();
+          window.history.back();
+        }
       });
     });
   }
@@ -366,6 +384,7 @@
   function demarrer() {
     raccourcis();
     bascules();
+    retour();
     document.querySelectorAll("[data-course]").forEach(course);
     document.querySelectorAll("[data-horloge]").forEach(horloge);
     voirPlus();

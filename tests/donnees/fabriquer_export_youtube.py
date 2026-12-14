@@ -69,7 +69,7 @@ ENTREES = [
     (4, "2025-04-12 18:07:20", YT, PUB),
     (5, "2025-04-12 18:07:50", YT, "nova0000001"),
     (6, "2025-04-12 18:30:00", YT, "vlog0000001"),
-    (7, "2025-04-12 18:45:00", YT, "lofi0000001"),   # mix, coupé au bout de 45 min
+    (7, "2025-04-12 18:45:00", YTM, "lofi0000001"),  # mix (YouTube Music), coupé au bout de 45 min
     (8, "2025-04-12 19:30:00", YT, "tuto0000001"),
     (9, "2025-07-14 21:00:00", YTM, "maree000001"),  # heure d'été : 22:00 CET dans le .html
     (10, "2025-07-14 21:03:30", YTM, "escale00001"),  # durée inconnue : plafond de 4 min

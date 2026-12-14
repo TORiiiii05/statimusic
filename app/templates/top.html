@@ -14,13 +14,13 @@
 {% endblock %}
 
 {% block contenu %}
-  <a class="barre-retour" href="{{ retour }}">{{ icone('retour') }}<span>{{ 'Récap' if recap else 'Stats' }}</span></a>
+  <a class="barre-retour" href="{{ retour }}">{{ icone('retour') }}<span>{{ retour_texte or ('Récap' if recap else 'Stats') }}</span></a>
   <h1 class="titre-page">{{ page.titre }}</h1>
   {# Un récap ne suit jamais les filtres : pas de rappel des filtres #}
   {% if not recap %}{{ rappel_filtres(rappel) }}{% endif %}
 
   {% if attente %}
-    {{ attente_filtre(attente) }}
+    {{ attente_filtre(attente, etat) }}
   {% elif vide %}
     {{ vide_filtre() }}
   {% else %}

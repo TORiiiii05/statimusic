@@ -417,6 +417,9 @@ _BRUIT_ENTRE_PARENTHESES = re.compile(r"\s*[\(\[]\s*(?:" + _BRUIT + r")\s*[\)\]]
 _BARRE = re.compile(r"\s+[|｜].*$")
 _TIRET = re.compile(r"\s+[-–—]\s+")
 _FEAT_ARTISTE = re.compile(r"\s+(?:feat\.?|ft\.?|featuring)\s+", re.IGNORECASE)
+# « Vald x Porco Rosso - Aulnay sous bois » : collaboration, courante dans les titres de vidéos
+# (décidé le 14/12/2026). Seulement un « x » entouré d'espaces, dans un titre découpé au tiret.
+_X_ARTISTES = re.compile(r"\s+[xX×]\s+")
 
 
 def est_topic(chaine: str) -> bool:
@@ -439,7 +442,7 @@ def artiste_et_titre(titre_video: str, chaine: str) -> tuple[str, str]:
     """(champ artiste, titre) d'un son écouté sur YouTube.
 
     - chaîne « Artiste - Topic » (fiches automatiques de YouTube) : la chaîne est l'artiste ;
-    - titre « Artiste - Titre (Official Video) » : découpé au premier tiret ;
+    - titre « Artiste - Titre (Official Video) » : découpé au premier tiret ; « A x B » : deux artistes ;
     - sinon : le titre de la vidéo et le nom de la chaîne (règle « sons non reconnus »).
     Les « feat. » de l'artiste ou du titre s'ajoutent au champ artiste, séparés aux virgules.
     """
@@ -449,7 +452,7 @@ def artiste_et_titre(titre_video: str, chaine: str) -> tuple[str, str]:
         propre = nettoyer_titre_video(titre_video)
         morceaux = _TIRET.split(propre, maxsplit=1)
         if len(morceaux) == 2 and morceaux[0].strip() and morceaux[1].strip():
-            artiste, titre = morceaux[0].strip(), morceaux[1].strip()
+            artiste, titre = _X_ARTISTES.sub(", ", morceaux[0].strip()), morceaux[1].strip()
         else:
             artiste, titre = nom_de_chaine(chaine), propre
     artiste = ", ".join(a.strip() for a in _FEAT_ARTISTE.split(artiste) if a.strip())

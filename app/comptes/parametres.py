@@ -5,6 +5,7 @@ l'identifiant interne d'un utilisateur, et un import se retire seulement s'il ap
 compte connecté.
 """
 
+import re
 from datetime import datetime
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
@@ -66,6 +67,16 @@ def index():
                            etat=etat_imports(g.utilisateur), periode_filtre=periode)
 
 
+# Page d'où l'on vient (pastille ou rappel des filtres) : seulement une page de stats du site,
+# pour qu'un lien piégé ne puisse pas renvoyer ailleurs. Rien de personnel dedans : les pages
+# détail sont désignées par l'identifiant du catalogue commun.
+_RETOUR = re.compile(r"/stats(/[a-z0-9_-]+)*")
+
+
+def _retour(adresse: str | None) -> str:
+    return adresse if adresse and _RETOUR.fullmatch(adresse) else url_for("pages.stats")
+
+
 @parametres.route("/filtres", methods=["GET", "POST"])
 @connexion_requise
 def filtres():
@@ -83,6 +94,7 @@ def filtres():
         "plateformes": list(choix.plateformes or disponibles),
     }
     erreur = None
+    retour = _retour(request.form.get("retour") if request.method == "POST" else request.args.get("retour"))
     if request.method == "POST":
         try:
             nouveaux = filtres_stats.verifier(request.form, disponibles,
@@ -97,8 +109,8 @@ def filtres():
         else:
             if nouveaux != choix:
                 services.comptes().modifier(uid(), {"filtres": nouveaux.en_json()})
-            return redirect(url_for("pages.stats"))
-    return render_template("parametres/filtres.html", valeurs=valeurs, erreur=erreur,
+            return redirect(retour)
+    return render_template("parametres/filtres.html", valeurs=valeurs, erreur=erreur, retour=retour,
                            periodes=filtres_stats.PERIODES, unites=filtres_stats.UNITES,
                            premier_jour=filtres_stats.PREMIER_JOUR.isoformat(),
                            aujourdhui=filtres_stats.aujourdhui(g.utilisateur["fuseau"]).isoformat(),

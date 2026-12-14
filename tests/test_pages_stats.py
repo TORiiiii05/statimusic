@@ -42,6 +42,19 @@ class SourceMemoire:
     def images(self, table, colonne, ids):
         return {i: self.images_catalogue[(table, i)] for i in ids if (table, i) in self.images_catalogue}
 
+    def ligne_element(self, utilisateur_id, categorie, element_id):
+        lignes = sorted((c for c in self.site.base.classements.get(utilisateur_id, [])
+                         if c["categorie"] == categorie and c["element_id"] == element_id), key=lambda c: c["rang"])
+        return lignes[0] if lignes else None
+
+    def rechercher(self, utilisateur_id, texte, nombre):
+        from app.stats import suggestions
+        return suggestions.filtrer(self.site.base.classements.get(utilisateur_id, []), texte, nombre)
+
+    def infos(self, table, ids, colonnes):
+        lignes = {l["id"]: l for l in self.site.magasin.tables[table].values()}
+        return {i: {"id": i, **{c: lignes[i].get(c) for c in colonnes}} for i in ids if i in lignes}
+
 
 @pytest.fixture(scope="module")
 def site_importe():

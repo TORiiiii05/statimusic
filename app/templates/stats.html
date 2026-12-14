@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'partials/stats.html' import podium, resume, titre, image, course, barres, rappel_filtres, tout_voir, attente_filtre, vide_filtre %}
+{% from 'partials/stats.html' import podium, resume, titre, image, course, barres, rappel_filtres, tout_voir, attente_filtre, vide_filtre, plateformes, cliquable %}
 {% set nav = 'stats' %}
 
 {% block titre %}Stats – Statimusic{% endblock %}
@@ -64,24 +64,7 @@
       </div>
 
       <div class="stats__ligne">
-        {% if page.plateformes %}
-          {% set d = page.plateformes %}
-          <section class="bloc">
-            {{ titre("Écoutes par plateforme" if ecoutes else "Temps d'écoute par plateforme") }}
-            <ul class="legende-carres">
-              {% for a in d.legende %}<li><span class="carre" style="background: {{ a.couleur }}"></span>{{ a.nom }}</li>{% endfor %}
-            </ul>
-            <svg class="graphique" viewBox="0 0 {{ d.largeur }} 170" role="img" aria-label="{{ 'Écoutes' if ecoutes else "Temps d'écoute" }} par plateforme et par mois, la plus écoutée en bas" focusable="false">
-              {% for t in d.traits %}
-                <path class="graphique__grille" d="M{{ d.gauche }} {{ t.y }}H{{ d.droite }}"/>
-                <text class="graphique__axe" x="0" y="{{ t.y + 4 }}">{{ t.libelle }}</text>
-              {% endfor %}
-              {% for a in d.aires %}<polygon points="{{ a.points }}" fill="{{ a.couleur }}"/>{% endfor %}
-              <path class="graphique__base" d="M{{ d.gauche }} {{ d.base }}H{{ d.droite }}"/>
-              {% for r in d.reperes %}<text class="graphique__axe" x="{{ r.x }}" y="{{ d.base + 16 }}" text-anchor="{{ r.ancre }}">{{ r.texte }}</text>{% endfor %}
-            </svg>
-          </section>
-        {% endif %}
+        {% if page.plateformes %}{{ plateformes(page.plateformes, ecoutes) }}{% endif %}
         {% if page.horloge %}
           {% set h = page.horloge %}
           <section class="bloc">
@@ -120,11 +103,13 @@
               {{ titre(titre_skips, lien) }}
               <ol class="grille-skips">
                 {% for e in liste %}
-                  <li class="grille-skips__element">
+                  <li>
+                    {%- call cliquable(e, 'grille-skips__element') %}
                     {{ image(e, forme, 'vignette') }}
                     <span class="grille-skips__nom" title="{{ e.nom }}">{{ e.nom }}</span>
                     <span class="grille-skips__taux">{{ e.valeur }}</span>
                     {% if e.compte %}<span class="grille-skips__compte" title="{{ e.note }}">{{ e.compte }}</span>{% endif %}
+                    {% endcall -%}
                   </li>
                 {% endfor %}
               </ol>

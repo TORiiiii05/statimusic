@@ -11,6 +11,22 @@
   {%- endif -%}
 {%- endmacro %}
 
+{# Page détail d'un élément (« artiste:12 » → /stats/artiste/12) ; rien pour un mix #}
+{% macro lien_detail(e) -%}
+  {%- if e.element -%}
+    {%- set morceaux = e.element.split(':') -%}
+    {%- if morceaux[0] in ('artiste', 'album', 'son') -%}{{ url_for('pages.detail', type_=morceaux[0], element=morceaux[1]|int) }}{%- endif -%}
+  {%- endif -%}
+{%- endmacro %}
+
+{# Tout nom ou pochette mène à sa page (design_v2.md, « Éléments cliquables ») : le contenu
+   est enveloppé d'un lien, ou d'un simple bloc quand l'élément n'a pas de page. #}
+{% macro cliquable(e, classe) -%}
+  {%- set lien = lien_detail(e)|trim -%}
+  {%- if lien -%}<a class="{{ classe }} cliquable" href="{{ lien }}">{{ caller() }}</a>
+  {%- else -%}<div class="{{ classe }}">{{ caller() }}</div>{%- endif -%}
+{%- endmacro %}
+
 {% macro tout_voir(lien) -%}
   {%- if lien %}<a class="tout-voir" href="{{ lien }}">Tout voir{{ icone('chevron') }}</a>{% endif -%}
 {%- endmacro %}
@@ -40,22 +56,26 @@
   <ol class="podium__marches">
     {% for marche in p.marches %}
       <li class="marche marche--{{ loop.index }}">
+        {%- call cliquable(marche, 'marche__lien') %}
         {{ image(marche, p.forme, 'marche__image') }}
         <span class="marche__rang">{{ marche.rang_texte }}</span>
         <span class="marche__nom" title="{{ marche.nom }}">{{ marche.nom }}</span>
         <span class="marche__duree">{{ marche.detail }}</span>
+        {% endcall -%}
       </li>
     {% endfor %}
   </ol>
 </section>
 {%- endmacro %}
 
-{# Liste numérotée (Top complet, Les plus skippés, mix) : lignes de 64 px #}
-{% macro liste(lignes, forme) -%}
+{# Liste numérotée (Top complet, Les plus skippés, mix, pages détail) : lignes de 64 px.
+   `rangs` faux : sans numéro (discographie). #}
+{% macro liste(lignes, forme, rangs=True) -%}
 <ol class="liste">
   {% for e in lignes %}
-    <li class="liste__ligne">
-      <span class="liste__rang{% if e.rang == 1 %} liste__rang--premier{% endif %}">{{ e.rang }}</span>
+    <li class="liste__element">
+      {%- call cliquable(e, 'liste__ligne') %}
+      {% if rangs %}<span class="liste__rang{% if e.rang == 1 %} liste__rang--premier{% endif %}">{{ e.rang }}</span>{% endif %}
       {{ image(e, forme, 'vignette') }}
       <span class="liste__texte">
         <span class="liste__nom">{{ e.nom }}</span>
@@ -66,6 +86,7 @@
       {% else %}
         <span class="liste__duree">{{ e.duree }}</span>
       {% endif %}
+      {% endcall -%}
     </li>
   {% endfor %}
 </ol>
@@ -141,13 +162,13 @@
 
 {# Rappel des filtres actifs : ouvre la page Filtres #}
 {% macro rappel_filtres(texte) -%}
-<a class="rappel-filtres" href="{{ url_for('parametres.filtres') }}">{{ icone('filtres', 'rappel-filtres__icone') }}<span>{{ texte }}</span></a>
+<a class="rappel-filtres" href="{{ url_for('parametres.filtres', retour=request.path) }}">{{ icone('filtres', 'rappel-filtres__icone') }}<span>{{ texte }}</span></a>
 {%- endmacro %}
 
 {# Nouveau filtre en cours de calcul : logo qui tourne, puis la page se recharge (js/attente.js,
    chargé par la page).
    Après un échec : un message et « Réessayer ». #}
-{% macro attente_filtre(etat) -%}
+{% macro attente_filtre(etat, adresse=None) -%}
 {% if etat == 'erreur' %}
   <div class="vide" role="alert">
     {% with classe_logo = 'vide__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
@@ -156,7 +177,7 @@
     <a class="bouton bouton--secondaire" href="?relancer=1">Réessayer</a>
   </div>
 {% else %}
-  <div class="vide attente" data-attente="{{ url_for('pages.etat_filtre') }}" role="status">
+  <div class="vide attente" data-attente="{{ adresse or url_for('pages.etat_filtre') }}" role="status">
     {% with classe_logo = 'attente__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
     <h2 class="vide__titre">On recompte tout ça…</h2>
     <p class="vide__texte">Quelques secondes, le temps de refaire les maths.</p>
@@ -170,6 +191,40 @@
   {% with classe_logo = 'vide__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
   <h2 class="vide__titre">Ay caramba</h2>
   <p class="vide__texte">Pas assez de données sur la période. Élargis-la pour voir tes stats.</p>
-  <a class="bouton bouton--secondaire" href="{{ url_for('parametres.filtres') }}">Changer les filtres</a>
+  <a class="bouton bouton--secondaire" href="{{ url_for('parametres.filtres', retour=request.path) }}">Changer les filtres</a>
 </div>
 {%- endmacro %}
+
+{# Temps d'écoute par plateforme : aires empilées, la plus écoutée en bas (Stats et pages détail) #}
+{% macro plateformes(d, ecoutes) -%}
+<section class="bloc">
+  {{ titre("Écoutes par plateforme" if ecoutes else "Temps d'écoute par plateforme") }}
+  <ul class="legende-carres">
+    {% for a in d.legende %}<li><span class="carre" style="background: {{ a.couleur }}"></span>{{ a.nom }}</li>{% endfor %}
+  </ul>
+  <svg class="graphique" viewBox="0 0 {{ d.largeur }} 170" role="img" aria-label="{{ 'Écoutes' if ecoutes else "Temps d'écoute" }} par plateforme et par mois, la plus écoutée en bas" focusable="false">
+    {% for t in d.traits %}
+      <path class="graphique__grille" d="M{{ d.gauche }} {{ t.y }}H{{ d.droite }}"/>
+      <text class="graphique__axe" x="0" y="{{ t.y + 4 }}">{{ t.libelle }}</text>
+    {% endfor %}
+    {% for a in d.aires %}<polygon points="{{ a.points }}" fill="{{ a.couleur }}"/>{% endfor %}
+    <path class="graphique__base" d="M{{ d.gauche }} {{ d.base }}H{{ d.droite }}"/>
+    {% for r in d.reperes %}<text class="graphique__axe" x="{{ r.x }}" y="{{ d.base + 16 }}" text-anchor="{{ r.ancre }}">{{ r.texte }}</text>{% endfor %}
+  </svg>
+</section>
+{%- endmacro %}
+
+{# « À la même période » : rangées de 5, noms centrés sur deux lignes au plus #}
+{% macro grille_elements(liste, forme) -%}
+<ol class="grille-recos">
+  {% for e in liste %}
+    <li>
+      {%- call cliquable(e, 'grille-recos__element') %}
+        {{ image(e, forme, 'vignette') }}
+        <span class="grille-recos__nom">{{ e.nom }}</span>
+      {% endcall -%}
+    </li>
+  {% endfor %}
+</ol>
+{%- endmacro %}
+

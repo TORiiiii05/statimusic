@@ -384,6 +384,101 @@ a.barre-bas__lien:hover { color: var(--rose); }
   .avec-navigation { padding-bottom: 0; }
 }
 
+/* Recherche du header (lot 5c, design_v2.md « Champ de recherche » et « Recherche ») :
+   bordure 2 px, loupe à gauche. Sur téléphone, le champ prend la place du header pendant
+   la recherche (flèche retour, contour rose, croix). Suggestions sous le champ. */
+.recherche { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--e-2); }
+.recherche__retour, .recherche__effacer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--e-1);
+  border: 0;
+  background: none;
+  color: var(--texte);
+  cursor: pointer;
+}
+.recherche__retour { display: none; }
+.recherche__retour:hover, .recherche__effacer:hover { color: var(--rose); }
+.recherche__effacer[hidden] { display: none; }
+.recherche__champ {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  height: 40px;
+  padding: 0 var(--e-1) 0 var(--e-2);
+  border: var(--bordure);
+  background: var(--fond);
+}
+.recherche__champ:focus-within { border-color: var(--rose); }
+.recherche__loupe { flex: none; width: 18px; height: 18px; color: var(--texte-doux); }
+.recherche__saisie {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texte);
+  font: inherit;
+  font-size: 16px;   /* 16 px : le téléphone ne zoome pas sur le champ */
+  outline: none;
+}
+.recherche__saisie::placeholder { color: var(--texte-doux); opacity: 1; }
+.recherche__saisie::-webkit-search-cancel-button { display: none; }   /* notre croix suffit */
+
+.recherche__resultats {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--e-2) 0;
+  border-bottom: var(--bordure);
+  background: var(--fond);
+}
+.recherche__resultats[hidden] { display: none; }
+.recherche__message { margin: 0; padding: var(--e-3) var(--e-4); color: var(--texte-doux); font-size: var(--t-petit); }
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  padding: var(--e-2) var(--e-4);
+  text-decoration: none;
+}
+.suggestion:hover, .suggestion[aria-selected="true"] { background: rgba(242, 238, 230, .08); }
+.suggestion__image { flex: none; width: 44px; height: 44px; object-fit: cover; display: block; }
+.suggestion__image--ronde { border-radius: 50%; }
+.suggestion__image--vide { background: var(--texte-doux); opacity: .25; }
+.suggestion__image--apparition { animation: apparition-suggestion .4s ease-out; }
+@keyframes apparition-suggestion { from { opacity: 0; } to { opacity: 1; } }
+.suggestion__texte { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.suggestion__nom, .suggestion__type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggestion__nom { font-weight: 600; }
+.suggestion__type { font-size: var(--t-legende); color: var(--texte-doux); }
+.suggestion__fort { color: var(--rose); font-weight: inherit; }
+
+/* Téléphone : pendant la recherche, le champ occupe tout le header. */
+@media (max-width: 899px) {
+  .header--recherche .header__marque, .header--recherche .header__droite { display: none; }
+  .header--recherche .recherche__retour { display: flex; }
+  .header--recherche .recherche__champ { border-color: var(--rose); }
+}
+
+/* Ordinateur : champ plus large à côté du menu, suggestions sous le champ. */
+@media (min-width: 900px) {
+  .recherche { flex: 0 1 360px; position: relative; }
+  .recherche__resultats {
+    left: auto;
+    width: 420px;
+    top: calc(100% + var(--e-2));
+    border: var(--bordure);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;

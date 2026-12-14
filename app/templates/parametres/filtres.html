@@ -6,12 +6,13 @@
 {# Maquette « Filtres » (design_v2.md) : période en boutons radio ronds, unité en deux
    segments, plateformes en cases carrées, « Appliquer » fixé en bas. #}
 {% block contenu %}
-  {{ barre_retour(url_for('pages.stats'), 'Stats') }}
+  {{ barre_retour(retour, 'Stats' if retour == url_for('pages.stats') else 'Retour') }}
   <h1 class="titre-page">Filtres</h1>
   <p class="mention">Ils s'appliquent à tout le site.</p>
   {{ erreur_generale(erreur) }}
 
   <form class="filtres" method="post" action="{{ url_for('parametres.filtres') }}">
+    <input type="hidden" name="retour" value="{{ retour }}">
     {{ jeton() }}
 
     <fieldset class="filtres__section">
