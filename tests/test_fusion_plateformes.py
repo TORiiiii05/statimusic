@@ -150,9 +150,10 @@ def fusion3():
 def test_trois_plateformes_totaux(fusion3):
     site, (_, _, youtube) = fusion3
     resume = site.base.resumes[UTILISATEUR]
-    assert (resume["secondes"], resume["jours"], resume["nb_ecoutes"]) == (15698, 232, 63)
-    assert (resume["nb_artistes"], resume["nb_sons"]) == (7, 12)
-    assert round(resume["secondes_par_jour"], 2) == 67.66
+    assert (resume["secondes"], resume["jours"], resume["nb_ecoutes"]) == (15498, 232, 62)
+    # « Lumières » : seulement sur YouTube, aux indices, vue une fois : ignorée (14/12/2026).
+    assert (resume["nb_artistes"], resume["nb_sons"]) == (6, 11)
+    assert round(resume["secondes_par_jour"], 2) == 66.8
     # « Ciel, Mon Mari - Dimanche » est reconnu grâce au son déjà au catalogue (Deezer).
     assert site.base.imports[youtube]["avancement"]["youtube"]["couches"]["catalogue"] == 1
 
@@ -162,7 +163,7 @@ def test_trois_plateformes_sons(fusion3):
     assert classement(site, "son", avec_ecoutes=True) == [
         ("Néons", 3985, 17), ("Feu de camp", 2084, 10), ("Marée", 1439, 7), ("Dimanche", 1260, 7),
         ("Escale", 1020, 5), ("Brume", 855, 5), ("Néons (Live)", 620, 2), ("Plage", 495, 2),
-        ("Sans titre", 465, 3), ("Feu de camp - Remix", 425, 2), ("Lumières", 200, 1), ("Démo maison", 150, 1),
+        ("Sans titre", 465, 3), ("Feu de camp - Remix", 425, 2), ("Démo maison", 150, 1),
     ]
 
 
@@ -170,7 +171,7 @@ def test_trois_plateformes_artistes_et_albums(fusion3):
     site, _ = fusion3
     assert classement(site, "artiste") == [
         ("Lune Rousse", 6044), ("Kalo", 4024), ("Mira Sol", 2974), ("Orage Doux", 1500),
-        ("Ciel, Mon Mari", 1260), ("DJ Opale", 920), ("Nova Rive", 200),
+        ("Ciel, Mon Mari", 1260), ("DJ Opale", 920),
     ]
     albums = dict(classement(site, "album"))
     assert (albums["Ville Basse"], albums["Braises"], albums["Ciel Gris"], len(albums)) == (3634, 2609, 1125, 9)
@@ -191,5 +192,5 @@ def test_reimporter_l_export_youtube_ne_change_rien(fusion3):
     second = site.envoyer(plateforme="youtube")
     assert site.tourner()
     av = site.base.imports[second]["avancement"]
-    assert (av["lues"], av["gardees"], av["doublons"]) == (19, 0, 13)
+    assert (av["lues"], av["gardees"], av["doublons"]) == (19, 0, 12)   # Lumières (vue une fois) n'est plus enregistrée
     assert (site.base.resumes[UTILISATEUR], classement(site, "son", True), len(site.historique())) == avant

@@ -47,6 +47,10 @@ class SourceMemoire:
                          if c["categorie"] == categorie and c["element_id"] == element_id), key=lambda c: c["rang"])
         return lignes[0] if lignes else None
 
+    def rechercher(self, utilisateur_id, texte, nombre):
+        from app.stats import suggestions
+        return suggestions.filtrer(self.site.base.classements.get(utilisateur_id, []), texte, nombre)
+
     def infos(self, table, ids, colonnes):
         lignes = {l["id"]: l for l in self.site.magasin.tables[table].values()}
         return {i: {"id": i, **{c: lignes[i].get(c) for c in colonnes}} for i in ids if i in lignes}

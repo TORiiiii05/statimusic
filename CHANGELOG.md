@@ -22,6 +22,16 @@
   - courbe « … au fil du temps » retirée : le temps d'écoute par plateforme passe au même pas (jours, semaines ou mois) et s'affiche même avec une seule plateforme ;
   - cartes d'un son : chiffre au-dessus du libellé.
 - `scripts/mesurer_details.py`. Mesuré sur l'historique de Jules (195 000 écoutes) : 600 fiches en 17 s et 5 Mo, page précalculée lue en 0,15 s, fiche à la demande en 3 à 5 s (360 Mo au plus), import à 426 Mo au plus.
+- Étape 4 : recherche du header « Un artiste, un son ? » (loupe, croix pour effacer ; sur téléphone, le champ prend la place du header avec flèche retour et contour rose). Règles décidées avec Jules le 14/12/2026 :
+  - tout l'historique, quelle que soit la période des filtres ; début des mots seulement, accents, majuscules et ponctuation ignorés ;
+  - un son est aussi trouvé par ses artistes (featurings compris) ;
+  - une liste mélangée de 8 résultats au plus (étiquette Artiste, Album ou Son), moins s'il y en a moins, « Rien dans ton historique pour ça. » s'il n'y a rien ; lettres tapées en rose ;
+  - ordre : nom qui commence par le texte, puis autre mot du nom, puis son trouvé par son artiste ; à égalité le plus écouté ;
+  - jamais ce qui n'a été entendu que sur YouTube classique (titres de vidéos), sauf pour un compte qui n'a importé que YouTube.
+- Texte cherché envoyé en POST (`/stats/recherche`), jamais dans l'adresse ni les journaux ; 120 demandes par minute et par personne ; suggestions écrites en texte brut.
+- `supabase/migrations/0010_lot5c_recherche.sql` : noms simplifiés et marque « seulement YouTube » dans classements, fonction `rechercher_classements` réservée au serveur, recalcul demandé. Pas de nouvelle table.
+- Lecture de YouTube (retours de Jules, 14/12/2026) : une vidéo reconnue seulement aux indices et vue une seule fois est ignorée (presque toujours une interview ou un sketch), sauf si le catalogue la reconnaît ; « A x B » avant le tiret d'un titre de vidéo donne deux artistes. Faux export YouTube : le mix passe sur YouTube Music, « Lumières » (vue une fois) est ignorée ; valeurs attendues mises à jour.
+- Tests : `tests/test_recherche.py` (accents, majuscules, début des mots, featurings, ordre, YouTube, route POST, limite).
 
 ## Lot 5b – Stats complètes : filtres (13/12/2026)
 

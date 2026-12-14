@@ -138,20 +138,26 @@
     if (!minuterie) minuterie = setTimeout(envoyer, ATTENTE_GROUPE);
   }
 
-  function demarrer() {
-    const vus = new Set();
-    const observateur = new IntersectionObserver((entrees) => {
-      for (const entree of entrees) {
-        if (!entree.isIntersecting) continue;
-        observateur.unobserve(entree.target);
-        const cle = entree.target.dataset.image;
-        if (!vus.has(cle)) {
-          vus.add(cle);
-          demander(cle);
+  const vus = new Set();
+  let observateur = null;
+
+  // Emplacements d'une partie de la page (toute la page au chargement ; suggestions de la
+  // recherche du header ensuite, par window.imagesStatimusic.brancher).
+  function brancher(racine) {
+    if (!observateur) {
+      observateur = new IntersectionObserver((entrees) => {
+        for (const entree of entrees) {
+          if (!entree.isIntersecting) continue;
+          observateur.unobserve(entree.target);
+          const cle = entree.target.dataset.image;
+          if (!vus.has(cle)) {
+            vus.add(cle);
+            demander(cle);
+          }
         }
-      }
-    }, { rootMargin: "200px" }); // un peu avant d'arriver à l'écran
-    document.querySelectorAll("[data-image]").forEach((e) => {
+      }, { rootMargin: "200px" }); // un peu avant d'arriver à l'écran
+    }
+    racine.querySelectorAll("[data-image]").forEach((e) => {
       const cle = e.dataset.image;
       const adresse = retenue(cle);
       if (adresse) {
@@ -166,6 +172,12 @@
       }
     });
   }
+
+  function demarrer() {
+    brancher(document);
+  }
+
+  window.imagesStatimusic = { brancher: brancher };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", demarrer);

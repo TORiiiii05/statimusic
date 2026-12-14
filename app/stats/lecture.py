@@ -57,6 +57,8 @@ class SourceStats(Protocol):
         sa clé, pour calculer sa page détail (lot 5c). None : pas dans l'historique."""
     def infos(self, table: str, ids: list[int], colonnes: list[str]) -> dict[int, dict]:
         """Colonnes du catalogue commun (date de sortie, durée) des éléments demandés."""
+    def rechercher(self, utilisateur_id: str, texte: str, nombre: int) -> list[dict]:
+        """Recherche du header dans tout l'historique (suggestions.py) : texte déjà normalisé."""
 
 
 # --- Ce que montrent les pages ---------------------------------------------------
@@ -617,6 +619,12 @@ class SourceSupabase:
                   .eq("utilisateur_id", utilisateur_id).eq("categorie", categorie).eq("element_id", element_id)
                   .order("rang").limit(1).execute().data)
         return lignes[0] if lignes else None
+
+    def rechercher(self, utilisateur_id, texte, nombre):
+        # Appel en POST : le texte cherché ne passe dans aucune adresse ni aucun journal.
+        return (self.client.rpc("rechercher_classements",
+                                {"cherche_pour": utilisateur_id, "texte": texte, "nombre": nombre})
+                .execute().data) or []
 
     def infos(self, table, ids, colonnes):
         if not ids:

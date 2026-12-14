@@ -42,7 +42,7 @@ from app.historique.detection import plateforme_du_fichier
 from app.historique.youtube_api import CacheMemoire, SourceYouTube
 from app.historique.dedoublonnage import Dedoublonneur, cles
 from app.historique.erreurs import ExportInvalide
-from app.stats import details, vue_defaut
+from app.stats import details, suggestions, vue_defaut
 
 journal = logging.getLogger(__name__)
 
@@ -458,6 +458,8 @@ def precalculer(base: BaseImports, magasin: catalogue.MagasinCatalogue, utilisat
                 "secondes": int(ligne.secondes),
                 "ecoutes": int(ligne.ecoutes),
                 "decouverte": ligne.decouverte_utc.isoformat(),
+                **suggestions.formes(ligne.nom, list(ligne.artistes)),   # recherche du header
+                "youtube_seul": bool(ligne.youtube_seul),
             })
     blocs = _completer_blocs(vue.blocs, ids)
     if vue.ecoutes is not None:

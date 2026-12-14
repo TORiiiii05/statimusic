@@ -25,8 +25,12 @@ import pandas as pd
 from app.historique import regles
 
 FUSEAU_DEFAUT = "Europe/Paris"
-COLONNES_CLASSEMENT = ["rang", "cle", "nom", "artistes", "secondes", "ecoutes", "decouverte_utc", "element"]
-_COLONNES_PAR_ARTISTE = ["artistes", "secondes", "valide", "date_utc", "locale"]
+# youtube_seul : entendu seulement sur YouTube classique (nom tiré d'un titre de vidéo) ;
+# la recherche du header le met en bas de ses suggestions (lot 5c, 14/12/2026).
+COLONNES_CLASSEMENT = ["rang", "cle", "nom", "artistes", "secondes", "ecoutes", "decouverte_utc", "element",
+                       "youtube_seul"]
+_COLONNES_PAR_ARTISTE = ["artistes", "secondes", "valide", "date_utc", "locale", "plateforme"]
+YOUTUBE = "youtube"
 TRI_TEMPS, TRI_ECOUTES = "secondes", "ecoutes"
 
 
@@ -135,7 +139,7 @@ def par_artiste(tops: pd.DataFrame) -> pd.DataFrame:
     """Une ligne par écoute et par artiste crédité (un featuring compte en entier pour chacun).
 
     Seules les colonnes utiles aux classements, à la course et aux skips sont recopiées."""
-    lignes = tops[_COLONNES_PAR_ARTISTE].explode("artistes")
+    lignes = tops[[c for c in _COLONNES_PAR_ARTISTE if c in tops]].explode("artistes")   # plateforme : parfois absente
     lignes = lignes[lignes["artistes"].notna() & (lignes["artistes"] != "")]
     cles = {nom: regles.normaliser(nom) for nom in lignes["artistes"].unique()}
     return lignes.assign(cle_artiste=lignes["artistes"].map(cles))
@@ -217,6 +221,10 @@ def _classer(df: pd.DataFrame, cle: str, nom: str, artistes, element: str | None
         colonne, en_liste = artistes
         resultat["artistes"] = _plus_frequent(df, cle, colonne).map(en_liste)
     resultat["element"] = groupes[element].first() if element else pd.NA
+    if "plateforme" in df:
+        resultat["youtube_seul"] = ~df["plateforme"].ne(YOUTUBE).groupby(df[cle], sort=False).any()
+    else:
+        resultat["youtube_seul"] = False
     affichee = _plus_frequent(df, cle, cle_affichee) if cle_affichee else None
 
     resultat = resultat.rename_axis("cle").reset_index()
@@ -230,4 +238,5 @@ def _classer(df: pd.DataFrame, cle: str, nom: str, artistes, element: str | None
     resultat["secondes"] = resultat["secondes"].astype("int64")
     resultat["ecoutes"] = resultat["ecoutes"].astype("int64")
     resultat["element"] = resultat["element"].astype("Int64")
+    resultat["youtube_seul"] = resultat["youtube_seul"].astype(bool)
     return resultat[COLONNES_CLASSEMENT]

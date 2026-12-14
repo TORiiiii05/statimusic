@@ -210,7 +210,7 @@
     ]
   },
   {
-    "header": "YouTube",
+    "header": "YouTube Music",
     "products": [
       "YouTube"
     ],
@@ -219,7 +219,7 @@
     ],
     "time": "2025-04-12T18:45:00.259Z",
     "title": "Watched Lofi pour travailler - 1 heure",
-    "titleUrl": "https://www.youtube.com/watch?v=lofi0000001",
+    "titleUrl": "https://music.youtube.com/watch?v=lofi0000001",
     "subtitles": [
       {
         "name": "Chill Station",

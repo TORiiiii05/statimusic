@@ -11,7 +11,7 @@ from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_te
 from app import services
 from app.comptes.session import connexion_requise, limiteur, uid
 from app.images import recherche
-from app.stats import details, filtres, lecture
+from app.stats import details, filtres, lecture, suggestions
 
 journal = logging.getLogger(__name__)
 
@@ -149,6 +149,23 @@ def images():
     # trouvée (Spotify indisponible, file MusicBrainz en cours) sera redemandée à la page suivante.
     complete = all(reponses.values())
     reponse.headers["Cache-Control"] = "private, max-age=3600" if complete else "no-store"
+    return reponse
+
+
+@pages.route("/stats/recherche", methods=["POST"])
+@connexion_requise
+def rechercher():
+    """Suggestions de la recherche du header (lot 5c), dans tout l'historique.
+
+    Le texte tapé arrive dans le corps de la demande (POST), jamais dans l'adresse : il
+    n'apparaît pas dans les journaux. Limité par personne : une demande par lettre tapée.
+    """
+    if not limiteur("recherche").essayer(uid()):
+        abort(429)
+    texte = (request.get_json(silent=True) or {}).get("texte")
+    resultats = suggestions.suggerer(source_stats(), uid(), texte if isinstance(texte, str) else "", _lien)
+    reponse = jsonify({"resultats": resultats})
+    reponse.headers["Cache-Control"] = "no-store"
     return reponse
 
 

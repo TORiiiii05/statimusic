@@ -9,7 +9,10 @@
   <link rel="stylesheet" href="{{ static_v('css/variables.css') }}">
   <link rel="stylesheet" href="{{ static_v('css/base.css') }}">
   <script src="{{ static_v('js/logo.js') }}" defer></script>
-  {% if nav and g.utilisateur %}<script src="{{ static_v('js/entete.js') }}" defer></script>{% endif %}
+  {% if nav and g.utilisateur %}
+    <script src="{{ static_v('js/entete.js') }}" defer></script>
+    <script src="{{ static_v('js/recherche.js') }}" defer></script>
+  {% endif %}
   {% block head %}{% endblock %}
 </head>
 <body{% if nav and g.utilisateur %} class="avec-navigation"{% endif %}>
@@ -27,6 +30,20 @@
         {# Jeux : lot 8 #}
         <span class="menu-haut__lien" aria-disabled="true">Jeux</span>
       </nav>
+      {# Recherche (lot 5c) : pas de formulaire, le texte part en POST (js/recherche.js),
+         jamais dans l'adresse. Sur téléphone, le champ prend la place du header. #}
+      <div class="recherche" data-recherche data-adresse="{{ url_for('pages.rechercher') }}">
+        <button type="button" class="recherche__retour" aria-label="Fermer la recherche">{{ icone('retour') }}</button>
+        <div class="recherche__champ">
+          {{ icone('loupe', 'recherche__loupe') }}
+          <input type="search" class="recherche__saisie" placeholder="Un artiste, un son ?"
+                 aria-label="Chercher un artiste, un album ou un son" autocomplete="off" spellcheck="false"
+                 maxlength="100" enterkeyhint="go" role="combobox" aria-expanded="false"
+                 aria-autocomplete="list" aria-controls="recherche-resultats">
+          <button type="button" class="recherche__effacer" aria-label="Effacer" hidden>{{ icone('croix') }}</button>
+        </div>
+        <div class="recherche__resultats" id="recherche-resultats" role="listbox" aria-label="Suggestions" hidden></div>
+      </div>
     {% endif %}
     {% block header_droite %}
       <nav class="header__droite">

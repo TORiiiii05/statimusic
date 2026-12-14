@@ -19,7 +19,9 @@
     enAttente = false;
     const position = window.scrollY;
     if (Math.abs(position - precedent) < SEUIL) return;
-    const descend = position > precedent && position > entete.offsetHeight;
+    // Recherche ouverte : le header reste là, avec ses suggestions.
+    const descend = position > precedent && position > entete.offsetHeight
+      && !entete.classList.contains("header--recherche");
     racine.classList.toggle("entete-cache", descend);
     precedent = position;
   }

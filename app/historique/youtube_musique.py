@@ -39,6 +39,7 @@ DUREE_MIX = 10 * 60           # plus de 10 min : mix
 DUREE_PODCAST = 20 * 60       # sur YouTube Music, plus long et pas musical : podcast
 DUREE_PLAUSIBLE = (60, DUREE_MIX)
 SEUIL_INDICES = 3
+VUES_MIN_INDICES = 2          # couche 4 seule : la vidéo doit avoir été vue au moins 2 fois
 DUREE_MIN_INDICES = 60        # en dessous : extrait, short, pas un son
 
 COUCHES = ("youtube_music", "topic", "catalogue", "indices")
@@ -130,11 +131,17 @@ def convertir(brut: pd.DataFrame, infos: dict[str, InfosVideo], magasin, import_
     distinctes = videos[["video_id", "titre_video", "chaine", "plateforme"]].drop_duplicates()
     decisions = {}
     a_chercher = {}
+    vues = videos["video_id"].value_counts()
     for video_id, titre_video, chaine, plateforme in distinctes.itertuples(index=False):
         cle_video = (video_id, titre_video, chaine, plateforme)
         info = infos.get(video_id)
         artiste, titre = youtube.artiste_et_titre(titre_video, chaine)
         couche = couche_sans_catalogue(plateforme, titre_video, chaine, info)
+        # Reconnue seulement aux indices (couche 4) et vue une seule fois : presque toujours une
+        # interview ou un sketch (décidé le 14/12/2026, sur l'historique de Jules). Gardée seulement
+        # si le catalogue la reconnaît (couche 3, plus sûre).
+        if couche == "indices" and vues.get(video_id, 0) < VUES_MIN_INDICES:
+            couche = None
         decisions[cle_video] = {"couche": couche, "info": info, "artiste": artiste, "titre": titre}
         if couche is None:
             a_chercher[cle_video] = regles.cle_son(titre, artiste, exceptions)
