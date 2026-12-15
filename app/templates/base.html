@@ -9,15 +9,18 @@
   <link rel="stylesheet" href="{{ static_v('css/variables.css') }}">
   <link rel="stylesheet" href="{{ static_v('css/base.css') }}">
   <script src="{{ static_v('js/logo.js') }}" defer></script>
-  {% if nav and g.utilisateur %}
+  <script src="{{ static_v('js/retour.js') }}" defer></script>
+  {% if (nav and g.utilisateur) or accueil_public %}
     <script src="{{ static_v('js/entete.js') }}" defer></script>
+  {% endif %}
+  {% if nav and g.utilisateur %}
     <script src="{{ static_v('js/recherche.js') }}" defer></script>
   {% endif %}
   {% block head %}{% endblock %}
 </head>
-<body{% if nav and g.utilisateur %} class="avec-navigation"{% endif %}>
+<body class="{% if nav and g.utilisateur %}avec-navigation{% endif %} {% block corps_classe %}{% endblock %}">
   {% from 'partials/icones.html' import icone %}
-  <header class="header{% if nav and g.utilisateur %} header--collant{% endif %}">
+  <header class="header{% if (nav and g.utilisateur) or accueil_public %} header--collant{% endif %}">
     <a class="header__marque" href="{{ url_for('pages.accueil') }}">
       {% with classe_logo = 'header__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
       <span class="header__nom">Statimusic</span>
@@ -51,7 +54,7 @@
           <a class="header__icone" href="{{ url_for('parametres.index') }}" aria-label="Paramètres">{{ icone('parametres') }}</a>
         {% else %}
           <a class="header__lien" href="{{ url_for('comptes.connexion') }}">Connexion</a>
-          <a class="bouton-petit" href="{{ url_for('comptes.inscription') }}">Importer</a>
+          <a class="bouton-petit" href="{{ url_for('comptes.inscription') }}">Importer<span class="header__suite">&nbsp;ton historique</span></a>
         {% endif %}
       </nav>
     {% endblock %}
@@ -65,6 +68,8 @@
     {% endwith %}
     {% block contenu %}{% endblock %}
   </main>
+
+  {% include 'partials/pied.html' %}
 
   {% if nav and g.utilisateur %}
     {# Téléphone : barre du bas, toujours visible (design_v2.md, « Barre du bas ») #}

@@ -101,6 +101,7 @@ a.reglage:hover .reglage__libelle { color: var(--rose); }
   cursor: pointer;
 }
 .reglage--bouton:hover { color: var(--rose); }
+.reglages__spotify { margin: var(--e-3) 0 0; }
 .reglages__fin { margin: var(--e-5) 0 0; }
 
 /* Mes imports : une carte encadrée par import */
@@ -160,38 +161,43 @@ a.reglage:hover .reglage__libelle { color: var(--rose); }
 }
 .depot--survol { border-color: var(--rose); }
 .depot .icone { width: 32px; height: 32px; margin: 0 auto var(--e-3); }
+.depot__choisir { width: auto; display: inline-block; padding-left: 22px; padding-right: 22px; }
+.depot__choisir:focus-within { outline: 2px solid var(--rose); outline-offset: 2px; }
 .depot__formats {
   margin: var(--e-3) 0 0;
   font-size: var(--t-legende);
   color: var(--texte-doux);
   word-spacing: 1em;
 }
-/* Fichiers choisis, avec leur plateforme détectée (ou la raison du refus) */
-.depot__liste { list-style: none; margin: var(--e-4) 0 0; padding: 0; text-align: left; }
-.depot__ligne {
-  display: flex;
-  gap: var(--e-2);
-  align-items: flex-start;
-  justify-content: space-between;
-  border-top: 1px solid var(--texte-doux);
-  padding: var(--e-2) 0;
-}
-.depot__ligne:last-child { border-bottom: 1px solid var(--texte-doux); }
-.depot__infos { min-width: 0; }
-.depot__nom { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-.depot__plateforme { margin: var(--e-1) 0 0; font-size: var(--t-legende); color: var(--texte-doux); }
-.depot__refus { margin: var(--e-1) 0 0; border-left: 3px solid var(--rose); padding-left: var(--e-2); }
-.depot__refus-titre { margin: 0; font-weight: 600; }
-.depot__refus-texte { margin: var(--e-1) 0 0; font-size: var(--t-legende); }
-.depot__retirer {
+/* Fichiers choisis : une ligne encadrée par fichier ; refusé = cadre rose et icône d'alerte */
+.choisis { margin: 0 0 var(--e-4); }
+.choisis__liste { list-style: none; margin: 0 0 var(--e-4); padding: 0; display: grid; gap: var(--e-2); }
+.choisis__ligne { min-width: 0; border: 1px solid var(--texte-doux); padding: var(--e-2) var(--e-1) var(--e-2) var(--e-3); }
+.choisis__haut { display: flex; align-items: center; gap: 10px; }
+.choisis__infos { flex: 1; min-width: 0; }
+.choisis__nom { margin: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choisis__plateforme { margin: 0; font-size: var(--t-legende); color: var(--texte-doux); }
+.choisis__alerte { display: none; flex: none; width: 22px; height: 22px; color: var(--rose); }
+.choisis__retirer {
   flex: none;
-  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
   border: 0;
-  padding: var(--e-1);
+  background: none;
   color: var(--texte);
   cursor: pointer;
 }
-.depot .depot__retirer .icone { width: 20px; height: 20px; margin: 0; }
+.choisis__retirer:hover { color: var(--rose); }
+.choisis__retirer .icone { width: 20px; height: 20px; }
+.choisis__ligne--refusee { border: 2px solid var(--rose); }
+.choisis__ligne--refusee .choisis__alerte { display: block; }
+.choisis__refus { padding: var(--e-1) var(--e-2) var(--e-1) 0; font-size: var(--t-petit); }
+.choisis__refus p { margin: 0; }
+.choisis__refus-titre { font-size: 15px; font-weight: 800; }
+.choisis__refus-texte { color: var(--texte-doux); }
 .depot__case {
   display: flex;
   gap: var(--e-2);

@@ -269,22 +269,44 @@ a { color: inherit; }
 }
 .bouton--danger:hover { background: var(--rose); color: var(--sur-couleur); }
 
-/* Nuancier de la page provisoire */
-.nuancier {
+/* Pied de page : en bas de l'écran même si la page est courte. Sur téléphone, seulement sur
+   l'accueil public (pied--telephone) ; sur ordinateur, partout. */
+body { min-height: 100vh; display: flex; flex-direction: column; }
+.contenu { width: 100%; }
+.pied { display: none; margin-top: auto; border-top: var(--bordure); font-size: 15px; }
+.pied--telephone { display: block; }
+.pied__marque { display: flex; align-items: center; gap: var(--e-2); padding: 22px var(--e-4); }
+.pied__logo { width: 32px; height: 32px; isolation: isolate; }
+.pied__nom { font-family: var(--police-titre); font-size: 22px; line-height: 1; text-transform: uppercase; }
+.pied__colonnes {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: var(--e-2);
-  padding: 0;
-  margin: 0;
-  list-style: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 18px var(--e-4) 0;
+  border-top: var(--bordure);
 }
-.nuancier li {
-  aspect-ratio: 1;
-  display: flex;
-  align-items: flex-end;
-  padding: var(--e-1);
-  font-size: var(--t-axe);
-  color: var(--sur-couleur);
+.pied__colonne { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.pied__colonne a { padding: 2px 0; text-decoration: none; }
+.pied a:hover { color: var(--rose); }
+.pied__titre { font-family: var(--police-titre); font-size: 16px; text-transform: uppercase; color: var(--texte-doux); }
+.pied__bas { padding: 22px var(--e-4) 26px; font-size: var(--t-legende); color: var(--texte-doux); }
+.pied__bas p { margin: 0; }
+
+/* « Importer » sur téléphone, « Importer ton historique » sur ordinateur */
+.header__suite { display: none; }
+
+/* Petits téléphones (360 px et moins) : le header sans compte tient sur la largeur */
+@media (max-width: 389px) {
+  .header { gap: var(--e-2); padding-left: 14px; padding-right: 14px; }
+  .header__logo { width: 28px; height: 28px; }
+  .header__nom { font-size: 18px; }
+  .header__droite { gap: var(--e-2); }
+  .header .bouton-petit { padding: 0 10px; }
+}
+@media (max-width: 339px) {
+  .header__nom { font-size: 16px; }
+  .header__lien, .header .bouton-petit { font-size: 13px; }
+  .header .bouton-petit { padding: 0 8px; }
 }
 
 /* Barre du haut avec flèche retour */
@@ -361,6 +383,26 @@ a.barre-bas__lien:hover { color: var(--rose); }
   .header { padding: var(--e-3) 28px; }
   .header__logo { width: 46px; height: 46px; }
   .header__nom { font-size: 32px; }
+  .header__droite { gap: var(--e-4); }
+  .header__lien { font-size: 17px; }
+  .header__suite { display: inline; }
+  .header .bouton-petit { height: 48px; padding: 0 var(--e-4); font-size: 16px; }
+
+  .pied { display: block; }
+  .pied__haut {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 32px;
+    max-width: calc(1120px + 2 * 32px);
+    margin: 0 auto;
+    padding: 36px 32px;
+  }
+  .pied__marque { align-self: start; padding: 0; }
+  .pied__logo { width: 40px; height: 40px; }
+  .pied__nom { font-size: 26px; }
+  .pied__colonnes { gap: 32px; padding: 0; border-top: 0; }
+  .pied__bas { padding: 18px 32px; border-top: var(--bordure); }
+  .pied__bas p { max-width: 1120px; margin: 0 auto; }
 
   /* Ordinateur : menu Stats – Posters – Jeux en haut, pas de barre du bas */
   .menu-haut {

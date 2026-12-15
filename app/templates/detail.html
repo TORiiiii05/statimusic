@@ -28,7 +28,7 @@
 {% block contenu %}
   {% set ecoutes = page and page.unite == 'ecoutes' %}
   <div class="detail-barre">
-    {# Flèche retour : la page d'avant (js/stats.js), sinon Stats #}
+    {# Flèche retour : la page d'avant (js/retour.js), sinon Stats #}
     <a class="detail-barre__retour" href="{{ url_for('pages.stats') }}" data-retour aria-label="Retour">{{ icone('retour') }}</a>
     <a class="pastille-periode" href="{{ url_for('parametres.filtres', retour=request.path) }}">{{ periode }}{{ icone('chevron', 'pastille-periode__chevron') }}</a>
   </div>

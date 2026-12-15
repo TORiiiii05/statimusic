@@ -1,0 +1,27 @@
+{# Règles de docs/cadrage_v2.md (« Règles de données ») en phrases simples. #}
+{% extends 'infos/page.html' %}
+{% block titre %}Comment on compte tes écoutes – Statimusic{% endblock %}
+{% block titre_page %}Comment on compte tes écoutes{% endblock %}
+{% block texte %}
+  {% set regles = [
+    ("Une écoute compte", "À partir de 10 secondes réellement écoutées. Les intros plus courtes comptent aussi, si tu vas jusqu'au bout."),
+    ("Un skip", "C'est une écoute de moins de 10 secondes. Le taux de skip s'affiche pour les titres lancés au moins 10 fois."),
+    ("Le temps d'écoute", "C'est le temps vraiment écouté, pas la durée du titre. YouTube ne le donne pas : on l'estime avec la durée de la vidéo et l'heure de la suivante."),
+    ("Les mix", "Sur YouTube, une vidéo de plus de 10 minutes est un mix : elle compte dans ton temps total, mais seulement dans le top des mix."),
+    ("Les versions", "Single, album et remaster d'un même morceau sont regroupés. Live, remix et versions accélérées restent à part."),
+    ("Les featurings", "L'écoute compte en entier pour chaque artiste crédité."),
+    ("Les doublons", "Un export qui recouvre une période déjà importée ne compte pas deux fois."),
+    ("L'heure", "Toutes les dates sont dans ton fuseau horaire, choisi dans tes paramètres."),
+  ] %}
+  <ol class="regles">
+    {% for nom, texte in regles %}
+      <li class="regles__ligne">
+        <span class="regles__numero" aria-hidden="true">{{ '%02d'|format(loop.index) }}</span>
+        <div>
+          <h2 class="regles__nom">{{ nom }}</h2>
+          <p class="regles__texte">{{ texte|replace(' :', ' :') }}</p>
+        </div>
+      </li>
+    {% endfor %}
+  </ol>
+{% endblock %}

@@ -1,45 +1,58 @@
-{# Zone de dépôt et suivi de l'import (Importer, Mes imports). Script : js/envoi.js.
-   Deezer, Spotify (lot 4), YouTube et YouTube Music (lot 4b), plusieurs fichiers à la fois. #}
+{# Zone de dépôt (Importer, Mes imports). Scripts : js/suivi.js puis js/envoi.js.
+   Deezer, Spotify (lot 4), YouTube et YouTube Music (lot 4b), plusieurs fichiers à la fois.
+   traitement (Importer) : une fois les fichiers envoyés, la page Traitement prend la suite.
+   Sinon (Mes imports), le suivi continue sur place. #}
 {% from 'partials/icones.html' import icone %}
-<form id="envoi" class="depot" novalidate>
-  {{ icone('envoi') }}
-  <label class="bouton bouton--principal">
-    Choisir mes fichiers
-    <input class="visuellement-cache" type="file" name="fichier" accept=".xlsx,.json,.zip,.html,.htm" multiple>
-  </label>
-  <p class="depot__formats">.xlsx .json .zip .html</p>
-  <ul class="depot__liste" hidden></ul>
+<form id="envoi" class="envoi" novalidate>
+  <div class="depot">
+    {{ icone('envoi') }}
+    <label class="bouton bouton--principal depot__choisir">
+      Choisir mes fichiers
+      <input class="visuellement-cache" type="file" name="fichier" accept=".xlsx,.json,.zip,.html,.htm" multiple>
+    </label>
+    <p class="depot__formats">.xlsx .json .zip .html</p>
+    {% if config.OUTILS_DEV %}
+      <label class="depot__case">
+        <input type="checkbox" name="faux_export">
+        <span>Outils de dev : faux export de test (ajoute « Ciel, Mon Mari » au catalogue)</span>
+      </label>
+    {% endif %}
+  </div>
+  <div class="choisis" hidden>
+    <h2 class="titre-section">Fichiers choisis</h2>
+    <ul class="choisis__liste"></ul>
+    <button class="bouton bouton--principal" type="submit" disabled>Lancer l'import</button>
+  </div>
   <template id="depot-ligne">
-    <li class="depot__ligne">
-      <div class="depot__infos">
-        <p class="depot__nom"></p>
-        <p class="depot__plateforme"></p>
-        <div class="depot__refus" hidden>
-          <p class="depot__refus-titre">Aïe, le site n'aime pas trop cette musique-là</p>
-          <p class="depot__refus-texte"></p>
+    <li class="choisis__ligne">
+      <div class="choisis__haut">
+        {{ icone('alerte', 'choisis__alerte') }}
+        <div class="choisis__infos">
+          <p class="choisis__nom"></p>
+          <p class="choisis__plateforme"></p>
         </div>
+        <button class="choisis__retirer" type="button">{{ icone('croix') }}</button>
       </div>
-      <button class="depot__retirer" type="button" aria-label="Retirer ce fichier">{{ icone('croix') }}</button>
+      <div class="choisis__refus" hidden>
+        <p class="choisis__refus-titre">Aïe, le site n'aime pas trop cette musique‑là</p>
+        <p class="choisis__refus-texte"></p>
+      </div>
     </li>
   </template>
-  {% if config.OUTILS_DEV %}
-    <label class="depot__case">
-      <input type="checkbox" name="faux_export">
-      <span>Outils de dev : faux export de test (ajoute « Ciel, Mon Mari » au catalogue)</span>
-    </label>
-  {% endif %}
-  <button class="bouton bouton--principal" type="submit" disabled>Lancer l'import</button>
 </form>
 
-<div id="suivi" class="suivi" hidden{% if reprendre %} data-reprendre="1"{% endif %}>
-  <h2 class="suivi__titre">Analyse de ton historique…</h2>
+<div id="suivi" class="suivi" hidden{% if reprendre %} data-reprendre="1"{% endif %}
+     data-adresse="{{ url_for('envoi.suivi') }}">
+  <h2 class="suivi__titre">{{ 'On envoie tes fichiers…' if traitement else 'Analyse de ton historique…' }}</h2>
   <div class="suivi__barre"><div class="suivi__rempli"></div></div>
   <p class="suivi__texte" aria-live="polite"></p>
-  <p class="legende">Tu peux quitter la page, ça continue sans toi. Compte environ 2 minutes pour un gros historique.</p>
+  <p class="legende">{{ "Reste sur la page le temps de l'envoi. Après, tu pourras partir." if traitement
+      else 'Tu peux quitter la page, ça continue sans toi. Compte environ 2 minutes pour un gros historique.' }}</p>
   <p class="message-erreur" role="alert" hidden></p>
-  <a class="bouton bouton--principal" href="{{ url_for('pages.stats') }}" hidden>Voir mes stats</a>
+  <a class="bouton bouton--principal suivi__stats" href="{{ url_for('pages.stats') }}" hidden>Voir mes stats</a>
 </div>
+<script src="{{ static_v('js/suivi.js') }}" defer></script>
 <script src="{{ static_v('js/envoi.js') }}" defer
         data-autorisation="{{ url_for('envoi.autorisation') }}"
         data-lancer="{{ url_for('envoi.lancer') }}"
-        data-suivi="{{ url_for('envoi.suivi') }}"></script>
+        {% if traitement %}data-traitement="{{ url_for('envoi.traitement') }}"{% endif %}></script>

@@ -71,8 +71,8 @@ def create_app(reglages=None):
 
     dossier_static = Path(app.static_folder)
 
-    @lru_cache(maxsize=None)
-    def empreinte(fichier):
+    @lru_cache(maxsize=256)
+    def empreinte(fichier, modifie_le):
         contenu = (dossier_static / fichier).read_bytes()
         return hashlib.sha256(contenu).hexdigest()[:10]
 
@@ -80,7 +80,7 @@ def create_app(reglages=None):
     def outils_gabarits():
         def static_v(fichier):
             """Adresse d'un fichier du site, qui change quand le fichier change."""
-            return url_for("static", filename=fichier, v=empreinte(fichier))
+            return url_for("static", filename=fichier, v=empreinte(fichier, (dossier_static / fichier).stat().st_mtime_ns))
 
         return {"static_v": static_v}
 
@@ -122,8 +122,10 @@ def create_app(reglages=None):
     from app.comptes.parametres import parametres
     from app.comptes.routes import comptes
     from app.envoi import envoi
+    from app.publiques import page_introuvable, publiques
     from app.routes import pages
 
-    for blueprint in (pages, comptes, parametres, envoi):
+    for blueprint in (pages, comptes, parametres, envoi, publiques):
         app.register_blueprint(blueprint)
+    app.register_error_handler(404, page_introuvable)
     return app

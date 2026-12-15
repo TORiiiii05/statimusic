@@ -1,5 +1,19 @@
 # Journal des changements
 
+## Lot 6 – Pages publiques et import (15/12/2026)
+
+- Accueil public (`accueil.html`) à la place de la page provisoire : aperçus dessinés en code avec des chiffres inventés, course des artistes animée une fois quand elle arrive à l'écran. Un compte connecté va toujours sur ses stats.
+- Pied de page : partout sur ordinateur, seulement sur l'accueil public sur téléphone. Lien vers Spotify aussi dans Paramètres > À propos.
+- Importer complet : tutos d'export dépliables (Spotify ouvert), fichiers choisis encadrés, deux colonnes sur ordinateur. Page « Comment obtenir mon historique », lisible sans compte, avec les mêmes tutos.
+- Page Traitement `/importer/traitement` : logo qui rebondit et change de couleurs (au plus 3 fois par seconde, immobile si les animations sont réduites), avancement, bouton « Voir mes stats » à la fin, étapes d'installation selon le téléphone. Importer y renvoie pendant un import. Mes imports garde son suivi sur place ; code commun dans `static/js/suivi.js`.
+- « Comment on compte tes écoutes » (8 règles), page 404, pages Mentions légales et Confidentialité (texte à l'étape 11). Plus aucun lien vide.
+- Cachés en attendant leur lot : compte démo et bouton « Installer l'appli » (lot 9), « Rejoindre une partie » (lot 8). Captures des tutos et de l'iPhone : emplacements gris.
+- Boutons retour de tout le site : ils ramènent à la page d'où l'on vient, au même endroit du défilement (`static/js/retour.js`).
+- Après le premier test de Jules : cadre visible et plus grand autour du logo de Traitement ; vraie capture de la page Stats sur l'accueil (`static/img/accueil-stats.webp`, photos libres de droits).
+- En développement, un style ou un script modifié est pris en compte sans relancer le site.
+- Corrections après relecture : le header sans compte tient sur les téléphones de 320 à 375 px ; suivi d'import perdu (réseau, déconnexion) distingué d'un import raté, avec « Réessayer » ou « Me reconnecter » ; messages d'un envoi raté en français ; page 404 sans menu pour un compte sans historique.
+- Tests : `tests/test_pages_publiques.py`.
+
 ## Lot 5d – Stats complètes : points techniques (14/12/2026)
 
 - Seuil du skip à 10 s (au lieu de 30 s) : moins de 10 s est un skip, 10 s ou plus une écoute valide, partout. La validité est recalculée à partir des secondes : les anciens historiques suivent la règle sans réimport. `supabase/migrations/0011_lot5d.sql` demande le recalcul de tous les comptes. Valeurs attendues des tests refaites (`tests/donnees/*_attendu.md`).

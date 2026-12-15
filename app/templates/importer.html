@@ -1,9 +1,16 @@
-{# Importer, version provisoire (lot 3) : la page complète (tutos, compte démo,
-   compte démo) arrive au lot 6. #}
+{# Importer (maquettes « Importer », téléphone et ordinateur) : page d'arrivée d'un compte sans
+   historique. Le bandeau « Découvre Statimusic sans attendre » (compte démo) arrive au lot 9,
+   en haut de la colonne de droite. #}
 {% extends 'comptes/page.html' %}
 {% from 'partials/icones.html' import icone %}
+{% from 'partials/tutos.html' import tutos %}
 
 {% block titre %}Importer – Statimusic{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ static_v('css/public.css') }}">
+{% endblock %}
 
 {% block header_droite %}
   <nav class="header__droite">
@@ -11,9 +18,19 @@
   </nav>
 {% endblock %}
 
+{% block contenu_classe %}contenu--importer{% endblock %}
+
 {% block contenu %}
-  <h1 class="titre-page">Importe ton historique</h1>
-  <p>Dépose un ou plusieurs fichiers : Deezer, Spotify, YouTube et YouTube Music.</p>
-  {% include 'partials/depot.html' %}
-  <p class="mention">Tes données servent uniquement à calculer tes stats. Elles ne sont jamais revendues. <a href="#">Politique de confidentialité</a></p>
+  <div class="importer">
+    <div class="importer__depot">
+      <h1 class="titre-page">Importe ton historique</h1>
+      <p class="texte-doux">Dépose un ou plusieurs fichiers&nbsp;: Deezer, Spotify, YouTube et YouTube Music.</p>
+      {% with traitement = true %}{% include 'partials/depot.html' %}{% endwith %}
+      <p class="mention importer__donnees">Tes données servent uniquement à calculer tes stats. Elles ne sont jamais revendues. <a href="{{ url_for('publiques.confidentialite') }}">Politique de confidentialité</a></p>
+    </div>
+    <section class="importer__tutos">
+      <h2 class="titre-section">Comment obtenir mon historique&nbsp;?</h2>
+      {{ tutos('importer') }}
+    </section>
+  </div>
 {% endblock %}

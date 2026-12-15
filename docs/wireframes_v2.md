@@ -76,7 +76,8 @@ Communs aux trois : flèche retour et pastille de la période en haut (tout l'hi
 - Ordinateur (décidé le 02/12/2026) : menu en haut (logo, Stats · Posters · Jeux, recherche, Amis, Paramètres), rangée de raccourcis collée dessous avec le rappel des filtres à droite. Contenu en grille : 3 chiffres sur une ligne, 3 podiums côte à côte, graphiques deux par deux (évolution + course, plateformes + horloge), skips artistes, skips sons et mix sur une ligne, récap en pleine largeur. Pas de barre du bas.
 
 ### Traitement ✅
-- Moment DVD, barre de progression, « Encore environ 2 minutes. Tu peux quitter la page, ça continue sans toi. »
+- Moment DVD, barre de progression, étape en cours, puis « Compte environ 2 minutes pour un gros historique. Tu peux quitter la page, ça continue sans toi. » (pas de temps restant calculé, décidé le 14/12/2026).
+- Fin : « Ton historique est prêt » et « Voir mes stats », sans ouverture automatique (décidé le 14/12/2026). Échec : « Aïe, ça a sauté », l'explication et « Retour à Importer ». Suivi perdu (réseau) : « On a perdu le fil » et « Réessayer » ; compte déconnecté : « Tu as été déconnecté » et « Me reconnecter » ; dans les deux cas l'import continue.
 - Section « Une dernière manip, promis » : installer l'appli sur l'écran d'accueil. iPhone : 3 étapes (Partager → Sur l'écran d'accueil → Ajouter) + capture. Android : bouton « Installer l'appli » + solution de secours par le menu ⋮. Lien « Plus tard ».
 - Sur ordinateur, la section d'installation n'apparaît pas (pas de QR code).
 - Fin du traitement pour qui arrive d'une invitation : « Ton historique est prêt », « Rejoindre le salon » / « Aller à l'accueil ».
@@ -89,7 +90,8 @@ Communs aux trois : flèche retour et pastille de la période en haut (tout l'hi
 - « Un son passe, à qui est-il ? » : texte sur le son roulette (inspiré de Photo Roulette, la règle en deux phrases) + capture d'un résultat de manche.
 - « Comment ça marche » : 3 blocs numérotés (demande ton historique, explore en attendant, importe tes fichiers).
 - Pas de section « promesses » (retirée : elle répétait « Comment ça marche »). Sur téléphone, une seule image pour les stats : la course des artistes, animée.
-- Pied de page : Rejoindre une partie, Comment on compte tes écoutes, mentions légales, confidentialité.
+- Boutons « Découvrir sans attendre » cachés jusqu'au lot 9, « Rejoindre une partie » jusqu'au lot 8 (décidé le 14/12/2026).
+- Pied de page : Rejoindre une partie, lien vers Spotify (aussi dans Paramètres > À propos), Comment on compte tes écoutes, mentions légales, confidentialité.
 
 ## Décisions qui touchent d'autres pages
 

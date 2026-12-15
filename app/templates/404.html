@@ -1,0 +1,32 @@
+{# 404 (design_v2.md, « Pages courtes ») : le vinyle tourne, accroche sur sa rayure et revient. #}
+{% extends 'base.html' %}
+{% set nav = 'infos' if a_historique else None %}
+
+{% block titre %}Page introuvable – Statimusic{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ static_v('css/public.css') }}">
+{% endblock %}
+
+{% block contenu %}
+  <div class="introuvable">
+    <div class="introuvable__chiffres" role="img" aria-label="Erreur 404">
+      <span>4</span>
+      <span class="introuvable__vinyle">
+        {% include 'partials/logo.svg' %}
+        <svg class="introuvable__rayure" viewBox="0 0 200 200">
+          <path d="M28 132 L176 64" stroke-width="6"/><path d="M150 52 l8 22" stroke-width="4"/>
+        </svg>
+      </span>
+      <span>4</span>
+    </div>
+    <h1 class="introuvable__texte">Ce titre n'existe pas dans ton historique</h1>
+    {% if a_historique %}
+      <a class="bouton bouton--principal" href="{{ url_for('pages.stats') }}">Retour à mes stats</a>
+    {% elif g.utilisateur %}
+      <a class="bouton bouton--principal" href="{{ url_for('envoi.importer') }}">Retour à Importer</a>
+    {% else %}
+      <a class="bouton bouton--principal" href="{{ url_for('pages.accueil') }}">Retour à l'accueil</a>
+    {% endif %}
+  </div>
+{% endblock %}
