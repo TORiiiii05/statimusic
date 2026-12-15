@@ -40,7 +40,7 @@
     {% endif %}
 
     {% if skips %}
-      <p class="note">Un skip, c'est une écoute de moins de 10 s. Le taux n'est calculé que pour les titres lancés au moins 10 fois.</p>
+      <p class="note">Un skip, c'est une écoute de moins de 10 s. Le taux n'est calculé que pour les titres lancés au moins 10 fois. <a href="{{ url_for('publiques.comment_on_compte') }}">Comment on compte tes écoutes</a></p>
     {% endif %}
   {% endif %}
 {% endblock %}

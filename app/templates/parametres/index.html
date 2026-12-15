@@ -66,10 +66,12 @@
   <section class="reglages__section">
     <h2 class="reglages__titre">À propos</h2>
     <ul class="reglages__liste">
-      {{ ligne('Comment on compte tes écoutes', grise=True, note='Bientôt') }}
-      {{ ligne('Mentions légales', grise=True, note='Bientôt') }}
-      {{ ligne('Confidentialité', grise=True, note='Bientôt') }}
+      {{ ligne('Comment on compte tes écoutes', url_for('publiques.comment_on_compte')) }}
+      {{ ligne('Mentions légales', url_for('publiques.mentions_legales')) }}
+      {{ ligne('Confidentialité', url_for('publiques.confidentialite')) }}
     </ul>
+    {# Règles de Spotify : un lien vers Spotify (le pied de page n'apparaît pas sur téléphone) #}
+    <p class="mention reglages__spotify">Une partie des images vient de <a href="https://open.spotify.com" target="_blank" rel="noopener noreferrer">Spotify</a>.</p>
   </section>
 
   <div class="reglages__fin">

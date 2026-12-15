@@ -9,7 +9,7 @@ RACINE = Path(__file__).resolve().parent.parent
 STATIC = RACINE / "app" / "static"
 
 
-def test_page_provisoire_repond(client):
+def test_accueil_public_repond(client):
     reponse = client.get("/")
     assert reponse.status_code == 200
     html = reponse.get_data(as_text=True)

@@ -10,6 +10,7 @@
 - **Ordinateur** : menu en haut (logo, Stats · Posters · Jeux, recherche, Amis, Paramètres), pas de barre du bas (décidé le 02/12/2026).
 - On peut toujours revenir à Stats générales.
 - **Retour** : ramène à la page précédente, à la même position de défilement.
+- **Boutons retour** (règle du site, décidée par Jules le 15/12/2026) : un bouton retour ramène à la page d'où l'on vient, au même endroit du défilement, sauf exception logique (un formulaire validé ne compte pas). Page ouverte directement : le bouton mène à la page logique (Paramètres, Stats, Accueil…). Le texte devient « Retour » si ce n'est pas la page prévue.
 - **Retour automatique** : un lien de partie ou d'invitation ouvert sans être connecté ramène, après connexion ou inscription, à la partie ou à l'invitation.
 - **Vocabulaire** : les jeux ne sont jamais présentés comme réservés aux soirées (pas de « ce soir », « prochaine soirée »).
 

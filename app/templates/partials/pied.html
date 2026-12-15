@@ -1,0 +1,31 @@
+{# Pied de page (design_v2.md) : sur ordinateur partout, sur téléphone seulement sur l'accueil public.
+   À ajouter : « Jeux » et « Rejoindre une partie » au lot 8, « Découvrir sans attendre » au lot 9. #}
+<footer class="pied{% if accueil_public %} pied--telephone{% endif %}">
+  <div class="pied__haut">
+    <div class="pied__marque">
+      {% with classe_logo = 'pied__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
+      <span class="pied__nom">Statimusic</span>
+    </div>
+    <div class="pied__colonnes">
+      <nav class="pied__colonne" aria-label="Menu du pied de page">
+        <span class="pied__titre">Menu</span>
+        {% if g.utilisateur %}
+          <a href="{{ url_for('pages.stats') }}">Stats</a>
+          <a href="{{ url_for('pages.posters') }}">Posters</a>
+        {% else %}
+          <a href="{{ url_for('comptes.inscription') }}">Importer ton historique</a>
+        {% endif %}
+        <a href="{{ url_for('publiques.comment_on_compte') }}">Comment on compte tes écoutes</a>
+      </nav>
+      <nav class="pied__colonne" aria-label="Informations légales">
+        <span class="pied__titre">Légal</span>
+        <a href="{{ url_for('publiques.mentions_legales') }}">Mentions légales</a>
+        <a href="{{ url_for('publiques.confidentialite') }}">Confidentialité</a>
+      </nav>
+    </div>
+  </div>
+  <div class="pied__bas">
+    {# Règles de Spotify : un lien vers Spotify (décidé le 13/12/2026) #}
+    <p>© 2026 Statimusic – une partie des images vient de <a href="https://open.spotify.com" target="_blank" rel="noopener noreferrer">Spotify</a></p>
+  </div>
+</footer>

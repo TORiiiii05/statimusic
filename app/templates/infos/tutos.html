@@ -1,0 +1,12 @@
+{# Comment obtenir mon historique : les tutos d'Importer, sans dépôt. Lisible sans compte. #}
+{% extends 'infos/page.html' %}
+{% from 'partials/tutos.html' import tutos %}
+{% block titre %}Comment obtenir mon historique – Statimusic{% endblock %}
+{% block titre_page %}Comment obtenir mon historique&nbsp;?{% endblock %}
+{% block texte %}
+  <p class="texte-doux">Demande ton export à chaque plateforme, puis {{ 'ajoute le fichier dans Mes imports' if contexte == 'imports' else 'dépose le fichier sur Statimusic' }}.</p>
+  {{ tutos(contexte) }}
+  {% if not g.utilisateur %}
+    <a class="bouton bouton--principal tutos__suite" href="{{ url_for('comptes.inscription') }}">Importer ton historique</a>
+  {% endif %}
+{% endblock %}

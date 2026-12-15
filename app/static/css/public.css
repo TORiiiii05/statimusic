@@ -1,0 +1,319 @@
+/* Accueil public, pages d'information, tutos, Importer sur ordinateur, Traitement et 404 (lot 6).
+   Valeurs : docs/design_v2.md et maquettes correspondantes. */
+
+.texte-doux { margin: 0 0 var(--e-4); color: var(--texte-doux); }
+.conseil {
+  margin: 0 0 var(--e-4);
+  padding-left: var(--e-3);
+  border-left: 3px solid var(--rose);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.a-venir {
+  margin: 0;
+  padding: var(--e-3);
+  border: 2px dashed var(--texte-doux);
+  color: var(--texte-doux);
+}
+.sur-ordi { display: none; }
+.traitement .bouton { margin-top: var(--e-4); }
+
+/* Accueil ------------------------------------------------------------------ */
+.contenu--plein { max-width: none; padding: 0; }
+.contenu--plein > .message-info { margin: var(--e-4); }
+.bloc { padding: 34px var(--e-4); }
+.bloc__grille { max-width: 1120px; margin: 0 auto; }
+.bloc p { margin: 0; }
+.bloc__titre { font-size: var(--t-titre); line-height: 1; }
+.bloc--rose { background: var(--rose); color: var(--sur-couleur); padding: var(--e-5) var(--e-4); }
+.bloc--rose ::selection { background: var(--sur-couleur); color: var(--rose); }
+
+.hero { padding-top: 30px; padding-bottom: 30px; }
+.hero__grille { display: grid; gap: 22px; }
+.hero__texte { display: flex; flex-direction: column; gap: var(--e-3); }
+.hero__titre { font-size: var(--t-hero); line-height: .92; }
+.hero__titre em { display: block; font-style: normal; color: var(--rose); }
+.hero__phrase { font-size: var(--t-intro); line-height: 1.4; }
+
+/* Bloc bleu tramé, avec une vraie capture du haut de la page Stats */
+.visuel {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background-color: var(--bleu);
+  background-image: radial-gradient(var(--sur-couleur) 1.6px, transparent 1.8px);
+  background-size: 9px 9px;
+}
+.visuel__capture { display: block; width: 100%; max-width: 440px; height: auto; border: var(--bordure); }
+
+.plateformes { border-top: var(--bordure); border-bottom: var(--bordure); padding: 18px var(--e-4); }
+.plateformes__liste {
+  display: flex;
+  justify-content: space-around;
+  gap: var(--e-2);
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+  font-family: var(--police-titre);
+  font-size: 15px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.apercus, .apercus__texte { display: grid; gap: var(--e-3); }
+.apercu { min-width: 0; border: var(--bordure); padding: 16px; }
+.apercu--podium { display: none; }
+.apercu__titre { font-family: var(--police-titre); font-size: 20px; line-height: 1.2; text-transform: uppercase; }
+
+.exemple-podium { display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin-top: 18px; text-align: center; }
+.exemple-podium__marche { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.exemple-podium__photo { width: 84px; max-width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--bleu); }
+.exemple-podium__rang { font-family: var(--police-titre); font-size: 20px; line-height: 1.2; }
+.exemple-podium__nom { font-size: 15px; font-weight: 800; white-space: nowrap; }
+.exemple-podium__marche--01 { flex: 1.3; }
+.exemple-podium__marche--01 .exemple-podium__photo { width: 116px; background: var(--rose); }
+.exemple-podium__marche--01 .exemple-podium__rang { font-size: 30px; color: var(--rose); }
+.exemple-podium__marche--03 .exemple-podium__photo { width: 76px; background: var(--texte); }
+
+/* Course d'exemple : 5 lignes de 36 px. Au repos, le classement final.
+   Pour chaque artiste, place et longueur en 2019 (1), 2020 (2) et à la fin. */
+.exemple-course__piste { display: flex; gap: 10px; height: 180px; margin-top: 10px; overflow: hidden; }
+.exemple-course__rangs {
+  flex: none;
+  width: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--police-titre);
+  font-size: 18px;
+  line-height: 36px;
+}
+.exemple-course__rangs li:first-child { color: var(--rose); }
+.exemple-course__lignes { position: relative; flex: 1; min-width: 0; }
+.exemple-course__ligne {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transform: translateY(calc(var(--place) * 36px));
+}
+.exemple-course__barre { flex: none; width: var(--longueur); height: 26px; background: var(--bleu); }
+.exemple-course__nom { font-size: var(--t-legende); font-weight: 600; white-space: nowrap; }
+.exemple-course__ligne--1 { --place-1: 3; --longueur-1: 20%; --place-2: 1; --longueur-2: 42%; --place: 0; --longueur: 62%; }
+.exemple-course__ligne--2 { --place-1: 4; --longueur-1: 12%; --place-2: 3; --longueur-2: 30%; --place: 1; --longueur: 48%; }
+.exemple-course__ligne--3 { --place-1: 1; --longueur-1: 34%; --place-2: 0; --longueur-2: 50%; --place: 2; --longueur: 40%; }
+.exemple-course__ligne--4 { --place-1: 2; --longueur-1: 27%; --place-2: 4; --longueur-2: 24%; --place: 3; --longueur: 31%; }
+.exemple-course__ligne--5 { --place-1: 0; --longueur-1: 44%; --place-2: 2; --longueur-2: 36%; --place: 4; --longueur: 24%; }
+.exemple-course__ligne--1 .exemple-course__barre { background: var(--rose); }
+.exemple-course__annees { display: inline-grid; }
+.exemple-course__annees span { grid-area: 1 / 1; opacity: 0; }
+.exemple-course__annees span:last-child { opacity: 1; }
+
+.exemple-course--joue .exemple-course__ligne { animation: course-place 5s ease-in-out; }
+.exemple-course--joue .exemple-course__barre { animation: course-longueur 5s ease-in-out; }
+.exemple-course--joue .exemple-course__annees span:nth-child(1) { animation: course-annee-1 5s step-end; }
+.exemple-course--joue .exemple-course__annees span:nth-child(2) { animation: course-annee-2 5s step-end; }
+.exemple-course--joue .exemple-course__annees span:nth-child(3) { animation: course-annee-3 5s step-end; }
+@keyframes course-place {
+  0%, 20% { transform: translateY(calc(var(--place-1) * 36px)); }
+  45%, 60% { transform: translateY(calc(var(--place-2) * 36px)); }
+  90%, 100% { transform: translateY(calc(var(--place) * 36px)); }
+}
+@keyframes course-longueur {
+  0% { width: 0; }
+  20% { width: var(--longueur-1); }
+  45%, 60% { width: var(--longueur-2); }
+  90%, 100% { width: var(--longueur); }
+}
+@keyframes course-annee-1 { 0% { opacity: 1; } 32%, 100% { opacity: 0; } }
+@keyframes course-annee-2 { 0% { opacity: 0; } 32% { opacity: 1; } 75%, 100% { opacity: 0; } }
+@keyframes course-annee-3 { 0% { opacity: 0; } 75%, 100% { opacity: 1; } }
+
+.jeu { display: grid; gap: 18px; }
+.jeu__texte { display: grid; gap: 12px; }
+.jeu__titre { font-size: 46px; line-height: .95; }
+.jeu__accroche { font-size: var(--t-intro); font-weight: 600; }
+.manche { background: var(--fond); color: var(--texte); padding: 16px; }
+.manche__numero { font-size: var(--t-petit); color: var(--texte-doux); }
+.manche__resultat { display: flex; align-items: center; gap: var(--e-3); }
+.manche__pochette { flex: none; width: 72px; height: 72px; background: var(--bleu); }
+.manche__reponse { font-family: var(--police-titre); font-size: 24px; line-height: 1.05; text-transform: uppercase; }
+.manche .manche__son { margin-top: 2px; font-size: var(--t-petit); color: var(--texte-doux); }
+
+.marche-a-suivre { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
+.marche-a-suivre li { border: var(--bordure); padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.marche-a-suivre__numero { font-family: var(--police-titre); font-size: 34px; line-height: 1; color: var(--rose); }
+.marche-a-suivre h3 { font-size: 22px; line-height: 1.2; }
+.marche-a-suivre p { font-size: 15px; color: var(--texte-doux); }
+
+/* Tutos -------------------------------------------------------------------- */
+.tutos { border-top: 1px solid var(--texte-doux); }
+.tuto { border-bottom: 1px solid var(--texte-doux); }
+.tuto__titre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 0;
+  list-style: none;
+  cursor: pointer;
+}
+.tuto__titre::-webkit-details-marker { display: none; }
+.tuto__titre::after {
+  content: "+";
+  flex: none;
+  width: 28px;
+  text-align: center;
+  font-family: var(--police-titre);
+  font-size: 30px;
+  line-height: 1;
+}
+.tuto[open] > .tuto__titre::after { content: "−"; }
+.tuto__titre:hover { color: var(--rose); }
+.tuto__nom { display: block; font-family: var(--police-titre); font-size: 24px; line-height: 1.05; text-transform: uppercase; }
+.tuto__delai { display: block; margin-top: 2px; font-size: var(--t-petit); color: var(--texte-doux); }
+.tutos__suite { margin-top: var(--e-5); }
+
+.etapes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+  margin: 0;
+  padding: 4px 0 18px;
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.etapes__ligne { display: flex; gap: 12px; }
+.etapes__ligne > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.etapes__ligne a { font-weight: 600; text-underline-offset: 3px; }
+.etapes__ligne a:hover { color: var(--rose); }
+.etapes__numero { flex: none; width: 28px; font-family: var(--police-titre); font-size: 20px; line-height: 1.1; color: var(--rose); }
+
+/* Emplacement gris, en attendant les vraies captures */
+.capture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 150px;
+  background: rgba(242, 238, 230, .1);
+  font-size: var(--t-legende);
+  color: var(--texte-doux);
+}
+.etapes .capture { margin-left: 40px; }
+
+/* Comment on compte tes écoutes --------------------------------------------- */
+.regles { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--texte-doux); }
+.regles__ligne { display: flex; gap: var(--e-3); padding: 16px 0; border-bottom: 1px solid var(--texte-doux); }
+.regles__numero { flex: none; width: 32px; font-family: var(--police-titre); font-size: 24px; line-height: 1.1; color: var(--rose); }
+.regles__nom { font-family: var(--police-texte); font-size: 17px; font-weight: 800; text-transform: none; }
+.regles__texte { margin: 4px 0 0; font-size: 15px; color: var(--texte-doux); }
+
+/* Traitement ----------------------------------------------------------------- */
+/* Le cadre est visible : on voit le logo toucher les bords */
+.dvd { position: relative; height: clamp(260px, 42vh, 380px); margin: 0 0 22px; overflow: hidden; border: var(--bordure); }
+.dvd__logo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 92px;
+  height: 92px;
+  margin: -46px 0 0 -46px;
+  isolation: isolate;
+}
+.dvd--bouge .dvd__logo { left: 0; top: 0; margin: 0; will-change: transform; }
+.traitement { margin-top: 0; }
+.traitement .suivi__titre { font-size: 30px; line-height: 1.05; }
+.installation { margin-top: 36px; padding-top: 24px; border-top: var(--bordure); }
+.installation .titre-section { margin: 0; }
+.installation p { margin: var(--e-3) 0; font-size: 15px; }
+.installation .capture { height: 170px; }
+.installation .installation__appareil { font-weight: 800; }
+.installation .lien-bouton { margin-top: 22px; font-size: var(--t-texte); text-underline-offset: 4px; }
+
+/* 404 -------------------------------------------------------------------------- */
+.introuvable { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: var(--e-5) 0; text-align: center; }
+.introuvable__chiffres { display: flex; align-items: center; gap: 6px; font-family: var(--police-titre); font-size: 170px; line-height: 1; }
+.introuvable__vinyle {
+  position: relative;
+  flex: none;
+  width: 140px;
+  height: 140px;
+  isolation: isolate;
+  animation: accroche 2.6s ease-in-out .3s;
+}
+.introuvable__vinyle svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.introuvable__rayure path { fill: none; stroke: var(--fond); stroke-linecap: round; }
+.introuvable__texte { max-width: 14ch; font-size: 28px; line-height: 1.1; }
+/* Le disque part, la rayure le fait sauter trois fois au même endroit, puis il revient */
+@keyframes accroche {
+  0% { transform: rotate(0) scale(1); }
+  36% { transform: rotate(250deg) scale(1.15); }
+  41% { transform: rotate(222deg) scale(1.15); }
+  47% { transform: rotate(250deg) scale(1.15); }
+  52% { transform: rotate(222deg) scale(1.15); }
+  58% { transform: rotate(250deg) scale(1.15); }
+  63% { transform: rotate(222deg) scale(1.15); }
+  100% { transform: rotate(0) scale(1); }
+}
+
+@media (max-width: 359px) {
+  .plateformes__liste { font-size: 13px; }
+  .hero__titre { font-size: 64px; }
+  .introuvable__chiffres { font-size: 140px; }
+  .introuvable__vinyle { width: 112px; height: 112px; }
+}
+
+/* Traitement sur téléphone : le moment DVD prend le haut de l'écran, sans header (maquette) */
+@media (max-width: 899px) {
+  .page-traitement .header { display: none; }
+}
+
+@media (min-width: 900px) {
+  .sur-ordi { display: inline; }
+  .sur-tel { display: none; }
+  .bloc { padding: 72px 32px; }
+  .bloc__titre { font-size: 48px; }
+  .bloc--rose { padding: 64px 32px; }
+  .hero { padding-top: 64px; padding-bottom: 56px; }
+  .hero__grille { grid-template-columns: 1.1fr 1fr; align-items: center; gap: 48px; }
+  .hero__texte { gap: 22px; align-items: flex-start; }
+  .hero__titre { font-size: 108px; line-height: .9; }
+  .hero__phrase { font-size: 21px; line-height: 1.45; max-width: 30ch; }
+  .hero__bouton { width: auto; padding-left: 28px; padding-right: 28px; }
+  .visuel { padding: 36px; background-size: 10px 10px; }
+  .plateformes { padding: 22px 32px; }
+  .plateformes__liste { font-size: 22px; }
+  .apercus { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; align-items: center; }
+  .apercus__texte p { font-size: 17px; }
+  .apercu { padding: 22px; }
+  .apercu--podium { display: block; }
+  .jeu { grid-template-columns: 1.3fr 1fr; align-items: center; gap: 48px; }
+  .jeu__titre { font-size: 72px; }
+  .jeu__accroche { font-size: 21px; }
+  .jeu__texte p:last-child { font-size: 17px; max-width: 52ch; }
+  .manche { padding: 28px; display: grid; gap: 16px; }
+  .manche__pochette { width: 110px; height: 110px; }
+  .manche__reponse { font-size: 34px; }
+  .marche-a-suivre { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 24px; }
+  .marche-a-suivre li { padding: 22px; gap: 8px; }
+  .marche-a-suivre__numero { font-size: 40px; }
+  .marche-a-suivre h3 { font-size: 24px; }
+  .marche-a-suivre p { font-size: 16px; }
+
+  /* Importer : deux colonnes, dépôt à gauche, tutos à droite */
+  .contenu--traitement { max-width: calc(1120px + 2 * 32px); padding: 32px; }
+  .contenu--traitement .dvd { height: clamp(320px, 56vh, 600px); margin-bottom: 28px; }
+  .contenu--traitement .dvd__logo { width: 128px; height: 128px; margin: -64px 0 0 -64px; }
+  .contenu--traitement .dvd--bouge .dvd__logo { margin: 0; }
+  .contenu--traitement .traitement, .contenu--traitement .installation { max-width: 600px; margin-left: auto; margin-right: auto; }
+  .contenu--importer { max-width: calc(1120px + 2 * 32px); padding: 56px 32px; }
+  .importer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; align-items: start; }
+  .importer .titre-page { font-size: 56px; line-height: 1.05; }
+  .importer__tutos .titre-section { margin-top: 0; }
+}

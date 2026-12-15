@@ -15,7 +15,7 @@
     {{ champ('mdp', 'Mot de passe', erreur, type='password', autocomplete='new-password',
              aide='8 caractères minimum.') }}
     {{ choix_fuseau(fuseaux, valeurs.fuseau or fuseau_defaut, erreur) }}
-    <p class="mention">En créant ton compte, tu acceptes la <a href="#">politique de confidentialité</a>.</p>
+    <p class="mention">En créant ton compte, tu acceptes la <a href="{{ url_for('publiques.confidentialite') }}">politique de confidentialité</a>.</p>
     <button class="bouton bouton--principal" type="submit">Créer mon compte</button>
   </form>
   <p class="autre-page">Déjà un compte ? <a href="{{ url_for('comptes.connexion') }}">Se connecter</a></p>

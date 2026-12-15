@@ -1,0 +1,60 @@
+{# Tutos d'export, partagés par Importer et Comment obtenir mon historique.
+   Textes de Jules (Spotify, Deezer). Dépliables sans JavaScript, plusieurs ouverts à la fois.
+   contexte : 'importer' (dépôt sur la même page), 'imports' (Mes imports), 'site' (autres cas).
+   Captures : emplacements gris, à remplacer avant l'étape 12. #}
+
+{% macro etape(numero) -%}
+<li class="etapes__ligne"><span class="etapes__numero" aria-hidden="true">{{ '%02d'|format(numero) }}</span><span>{{ caller() }}</span></li>
+{%- endmacro %}
+
+{% macro capture() -%}
+<li class="capture" aria-hidden="true">Capture d'écran de la page</li>
+{%- endmacro %}
+
+{% macro site(adresse, texte) -%}
+<a href="{{ adresse }}" target="_blank" rel="noopener noreferrer">{{ texte }}</a>
+{%- endmacro %}
+
+{% macro tuto(nom, delai, conseil, ouvert=False) -%}
+<details class="tuto"{% if ouvert %} open{% endif %}>
+  <summary class="tuto__titre">
+    <span><span class="tuto__nom">{{ nom }}</span><span class="tuto__delai">{{ delai }}</span></span>
+  </summary>
+  <ol class="etapes">{{ caller() }}</ol>
+  <p class="conseil">{{ conseil|replace(' :', ' :') }}</p>
+</details>
+{%- endmacro %}
+
+{% macro tutos(contexte) -%}
+{% set ou = {'importer': '<span class="sur-tel">ci-dessus</span><span class="sur-ordi">à gauche</span>'|safe, 'imports': 'dans Mes imports', 'site': 'sur Statimusic'}[contexte] %}
+{% set verbe = 'ajoute' if contexte == 'imports' else 'dépose' %}
+<p class="conseil">La demande d'export se fait <b>sur ordinateur</b>, depuis le site de chaque plateforme.</p>
+<div class="tutos">
+  {% call tuto('Spotify', 'Quelques heures à quelques jours', "Ne coche que l'historique étendu : la plupart des gens reçoivent leur fichier en moins de 48 h.", ouvert=True) %}
+    {% call etape(1) %}Connecte-toi sur {{ site('https://www.spotify.com/fr/account/privacy', 'spotify.com/fr/account/privacy') }}.{% endcall %}
+    {% call etape(2) %}Coche uniquement «&nbsp;Sélectionner l'historique de streaming étendu&nbsp;». Pas besoin de «&nbsp;Données de compte&nbsp;» ni de «&nbsp;Journal technique&nbsp;».{% endcall %}
+    {% call etape(3) %}Clique sur «&nbsp;Demander des données&nbsp;» en bas de page.{% endcall %}
+    {{ capture() }}
+    {% call etape(4) %}Confirme avec l'e-mail de vérification que Spotify t'envoie.{% endcall %}
+    {% call etape(5) %}Attends quelques heures à quelques jours&nbsp;: tu reçois un e-mail avec un lien de téléchargement.{% endcall %}
+    {% call etape(6) %}Télécharge le ZIP et {{ verbe }}-le {{ ou }} (ou seulement les fichiers .json).{% endcall %}
+  {% endcall %}
+  {% call tuto('YouTube et YouTube Music', 'Quelques heures, un jour au plus', "Un seul export couvre YouTube et YouTube Music. Ne coche que l'historique : le fichier reste léger, et tes commentaires et abonnements ne partent pas avec.") %}
+    {% call etape(1) %}Connecte-toi sur {{ site('https://takeout.google.com', 'takeout.google.com') }} avec le compte Google que tu utilises sur YouTube.{% endcall %}
+    {% call etape(2) %}Clique sur «&nbsp;Tout désélectionner&nbsp;», puis coche seulement «&nbsp;YouTube et YouTube Music&nbsp;».{% endcall %}
+    {% call etape(3) %}Clique sur «&nbsp;Toutes les données YouTube incluses&nbsp;», désélectionne tout et coche uniquement «&nbsp;historique&nbsp;».{% endcall %}
+    {{ capture() }}
+    {% call etape(4) %}Clique sur «&nbsp;Étape suivante&nbsp;», garde «&nbsp;Exporter une fois&nbsp;» et le format .zip, puis «&nbsp;Créer une exportation&nbsp;».{% endcall %}
+    {% call etape(5) %}Quand l'e-mail arrive, télécharge le ZIP et {{ verbe }}-le {{ ou }} tel quel, sans l'ouvrir.{% endcall %}
+  {% endcall %}
+  {% call tuto('Deezer', 'Environ 7 jours', "Attention : Deezer ne prévient pas toujours par e-mail quand tes données sont prêtes. N'attends pas le mail, va vérifier toi-même au bout d'une semaine.") %}
+    {% call etape(1) %}Connecte-toi sur {{ site('https://www.deezer.com/fr', 'deezer.com') }}, clique sur ton avatar en haut à droite, puis «&nbsp;Paramètres du compte&nbsp;».{% endcall %}
+    {% call etape(2) %}Dans la section «&nbsp;Informations privées&nbsp;», clique sur «&nbsp;Mes données personnelles&nbsp;».{% endcall %}
+    {{ capture() }}
+    {% call etape(3) %}Clique sur «&nbsp;Demander mes données&nbsp;» et entre le code de vérification reçu par e-mail.{% endcall %}
+    {% call etape(4) %}Tu reçois un e-mail qui confirme ta demande.{% endcall %}
+    {% call etape(5) %}Après environ 7 jours, retourne dans «&nbsp;Mes données personnelles&nbsp;»&nbsp;: le lien de téléchargement y apparaît quand tes données sont prêtes.{% endcall %}
+    {% call etape(6) %}Dans le ZIP téléchargé, {{ verbe }} le fichier .xlsx {{ ou }}.{% endcall %}
+  {% endcall %}
+</div>
+{%- endmacro %}

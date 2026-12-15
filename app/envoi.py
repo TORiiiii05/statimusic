@@ -1,4 +1,4 @@
-"""Importer (page provisoire jusqu'au lot 6) et envoi des exports, pour le compte connecté.
+"""Importer, Traitement (lot 6) et envoi des exports, pour le compte connecté.
 
 Envoi (décidé le 09/12/2026) : le serveur donne au navigateur une autorisation d'envoi
 par fichier, rangé dans le dossier du compte (exports/<compte>/<nom au hasard>.<extension>),
@@ -19,7 +19,7 @@ le lecteur de la plateforme revérifie tout (un faux fichier finit en erreur, av
 
 import uuid
 
-from flask import Blueprint, abort, current_app, jsonify, render_template, request, session
+from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, session, url_for
 
 from app import services
 from app.comptes.session import connexion_requise, limiteur, uid
@@ -110,7 +110,18 @@ def plateforme_notee(extension: str, devinee) -> str:
 @envoi.route("/importer")
 @connexion_requise
 def importer():
-    return render_template("importer.html", reprendre=import_en_cours())
+    if import_en_cours():
+        return redirect(url_for("envoi.traitement"))
+    return render_template("importer.html")
+
+
+@envoi.route("/importer/traitement")
+@connexion_requise
+def traitement():
+    """Moment DVD et avancement de l'import lancé dans cette session."""
+    if not _imports_suivis():
+        return redirect(url_for("envoi.importer"))
+    return render_template("traitement.html")
 
 
 def _imports_suivis() -> list[dict]:

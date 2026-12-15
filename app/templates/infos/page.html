@@ -1,0 +1,14 @@
+{# Pages d'information : barre retour et titre (design_v2.md, « Pages courtes »). #}
+{% extends 'base.html' %}
+{% from 'partials/formulaires.html' import barre_retour %}
+{% set nav = 'infos' if a_historique else None %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ static_v('css/public.css') }}">
+{% endblock %}
+
+{% block contenu %}
+  {{ barre_retour(retour[0], retour[1]) }}
+  <h1 class="titre-page">{% block titre_page %}{% endblock %}</h1>
+  {% block texte %}{% endblock %}
+{% endblock %}

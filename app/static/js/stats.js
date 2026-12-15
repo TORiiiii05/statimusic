@@ -54,21 +54,6 @@
     });
   }
 
-  // ---------- Flèche retour des pages détail : la page d'avant, si elle est du site ----------
-
-  function retour() {
-    document.querySelectorAll("[data-retour]").forEach((lien) => {
-      lien.addEventListener("click", (evenement) => {
-        let memeSite = false;
-        try { memeSite = new URL(document.referrer).origin === window.location.origin; } catch (e) { /* aucune */ }
-        if (memeSite && window.history.length > 1) {
-          evenement.preventDefault();
-          window.history.back();
-        }
-      });
-    });
-  }
-
   // ---------- Course des artistes ----------
   // Top du moment : à chaque pas, les 3, 5 ou 7 premiers ; un artiste qui sort du top
   // disparaît, celui qui entre apparaît. La première fois, la course attend un appui sur
@@ -384,7 +369,6 @@
   function demarrer() {
     raccourcis();
     bascules();
-    retour();
     document.querySelectorAll("[data-course]").forEach(course);
     document.querySelectorAll("[data-horloge]").forEach(horloge);
     voirPlus();

@@ -2,7 +2,8 @@
 // 1. chaque fichier choisi est listé avec sa plateforme, devinée sur place (rien n'est envoyé) ;
 // 2. pour chaque fichier, le serveur donne une autorisation d'envoi, puis le navigateur
 //    l'envoie directement dans le stockage privé ;
-// 3. le serveur crée un import par fichier, puis la page suit leur avancement.
+// 3. le serveur crée un import par fichier, puis la page Traitement suit leur avancement
+//    (Importer), ou le suivi continue sur place (Mes imports) : js/suivi.js.
 // Le serveur revérifie tout : la détection ici sert seulement à prévenir tout de suite.
 (function () {
   var script = document.currentScript;
@@ -11,7 +12,7 @@
   var ADRESSES = {
     autorisation: script.dataset.autorisation,
     lancer: script.dataset.lancer,
-    suivi: script.dataset.suivi,
+    traitement: script.dataset.traitement,
   };
   var JETON = document.querySelector('meta[name="csrf-token"]').content;
   var TYPES = {
@@ -23,21 +24,25 @@
   var CODES = { Deezer: 'deezer', Spotify: 'spotify', YouTube: 'youtube' };
   var TAILLE_MAX = 50 * 1024 * 1024;   // limite du stockage gratuit de Supabase
   var FICHIERS_MAX = 10;
-  var REFUS = 'Ce fichier ne correspond pas à un historique d’écoute.';
+  var REFUS = 'Ce fichier ne correspond pas à un historique d’écoute. Retire-le pour continuer.';
   var REFUS_GOOGLE_SANS_HISTORIQUE = 'Ce zip de Google ne contient pas ton historique YouTube. Dans Takeout, coche « YouTube et YouTube Music », avec « historique » dedans.';
   var REFUS_SPOTIFY_RAPIDE = 'C’est l’export rapide de Spotify (une seule année). Demande plutôt l’« historique de streaming étendu » : il contient tout, depuis tes débuts.';
 
   var champ = formulaire.fichier;
-  var liste = formulaire.querySelector('.depot__liste');
+  var zone = formulaire.querySelector('.depot');
+  var blocChoisis = formulaire.querySelector('.choisis');
+  var liste = formulaire.querySelector('.choisis__liste');
   var modele = document.getElementById('depot-ligne');
   var bouton = formulaire.querySelector('button[type="submit"]');
-  var suivi = document.getElementById('suivi');
-  var rempli = suivi.querySelector('.suivi__rempli');
-  var texte = suivi.querySelector('.suivi__texte');
-  var erreur = suivi.querySelector('.message-erreur');
-  var lienStats = suivi.querySelector('a');
+  var blocSuivi = document.getElementById('suivi');
   var choisis = [];   // { fichier, extension, plateforme, refus, ligne }
   var enCours = false;
+
+  function liberer() {
+    enCours = false;
+    mettreAJourBouton();
+  }
+  var suivi = window.creerSuivi(blocSuivi, { fini: liberer, erreur: liberer });
 
   // Détection ------------------------------------------------------------
 
@@ -94,7 +99,7 @@
   function mettreAJourBouton() {
     var refuse = choisis.some(function (c) { return c.refus || !c.plateforme; });
     bouton.disabled = enCours || !choisis.length || refuse;
-    liste.hidden = !choisis.length;
+    blocChoisis.hidden = !choisis.length;
   }
 
   function retirer(element) {
@@ -110,9 +115,10 @@
     if (dejaLa) return;
     var ligne = modele.content.firstElementChild.cloneNode(true);
     var element = { fichier: fichier, extension: extension(fichier.name), ligne: ligne };
-    ligne.querySelector('.depot__nom').textContent = fichier.name;
-    ligne.querySelector('.depot__plateforme').textContent = '…';
-    ligne.querySelector('.depot__retirer').addEventListener('click', function () {
+    ligne.querySelector('.choisis__nom').textContent = fichier.name;
+    ligne.querySelector('.choisis__plateforme').textContent = '…';
+    ligne.querySelector('.choisis__retirer').setAttribute('aria-label', 'Retirer ' + fichier.name);
+    ligne.querySelector('.choisis__retirer').addEventListener('click', function () {
       if (!enCours) retirer(element);
     });
     choisis.push(element);
@@ -123,12 +129,13 @@
     verdict.then(function (resultat) {
       element.plateforme = resultat.plateforme;
       element.refus = resultat.refus;
-      var nomPlateforme = ligne.querySelector('.depot__plateforme');
+      var nomPlateforme = ligne.querySelector('.choisis__plateforme');
       nomPlateforme.textContent = resultat.plateforme || '';
       nomPlateforme.hidden = !resultat.plateforme;
       if (resultat.refus) {
-        ligne.querySelector('.depot__refus').hidden = false;
-        ligne.querySelector('.depot__refus-texte').textContent = resultat.refus;
+        ligne.classList.add('choisis__ligne--refusee');
+        ligne.querySelector('.choisis__refus').hidden = false;
+        ligne.querySelector('.choisis__refus-texte').textContent = resultat.refus;
       }
       mettreAJourBouton();
     });
@@ -148,12 +155,12 @@
   // Glisser-déposer sur ordinateur (marche sans être écrit, wireframes_v2.md).
   formulaire.addEventListener('dragover', function (e) {
     e.preventDefault();
-    formulaire.classList.add('depot--survol');
+    zone.classList.add('depot--survol');
   });
-  formulaire.addEventListener('dragleave', function () { formulaire.classList.remove('depot--survol'); });
+  formulaire.addEventListener('dragleave', function () { zone.classList.remove('depot--survol'); });
   formulaire.addEventListener('drop', function (e) {
     e.preventDefault();
-    formulaire.classList.remove('depot--survol');
+    zone.classList.remove('depot--survol');
     ajouterTous(e.dataTransfer.files);
   });
 
@@ -171,16 +178,9 @@
     });
   }
 
-  function montrerErreur(message) {
-    erreur.textContent = message;
-    erreur.hidden = false;
-    enCours = false;
-    mettreAJourBouton();
-  }
-
   // Un fichier : autorisation, puis envoi direct dans le stockage privé.
   function envoyerFichier(element, numero, total) {
-    texte.textContent = total > 1 ? 'Envoi du fichier ' + numero + ' sur ' + total : 'Envoi du fichier';
+    suivi.ecrire(total > 1 ? 'Envoi du fichier ' + numero + ' sur ' + total : 'Envoi du fichier');
     return envoyerJson(ADRESSES.autorisation, { extension: element.extension }).then(function (autorisation) {
       return fetch(autorisation.adresse, {
         method: 'PUT',
@@ -194,56 +194,13 @@
     });
   }
 
-  // Un raté de connexion (réseau, serveur occupé) ne coupe pas le suivi : on réessaie
-  // un peu plus tard. Le message n'apparaît qu'après plusieurs ratés d'affilée.
-  var ESSAIS_MAX = 6;
-  var rates = 0;
-
-  function rater(message, definitif) {
-    rates += 1;
-    if (definitif || rates >= ESSAIS_MAX) {
-      montrerErreur(message || 'On n’arrive plus à suivre l’import, mais il continue sans toi. Reviens sur cette page dans quelques minutes.');
-    } else {
-      setTimeout(suivre, 2000 * rates);
-    }
-  }
-
-  function suivre() {
-    fetch(ADRESSES.suivi, { headers: { Accept: 'application/json' } }).then(function (reponse) {
-      if (reponse.status === 401) return rater('Tu as été déconnecté. Reconnecte-toi : ton import continue.', true);
-      if (reponse.status === 404) return rater('Cet import n’existe plus. Il a peut-être été retiré.', true);
-      if (!reponse.ok) return rater();
-      return reponse.json().then(afficher, function () { rater(); });
-    }, function () { rater(); });
-  }
-
-  function afficher(etat) {
-    rates = 0;
-    erreur.hidden = true;
-    rempli.style.width = etat.part + '%';
-    texte.textContent = etat.texte;
-    if (etat.statut === 'termine') {
-      lienStats.hidden = false;
-      enCours = false;
-      if (etat.erreur) {   // un des fichiers n'est pas passé, les autres oui
-        erreur.textContent = etat.erreur;
-        erreur.hidden = false;
-      }
-      mettreAJourBouton();
-    } else if (etat.statut === 'erreur') {
-      montrerErreur(etat.erreur);
-    } else {
-      setTimeout(suivre, 1500);
-    }
-  }
-
   // Retour sur la page pendant un import : le suivi reprend tout seul.
-  if (suivi.dataset.reprendre) {
-    suivi.hidden = false;
+  if (blocSuivi.dataset.reprendre) {
+    suivi.preparer();
     enCours = true;
     mettreAJourBouton();
-    texte.textContent = 'On reprend le suivi…';
-    suivre();
+    suivi.ecrire('On reprend le suivi…');
+    suivi.suivre();
   }
 
   formulaire.addEventListener('submit', function (evenement) {
@@ -252,11 +209,7 @@
     var aEnvoyer = choisis.slice();
     enCours = true;
     mettreAJourBouton();
-    suivi.hidden = false;
-    erreur.hidden = true;
-    rates = 0;
-    lienStats.hidden = true;
-    rempli.style.width = '0%';
+    suivi.preparer();
     var fauxExport = formulaire.faux_export ? formulaire.faux_export.checked : false;
 
     // Un fichier après l'autre : un gros envoi à la fois passe mieux sur un téléphone.
@@ -268,10 +221,14 @@
     }, Promise.resolve()).then(function () {
       return envoyerJson(ADRESSES.lancer, { fichiers: envoyes, faux_export: fauxExport });
     }).then(function () {
+      if (ADRESSES.traitement) {
+        window.location.assign(ADRESSES.traitement);
+        return;
+      }
       aEnvoyer.forEach(retirer);
       enCours = true;
       mettreAJourBouton();
-      suivre();
-    }).catch(function (e) { montrerErreur(e.message); });
+      suivi.suivre();
+    }).catch(function (e) { suivi.echouer(e.message); });
   });
 })();

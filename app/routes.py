@@ -17,9 +17,6 @@ journal = logging.getLogger(__name__)
 
 pages = Blueprint("pages", __name__)
 
-# Palette des graphiques (design_v2.md), affichée sur la page provisoire.
-PALETTE = [f"--g{i}" for i in range(1, 13)]
-
 # /images : au-delà, la page garde ses emplacements gris (limite des 30 s de Heroku).
 DELAI_IMAGES = 20
 # Les recherches d'images tournent ici ; une recherche trop lente continue après la
@@ -31,7 +28,7 @@ _recherches = ThreadPoolExecutor(max_workers=4, thread_name_prefix="images")
 def accueil():
     if g.get("utilisateur"):
         return redirect(url_for("pages.stats"))
-    return render_template("provisoire.html", palette=PALETTE)
+    return render_template("accueil.html")
 
 
 def source_stats() -> lecture.SourceStats:

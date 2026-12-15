@@ -657,11 +657,12 @@ def test_aucun_script_dans_les_pages():
 def test_retour_sur_importer_pendant_un_import_reprend_le_suivi(site):
     app, simule, _, _, lea, _ = site
     client = client_de(app, lea)
-    assert "data-reprendre" not in client.get("/importer").get_data(as_text=True)
+    assert client.get("/importer").status_code == 200
     imp = simule.base.ajouter_import(lea, "deezer", f"{lea}/export.xlsx", "export.xlsx")
     with client.session_transaction() as session:
         session["envoi_imports"] = [imp["id"]]
-    assert "data-reprendre" in client.get("/importer").get_data(as_text=True)
+    reponse = client.get("/importer")   # la page Traitement prend la suite (lot 6)
+    assert reponse.status_code == 302 and reponse.headers["Location"].endswith("/importer/traitement")
     assert "data-reprendre" in client.get("/parametres/imports").get_data(as_text=True)
     simule.base.imports[imp["id"]]["statut"] = "termine"
-    assert "data-reprendre" not in client.get("/importer").get_data(as_text=True)
+    assert client.get("/importer").status_code == 200

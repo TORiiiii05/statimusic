@@ -1,0 +1,111 @@
+{# Accueil public (maquettes « Accueil », téléphone et ordinateur). Aperçus dessinés en code,
+   avec des chiffres d'exemple inventés.
+   « Découvrir sans attendre » (compte démo) : boutons à ajouter au lot 9. #}
+{% extends 'base.html' %}
+{% set accueil_public = true %}
+
+{% block titre %}Statimusic – Explore ta musique{% endblock %}
+
+{% block head %}
+  <meta name="description" content="Toutes tes écoutes Deezer, Spotify, YouTube et YouTube Music, en stats et en jeu entre amis.">
+  <link rel="stylesheet" href="{{ static_v('css/public.css') }}">
+  <script src="{{ static_v('js/accueil.js') }}" defer></script>
+{% endblock %}
+
+{% block contenu_classe %}contenu--plein{% endblock %}
+
+{% block contenu %}
+  <section class="bloc hero">
+    <div class="bloc__grille hero__grille">
+      <div class="hero__texte">
+        <h1 class="hero__titre">Explore <em>ta musique</em></h1>
+        <p class="hero__phrase">Découvre l'artiste que tu as le plus écouté de tous les temps, et celui de tes amis.</p>
+        <a class="bouton bouton--principal hero__bouton" href="{{ url_for('comptes.inscription') }}">Importer ton historique</a>
+      </div>
+      {# Capture de la vraie page Stats, chiffres inventés. Photos libres : crédits dans les mentions légales. #}
+      <div class="visuel">
+        <img class="visuel__capture" src="{{ static_v('img/accueil-stats.webp') }}" width="440" height="392"
+             alt="Exemple de page Stats : 6 603 h d'écoute, 2 h 35 par jour, 1 874 artistes. Top artistes : Daft Punk, Michael Jackson, France Gall.">
+      </div>
+    </div>
+  </section>
+
+  <section class="plateformes" aria-label="Plateformes compatibles">
+    <ul class="plateformes__liste">
+      <li>Spotify</li><li>Deezer</li><li>YouTube</li><li>YouTube Music</li>
+    </ul>
+  </section>
+
+  <section class="bloc">
+    <div class="bloc__grille apercus">
+      <div class="apercu apercu--podium" role="img" aria-label="Exemple : podium du top artistes">
+        <p class="apercu__titre">Top artistes</p>
+        <div class="exemple-podium">
+          {% for rang, nom, duree in (('02', 'Angèle', '310 h'), ('01', 'Vald', '420 h'), ('03', 'Daft Punk', '285 h')) %}
+            <div class="exemple-podium__marche exemple-podium__marche--{{ rang }}">
+              <span class="exemple-podium__photo"></span>
+              <span class="exemple-podium__rang">{{ rang }}</span>
+              <span class="exemple-podium__nom">{{ nom }}</span>
+              <span class="legende">{{ duree }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="apercus__texte">
+        <h2 class="bloc__titre">Des stats dans tous les sens</h2>
+        <p>Tes tops depuis le début, ton évolution<span class="sur-ordi"> année par année</span>, la course de tes artistes, <span class="sur-ordi">l'heure à laquelle tu écoutes le plus, </span>un récap pour chaque année.</p>
+      </div>
+      <div class="apercu exemple-course" role="img" aria-label="Exemple : la course des artistes">
+        <p class="apercu__titre">La course des artistes – <span class="exemple-course__annees"><span>2019</span><span>2020</span><span>2021</span></span></p>
+        <div class="exemple-course__piste">
+          <ol class="exemple-course__rangs">
+            {% for rang in range(1, 6) %}<li>{{ '%02d'|format(rang) }}</li>{% endfor %}
+          </ol>
+          <div class="exemple-course__lignes">
+            {% for nom in ('Vald', 'Angèle', 'Daft Punk', 'Orelsan', 'Stromae') %}
+              <div class="exemple-course__ligne exemple-course__ligne--{{ loop.index }}"><span class="exemple-course__barre"></span><span class="exemple-course__nom">{{ nom }}</span></div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloc bloc--rose">
+    <div class="bloc__grille jeu">
+      <div class="jeu__texte">
+        <h2 class="jeu__titre">Devine qui écoute quoi.</h2>
+        <p class="jeu__accroche">Tes stats, c'est mieux à plusieurs.</p>
+        <p>Le son roulette se joue entre amis, chacun sur son téléphone. À chaque manche, un son tiré de l'historique d'un joueur passe&nbsp;: devine à qui il appartient. Le plus rapide marque le plus de points.</p>
+      </div>
+      <div class="manche" role="img" aria-label="Exemple : résultat d'une manche, c'était le son de Léa">
+        <p class="manche__numero sur-ordi">Son roulette – manche 3 / 10</p>
+        <div class="manche__resultat">
+          <span class="manche__pochette"></span>
+          <div>
+            <p class="manche__reponse">C'était le son de Léa</p>
+            <p class="manche__son">Tout l'univers – Gjon's Tears</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloc">
+    <div class="bloc__grille">
+      <h2 class="bloc__titre">Comment ça marche</h2>
+      <ol class="marche-a-suivre">
+        {% for titre, texte in (
+          ('Demande ton historique', 'Sur Spotify, Deezer ou YouTube. Ça prend de quelques heures à une semaine selon la plateforme.'),
+          ('Importe tes fichiers', 'Dépose-les sur Statimusic : en quelques minutes, tout ton historique est analysé.'),
+          ('Profite', 'Explore tes stats dans tous les sens et lance une partie de son roulette avec tes potes.')) %}
+          <li>
+            <span class="marche-a-suivre__numero" aria-hidden="true">{{ '%02d'|format(loop.index) }}</span>
+            <h3>{{ titre }}</h3>
+            <p>{{ texte }}</p>
+          </li>
+        {% endfor %}
+      </ol>
+    </div>
+  </section>
+{% endblock %}

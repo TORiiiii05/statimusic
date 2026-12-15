@@ -1,0 +1,55 @@
+{# Traitement (maquettes « Traitement – iPhone » et « Android ») : moment DVD, avancement, puis
+   installation de l'appli selon le téléphone (rien sur ordinateur, js/traitement.js).
+   Lot 8 : écran de fin « Rejoindre le salon ». Lot 9 : bouton « Installer l'appli » sur Android. #}
+{% extends 'comptes/page.html' %}
+
+{% block titre %}Analyse de ton historique – Statimusic{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ static_v('css/public.css') }}">
+  <script src="{{ static_v('js/dvd.js') }}" defer></script>
+  <script src="{{ static_v('js/suivi.js') }}" defer></script>
+  <script src="{{ static_v('js/traitement.js') }}" defer></script>
+{% endblock %}
+
+{% block corps_classe %}page-traitement{% endblock %}
+
+{% block contenu_classe %}contenu--traitement{% endblock %}
+
+{% block contenu %}
+  <div class="dvd" aria-hidden="true">
+    {% with classe_logo = 'dvd__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
+  </div>
+
+  <div id="suivi" class="suivi traitement" data-adresse="{{ url_for('envoi.suivi') }}">
+    <h1 class="suivi__titre" aria-live="polite">Analyse de ton historique…</h1>
+    <div class="suivi__barre" role="progressbar" aria-label="Avancement de l'analyse" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="suivi__rempli"></div></div>
+    <p class="suivi__texte" aria-live="polite">On s'y met…</p>
+    <p class="legende traitement__attente">Compte environ 2 minutes pour un gros historique. Tu peux quitter la page, ça continue sans toi.</p>
+    <p class="message-erreur" role="alert" hidden></p>
+    <a class="bouton bouton--principal suivi__stats" href="{{ url_for('pages.stats') }}" hidden>Voir mes stats</a>
+    <a class="bouton bouton--principal traitement__retour" href="{{ url_for('envoi.importer') }}" hidden>Retour à Importer</a>
+  </div>
+
+  <section class="installation" hidden>
+    <h2 class="titre-section">Une dernière manip, promis</h2>
+    <p>Statimusic a été pensé comme une appli. Installe-le sur ton écran d'accueil&nbsp;: il s'ouvre en plein écran, comme une vraie appli, et tes stats sont à un appui.</p>
+    <div data-appareil="iphone" hidden>
+      <p class="installation__appareil">Sur iPhone</p>
+      <ol class="etapes">
+        {% for texte in ("Touche le bouton Partager (le carré avec une flèche) en bas de Safari.",
+                         "Choisis « Sur l'écran d'accueil ».",
+                         "Touche « Ajouter » en haut à droite.") %}
+          <li class="etapes__ligne"><span class="etapes__numero" aria-hidden="true">{{ '%02d'|format(loop.index) }}</span><span>{{ texte }}</span></li>
+        {% endfor %}
+      </ol>
+      <div class="capture" aria-hidden="true">Capture du menu Partager</div>
+    </div>
+    <div data-appareil="android" hidden>
+      <p class="installation__appareil">Sur Android</p>
+      <p>Ouvre le menu ⋮ de ton navigateur, puis «&nbsp;Installer l'application&nbsp;» ou «&nbsp;Ajouter à l'écran d'accueil&nbsp;».</p>
+    </div>
+    <button class="lien-bouton" type="button" data-plus-tard>Plus tard</button>
+  </section>
+{% endblock %}
