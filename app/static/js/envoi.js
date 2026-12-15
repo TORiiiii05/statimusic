@@ -24,6 +24,7 @@
   var CODES = { Deezer: 'deezer', Spotify: 'spotify', YouTube: 'youtube' };
   var TAILLE_MAX = 50 * 1024 * 1024;   // limite du stockage gratuit de Supabase
   var FICHIERS_MAX = 10;
+  var SOUCI = 'Oups, souci de notre côté. Réessaie dans un instant.';
   var REFUS = 'Ce fichier ne correspond pas à un historique d’écoute. Retire-le pour continuer.';
   var REFUS_GOOGLE_SANS_HISTORIQUE = 'Ce zip de Google ne contient pas ton historique YouTube. Dans Takeout, coche « YouTube et YouTube Music », avec « historique » dedans.';
   var REFUS_SPOTIFY_RAPIDE = 'C’est l’export rapide de Spotify (une seule année). Demande plutôt l’« historique de streaming étendu » : il contient tout, depuis tes débuts.';
@@ -166,14 +167,28 @@
 
   // Envoi -----------------------------------------------------------------
 
+  // Erreur dont le message est écrit pour la personne ; les autres (en anglais) ne s'affichent pas.
+  function souci(message) {
+    var erreur = new Error(message);
+    erreur.lisible = true;
+    return erreur;
+  }
+
+  function demander(adresse, options) {
+    return fetch(adresse, options).catch(function () {
+      throw souci('La connexion a coupé pendant l’envoi. Vérifie ton réseau, puis relance l’import.');
+    });
+  }
+
   function envoyerJson(adresse, donnees) {
-    return fetch(adresse, {
+    return demander(adresse, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': JETON },
       body: JSON.stringify(donnees || {}),
     }).then(function (reponse) {
-      if (reponse.status === 429) throw new Error('Doucement ! Trop d’envois d’un coup. Réessaie plus tard.');
-      if (!reponse.ok) throw new Error('Oups, souci de notre côté. Réessaie dans un instant.');
+      if (reponse.status === 401) throw souci('Tu as été déconnecté. Reconnecte-toi, puis relance l’import.');
+      if (reponse.status === 429) throw souci('Doucement ! Trop d’envois d’un coup. Réessaie plus tard.');
+      if (!reponse.ok) throw souci(SOUCI);
       return reponse.json();
     });
   }
@@ -182,12 +197,12 @@
   function envoyerFichier(element, numero, total) {
     suivi.ecrire(total > 1 ? 'Envoi du fichier ' + numero + ' sur ' + total : 'Envoi du fichier');
     return envoyerJson(ADRESSES.autorisation, { extension: element.extension }).then(function (autorisation) {
-      return fetch(autorisation.adresse, {
+      return demander(autorisation.adresse, {
         method: 'PUT',
         headers: { 'Content-Type': TYPES[element.extension] },
         body: element.fichier,
       }).then(function (reponse) {
-        if (!reponse.ok) throw new Error('« ' + element.fichier.name + ' » n’est pas passé. Réessaie dans un instant.');
+        if (!reponse.ok) throw souci('« ' + element.fichier.name + ' » n’est pas passé. Réessaie dans un instant.');
         return { fichier: autorisation.fichier, nom_fichier: element.fichier.name,
                  plateforme: CODES[element.plateforme] };
       });
@@ -229,6 +244,6 @@
       enCours = true;
       mettreAJourBouton();
       suivi.suivre();
-    }).catch(function (e) { suivi.echouer(e.message); });
+    }).catch(function (e) { suivi.echouer('envoi', e.lisible ? e.message : SOUCI); });
   });
 })();

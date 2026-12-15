@@ -2,24 +2,26 @@
 (function () {
   'use strict';
   var bloc = document.getElementById('suivi');
-  var titre = bloc.querySelector('.suivi__titre');
-  var attente = bloc.querySelector('.traitement__attente');
   var section = document.querySelector('.installation');
+  var reessayer = bloc.querySelector('.traitement__reessayer');
+  var reconnecter = bloc.querySelector('.traitement__reconnecter');
+  var retour = bloc.querySelector('.traitement__retour');
 
-  window.creerSuivi(bloc, {
-    fini: function () {
-      titre.textContent = 'Ton historique est prêt';
-      attente.hidden = true;
-      bloc.querySelector('.suivi__texte').textContent = '';   // le titre le dit déjà
+  var suivi = window.creerSuivi(bloc, {
+    fini: function () {},
+    erreur: function (genre) {
+      // Suivi perdu ou compte déconnecté : l'import continue, pas de retour à Importer.
+      reessayer.hidden = genre !== 'reseau';
+      reconnecter.hidden = genre !== 'deconnecte';
+      retour.hidden = genre !== 'import' && genre !== 'disparu';
+      if (!retour.hidden) section.hidden = true;   // d'abord réussir l'import
     },
-    erreur: function () {
-      titre.textContent = 'Aïe, ça a sauté';
-      attente.hidden = true;
-      bloc.querySelector('.suivi__texte').textContent = '';
-      bloc.querySelector('.traitement__retour').hidden = false;
-      section.hidden = true;   // d'abord réussir l'import
-    },
-  }).suivre();
+  });
+  reessayer.addEventListener('click', function () {
+    reessayer.hidden = true;
+    suivi.reessayer();
+  });
+  suivi.suivre();
 
   // Installation : rien sur ordinateur, ni si le site est déjà ouvert depuis l'écran d'accueil.
   // Un iPad récent se présente comme un Mac, mais avec un écran tactile.

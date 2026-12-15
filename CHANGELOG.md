@@ -11,6 +11,7 @@
 - Boutons retour de tout le site : ils ramènent à la page d'où l'on vient, au même endroit du défilement (`static/js/retour.js`).
 - Après le premier test de Jules : cadre visible et plus grand autour du logo de Traitement ; vraie capture de la page Stats sur l'accueil (`static/img/accueil-stats.webp`, photos libres de droits).
 - En développement, un style ou un script modifié est pris en compte sans relancer le site.
+- Corrections après relecture : le header sans compte tient sur les téléphones de 320 à 375 px ; suivi d'import perdu (réseau, déconnexion) distingué d'un import raté, avec « Réessayer » ou « Me reconnecter » ; messages d'un envoi raté en français ; page 404 sans menu pour un compte sans historique.
 - Tests : `tests/test_pages_publiques.py`.
 
 ## Lot 5d – Stats complètes : points techniques (14/12/2026)

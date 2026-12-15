@@ -1,6 +1,6 @@
 {# 404 (design_v2.md, « Pages courtes ») : le vinyle tourne, accroche sur sa rayure et revient. #}
 {% extends 'base.html' %}
-{% set nav = 'infos' %}
+{% set nav = 'infos' if a_historique else None %}
 
 {% block titre %}Page introuvable – Statimusic{% endblock %}
 
@@ -21,8 +21,10 @@
       <span>4</span>
     </div>
     <h1 class="introuvable__texte">Ce titre n'existe pas dans ton historique</h1>
-    {% if g.utilisateur %}
+    {% if a_historique %}
       <a class="bouton bouton--principal" href="{{ url_for('pages.stats') }}">Retour à mes stats</a>
+    {% elif g.utilisateur %}
+      <a class="bouton bouton--principal" href="{{ url_for('envoi.importer') }}">Retour à Importer</a>
     {% else %}
       <a class="bouton bouton--principal" href="{{ url_for('pages.accueil') }}">Retour à l'accueil</a>
     {% endif %}

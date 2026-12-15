@@ -77,7 +77,7 @@ Communs aux trois : flèche retour et pastille de la période en haut (tout l'hi
 
 ### Traitement ✅
 - Moment DVD, barre de progression, étape en cours, puis « Compte environ 2 minutes pour un gros historique. Tu peux quitter la page, ça continue sans toi. » (pas de temps restant calculé, décidé le 14/12/2026).
-- Fin : « Ton historique est prêt » et « Voir mes stats », sans ouverture automatique (décidé le 14/12/2026). Échec : « Aïe, ça a sauté », l'explication et « Retour à Importer ».
+- Fin : « Ton historique est prêt » et « Voir mes stats », sans ouverture automatique (décidé le 14/12/2026). Échec : « Aïe, ça a sauté », l'explication et « Retour à Importer ». Suivi perdu (réseau) : « On a perdu le fil » et « Réessayer » ; compte déconnecté : « Tu as été déconnecté » et « Me reconnecter » ; dans les deux cas l'import continue.
 - Section « Une dernière manip, promis » : installer l'appli sur l'écran d'accueil. iPhone : 3 étapes (Partager → Sur l'écran d'accueil → Ajouter) + capture. Android : bouton « Installer l'appli » + solution de secours par le menu ⋮. Lien « Plus tard ».
 - Sur ordinateur, la section d'installation n'apparaît pas (pas de QR code).
 - Fin du traitement pour qui arrive d'une invitation : « Ton historique est prêt », « Rejoindre le salon » / « Aller à l'accueil ».

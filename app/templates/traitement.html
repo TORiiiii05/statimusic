@@ -29,6 +29,9 @@
     <p class="legende traitement__attente">Compte environ 2 minutes pour un gros historique. Tu peux quitter la page, ça continue sans toi.</p>
     <p class="message-erreur" role="alert" hidden></p>
     <a class="bouton bouton--principal suivi__stats" href="{{ url_for('pages.stats') }}" hidden>Voir mes stats</a>
+    <button class="bouton bouton--principal traitement__reessayer" type="button" hidden>Réessayer</button>
+    {# Cette page renvoie elle-même vers la connexion, puis on y revient #}
+    <a class="bouton bouton--principal traitement__reconnecter" href="{{ url_for('envoi.traitement') }}" hidden>Me reconnecter</a>
     <a class="bouton bouton--principal traitement__retour" href="{{ url_for('envoi.importer') }}" hidden>Retour à Importer</a>
   </div>
 

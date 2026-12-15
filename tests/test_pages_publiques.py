@@ -111,7 +111,21 @@ def test_traitement_affiche_l_avancement(site):
 
 
 def test_404(site):
-    app, _, lea, _, _ = site
+    app, _, lea, tom, _ = site
     html = page(client_de(app), "/nulle-part", 404)
     assert "existe pas dans ton historique" in html and "Retour à l'accueil" in html
-    assert "Retour à mes stats" in page(client_de(app, lea), "/nulle-part", 404)
+    avec = page(client_de(app, lea), "/nulle-part", 404)
+    assert "Retour à mes stats" in avec and "barre-bas" in avec
+    sans = page(client_de(app, tom), "/nulle-part", 404)   # rien d'importé : pas de menu
+    assert "Retour à Importer" in sans and "Retour à mes stats" not in sans
+    assert "barre-bas" not in sans and "data-recherche" not in sans
+
+
+def test_404_quand_la_base_ne_repond_pas(site, monkeypatch):
+    app, _, lea, _, _ = site
+
+    def panne():
+        raise ConnectionError
+
+    monkeypatch.setattr("app.publiques._a_historique", panne)
+    page(client_de(app, lea), "/nulle-part", 404)

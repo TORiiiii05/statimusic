@@ -51,4 +51,9 @@ def confidentialite():
 
 
 def page_introuvable(_erreur):
-    return render_template("404.html"), 404
+    """Sans historique : ni menu ni barre du bas, comme les autres pages."""
+    try:
+        a_historique = _a_historique()
+    except Exception:   # base injoignable : la page 404 s'affiche quand même
+        a_historique = False
+    return render_template("404.html", a_historique=a_historique), 404

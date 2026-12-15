@@ -295,6 +295,20 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 /* « Importer » sur téléphone, « Importer ton historique » sur ordinateur */
 .header__suite { display: none; }
 
+/* Petits téléphones (360 px et moins) : le header sans compte tient sur la largeur */
+@media (max-width: 389px) {
+  .header { gap: var(--e-2); padding-left: 14px; padding-right: 14px; }
+  .header__logo { width: 28px; height: 28px; }
+  .header__nom { font-size: 18px; }
+  .header__droite { gap: var(--e-2); }
+  .header .bouton-petit { padding: 0 10px; }
+}
+@media (max-width: 339px) {
+  .header__nom { font-size: 16px; }
+  .header__lien, .header .bouton-petit { font-size: 13px; }
+  .header .bouton-petit { padding: 0 8px; }
+}
+
 /* Barre du haut avec flèche retour */
 .barre-retour {
   display: flex;

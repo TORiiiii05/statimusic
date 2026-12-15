@@ -77,6 +77,8 @@ Les mentions légales, la politique de confidentialité et la vérification de l
 | Récaps filtrés par plateforme : l'utilisateur choisit les plateformes de ses récaps (section Récap de Stats, pages d'une année ou d'un mois). Décidé par Jules le 13/12/2026 : revient sur la décision du lot 5b (récaps jamais filtrés) | 5d (fait : plateformes et unité, jamais la période) |
 | Captures d'écran : emplacements gris dans les tutos (Spotify, Google Takeout, Deezer) et pour l'installation sur iPhone (menu Partager). Jules fait les 4 captures en une fois, quand Claude les lui demande ; elles seront publiques, préciser quoi cacher (nom, e-mail, contacts) (lot 6) | Avant l'étape 12 |
 | Mentions légales et politique de confidentialité : pages en place, texte à rédiger (lot 6). Garder les crédits des photos de l'accueil | Étape 11 |
+| Inscription : remplacer « tu acceptes la politique de confidentialité » par une formule du type « j'ai lu » (le RGPD demande d'informer, pas de faire accepter) ; politique à rédiger avant toute ouverture (relecture du lot 6) | Étape 11 |
+| Installation sur iPhone : vérifier l'emplacement du bouton Partager sur les versions récentes de Safari (il peut être rangé dans un menu), en même temps que la capture (relecture du lot 6) | Avant l'étape 12 |
 | Pages vues gardées le temps de l'onglet pour les boutons retour (stockage de session, adresses sans paramètres, rien n'est envoyé) : à citer dans la politique de confidentialité (lot 6) | Étape 11 |
 | « Jeux » et « Rejoindre une partie » dans le pied de page ; écran « Rejoindre le salon » à la fin du traitement (lot 6) | 8 |
 | Boutons « Découvrir sans attendre » (accueil, header, pied de page), bandeau du compte démo sur Importer, bouton « Installer l'appli » sur Android (lot 6) | 9 |
