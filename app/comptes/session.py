@@ -62,7 +62,10 @@ def connexion_requise(vue):
     @wraps(vue)
     def protegee(*args, **kwargs):
         if g.get("utilisateur") is None:
-            if request.method == "GET" and not request.path.startswith(("/images", "/envoi/")):
+            # Demandes faites par un script (images, suivi d'import, attente d'un calcul) : 401,
+            # sans les retenir comme page de retour. La page d'attente se recharge et mène à la connexion.
+            if (request.method == "GET" and not request.path.startswith(("/images", "/envoi/"))
+                    and not request.path.endswith("/etat")):
                 session["apres_connexion"] = request.full_path.rstrip("?")
                 return redirect(url_for("comptes.connexion"))
             abort(401)

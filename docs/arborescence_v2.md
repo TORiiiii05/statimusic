@@ -107,7 +107,7 @@ Confidentialité V2 : tout ou rien.
 - **Apparence** : thème (mode sombre par défaut, mode clair à décider à l'étape 7).
 - Liens légaux et « Comment on compte tes écoutes ».
 - Déconnexion ; Supprimer mon compte et mes données.
-- **Sans historique importé** (Paramètres ouverts depuis Importer) : Filtres, Mes imports et le partage avec les amis sont grisés, avec « Après ton premier import ».
+- **Sans historique importé** (Paramètres ouverts depuis Importer) : Filtres et Mes imports sont grisés, avec « Après ton premier import ». Le partage avec les amis reste actif : on peut le couper avant d'importer (décidé le 16/12/2026).
 
 ## Reporté en V3
 

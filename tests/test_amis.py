@@ -6,6 +6,7 @@ tests/donnees/deezer_test_attendu.md.
 """
 
 import re
+from datetime import date
 
 import pytest
 
@@ -18,7 +19,7 @@ from comptes_faux import creer_site
 from test_comptes import client_de
 from test_details import CacheFiches
 from test_filtres import CacheMemoire
-from test_import_reprise import EXPORT
+from test_import_reprise import EXPORTS, EXTENSIONS
 from test_pages_stats import SourceMemoire, texte_de
 
 
@@ -38,10 +39,10 @@ class Monde:
             cache_fiches=CacheFiches(self.simule),
             cache_recaps=CacheMemoire(self.simule, filtres.PREFIXE_RECAP, filtres.RECAPS_GARDES))
 
-    def importer(self, uid):
-        chemin = f"{uid}/export.xlsx"
-        self.simule.stockage.fichiers[("exports", chemin)] = EXPORT.read_bytes()
-        self.base.ajouter_import(uid, "deezer", chemin, "export.xlsx")
+    def importer(self, uid, plateforme="deezer"):
+        chemin = f"{uid}/export{EXTENSIONS[plateforme]}"
+        self.simule.stockage.fichiers[("exports", chemin)] = EXPORTS[plateforme].read_bytes()
+        self.base.ajouter_import(uid, plateforme, chemin, f"export{EXTENSIONS[plateforme]}")
         traiter_suivants(self.base, self.simule.stockage, self.simule.magasin, taille_morceau=10)
 
     def client(self, uid=None):
@@ -121,6 +122,7 @@ def test_invitation_puis_inscription(monde):
     client.get(monde.lien(monde.lea))
     client.post("/inscription", data={"nom": "Max", "email": "max@exemple.test", "mdp": "motdepasse",
                                       "fuseau": "Europe/Paris"})
+    assert "rouvre ensuite son lien" in lire(client.get("/inscription/mail"))
     client.get(f"/confirmer?token_hash={monde.comptes.dernier_jeton('confirmation')}&type=email")
     assert client.post("/confirmer").headers["Location"] == monde.lien(monde.lea)
 
@@ -175,7 +177,11 @@ def test_toutes_les_pages_ouvertes_a_l_ami_seulement(monde):
     for adresse in adresses(monde, profil):
         assert monde.client(monde.tom).get(adresse).status_code in (200, 302), adresse
         assert monde.client(monde.ines).get(adresse).status_code == 404, adresse
-        assert monde.client().get(adresse).headers["Location"] == "/connexion", adresse
+        visiteur = monde.client().get(adresse)
+        if adresse.endswith("/etat"):   # demandée par un script : 401, pas retenue comme page de retour
+            assert visiteur.status_code == 401, adresse
+        else:
+            assert visiteur.headers["Location"] == "/connexion", adresse
     filtres.CALCULS.attendre()
     assert monde.client(monde.tom).get("/amis/pas-un-numero").status_code == 404
 
@@ -213,6 +219,24 @@ def test_partage_coupe_rien_n_est_montre(monde):
     assert "Tom n'a encore rien importé." in lire(lea.get(profil))
     lea.post("/parametres/partage", data={"partage": "1"})
     assert "Lune Rousse" in lire(tom.get(profil))
+
+
+def test_partage_coupe_avant_le_premier_import(monde):
+    profil = monde.lier(monde.lea, monde.tom)
+    tom = monde.client(monde.tom)
+    page = tom.get("/parametres").get_data(as_text=True)
+    assert 'role="switch"' in page and "Après ton premier import" in page
+    tom.post("/parametres/partage", data={"partage": "0"})
+    monde.importer(monde.tom)
+    assert "Tom garde ses stats pour soi." in lire(monde.client(monde.lea).get(profil))
+
+
+def test_deconnexion_pendant_l_attente_ramene_aux_stats(monde):
+    client = monde.client()
+    client.get("/stats")
+    assert client.get("/stats/filtre/etat").status_code == 401
+    reponse = client.post("/connexion", data={"email": "lea@exemple.test", "mdp": "motdepasse"})
+    assert reponse.headers["Location"] == "/stats"
 
 
 def test_profil_mêmes_chiffres_que_ses_stats(monde):
@@ -257,6 +281,26 @@ def test_profil_selon_les_filtres_de_celui_qui_regarde(monde):
     assert f"{attendu}" in re.search(r"écoutes\s+(\d+)", texte).group(1)
     # Les filtres de Léa ne changent pas.
     assert "en heures" in lire(monde.client(monde.lea).get("/stats"))
+
+
+def test_fuseau_et_historique_de_l_ami_pas_les_siens(monde):
+    """Léa (Deezer, Paris) vue par Tom (Spotify, Montréal), et l'inverse."""
+    profil = monde.lier(monde.tom, monde.lea)
+    monde.base.utilisateurs[monde.tom]["fuseau"] = "America/Montreal"
+    monde.importer(monde.tom, "spotify")
+    tom, lea = monde.client(monde.tom), monde.client(monde.lea)
+    # Artistes de chacun : Ciel, Mon Mari seulement chez Léa, Orage Doux seulement chez Tom.
+    vu_par_tom, vu_par_lea = lire(tom.get(f"{profil}/top/artistes")), lire(lea.get(f"{profil}/top/artistes"))
+    assert "Ciel, Mon Mari" in vu_par_tom and "Orage Doux" not in vu_par_tom
+    assert "Orage Doux" in vu_par_lea and "Ciel, Mon Mari" not in vu_par_lea
+
+    # Le 29/03/2025 à Paris : 3 écoutes valides (deezer_test_attendu.md). À Montréal, la première
+    # (28/03 à 23:10 UTC) tomberait la veille.
+    monde.filtrer(monde.tom, Filtres("dates", date(2025, 3, 29), date(2025, 3, 29), "ecoutes"))
+    tom.get(profil)
+    filtres.CALCULS.attendre()
+    chiffres = re.findall(r'resume__chiffre">([^<]+)<', tom.get(profil).get_data(as_text=True))
+    assert chiffres[0] == "3"
 
 
 def test_filtres_ramenent_au_profil(monde):

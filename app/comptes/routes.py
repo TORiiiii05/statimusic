@@ -62,6 +62,7 @@ def verifie_tes_mails():
     navigateur), la page demande l'adresse.
     """
     retenue = session.get("email_a_confirmer")
+    invitation = (session.get("apres_connexion") or "").startswith("/invitation/")
     if request.method == "POST":
         try:
             email = regles.verifier_email(retenue or request.form.get("email", ""))
@@ -69,11 +70,11 @@ def verifie_tes_mails():
                 raise ErreurCompte("trop_d_essais")
             services.comptes().renvoyer_confirmation(email)
         except ErreurCompte as erreur:
-            return _page("comptes/verifie_mails.html", erreur, retenue=retenue,
+            return _page("comptes/verifie_mails.html", erreur, retenue=retenue, invitation=invitation,
                          email=request.form.get("email", ""))
         flash("Si cette adresse attend sa confirmation, un nouveau lien vient de partir.")
         return redirect(url_for("comptes.verifie_tes_mails"))
-    return _page("comptes/verifie_mails.html", retenue=retenue)
+    return _page("comptes/verifie_mails.html", retenue=retenue, invitation=invitation)
 
 
 @comptes.route("/connexion", methods=["GET", "POST"])

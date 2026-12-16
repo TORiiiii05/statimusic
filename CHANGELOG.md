@@ -11,6 +11,7 @@
 - Une page d'attente de calcul se recharge si l'accès est perdu entre-temps (`attente.js`).
 - `scripts/verifier_rls.py` : amis et invitations, avec un troisième compte.
 - Tests : `tests/test_amis.py`.
+- Corrections après relecture : le partage se coupe même avant le premier import ; une déconnexion pendant une page d'attente mène à la connexion, puis aux stats ; « Vérifie tes mails » rappelle de rouvrir l'invitation si l'adresse est confirmée dans un autre navigateur ; test de deux amis avec des fuseaux et des historiques différents.
 
 ## Lot 6 – Pages publiques et import (15/12/2026)
 
