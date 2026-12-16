@@ -104,8 +104,9 @@ Remplace la décision du 06/12/2026 (catalogue préchargé depuis l'API Deezer),
 
 **1. Comptes et amis** (tables)
 - utilisateurs : compte Supabase Auth, prénom ou pseudo (1 à 30 caractères, pas unique), fuseau horaire, filtres choisis (lot 5), partage avec les amis (lot 7), formule (prévu pour plus tard), date d'inscription, version de session, recalcul demandé. L'e-mail reste dans Supabase Auth, sans copie (décidé au lot 3 : une copie pourrait ne plus correspondre après un changement d'adresse).
-- amis : deux utilisateurs, statut (demande ou ami), date.
-- invitations : lien d'invitation de chaque utilisateur.
+- amis : deux utilisateurs, statut (demande ou ami), date. Une seule ligne par paire ; son identifiant au hasard désigne le profil d'un ami dans les adresses (`/amis/<identifiant>`), jamais celui du compte (lot 7).
+- invitations : lien d'invitation de chaque utilisateur (code de 128 bits au hasard), remplacé quand il retire un ami (lot 7).
+- Stats d'un ami (lot 7) : la RLS des tables de stats ne change pas, un ami n'y lit rien directement. Le serveur vérifie à chaque page l'amitié et le partage, puis lit pour lui. Mêmes pages que Stats générales (`app/routes.py`, `page_stats`), mêmes caches, rangés avec le compte de l'ami.
 
 **2. Imports et historique**
 - imports (table) : plateforme, nom du fichier, période couverte, date, statut, avancement. La période couverte (première et dernière écoute du fichier) sert seulement à l'affichage dans Mes imports, jamais aux calculs.
@@ -141,7 +142,7 @@ Remplace la décision du 06/12/2026 (catalogue préchargé depuis l'API Deezer),
 
 **Compte démo** : mêmes tables, avec un utilisateur spécial et des amis bots.
 
-**Suppression d'un compte (RGPD)** : effacement de son fichier d'historique, de ses lignes dans les familles 1, 2, 4 et 5, et de ses amitiés. Le catalogue commun reste. Fait au lot 3 (`app/comptes/donnees.py`) : historique, exports envoyés, fichiers de travail, imports, résultats, puis compte Supabase Auth et ligne utilisateurs ; amitiés et jeux à y ajouter aux lots 7 et 8. Un ménage horaire efface les exports abandonnés (plus de 24 h sans import) et les fichiers restés d'un compte supprimé pendant un import.
+**Suppression d'un compte (RGPD)** : effacement de son fichier d'historique, de ses lignes dans les familles 1, 2, 4 et 5, et de ses amitiés. Le catalogue commun reste. Fait au lot 3 (`app/comptes/donnees.py`) : historique, exports envoyés, fichiers de travail, imports, résultats, puis compte Supabase Auth et ligne utilisateurs ; amitiés et lien d'invitation ajoutés au lot 7 ; jeux à y ajouter au lot 8. Un ménage horaire efface les exports abandonnés (plus de 24 h sans import) et les fichiers restés d'un compte supprimé pendant un import.
 
 **Retrait d'un import et changement de fuseau (lot 3)** : recalcul en arrière-plan. Chaque écoute garde son import d'origine et la liste des autres imports qui la contenaient aussi (décidé le 09/12/2026, option B : sinon, retirer un vieil export ferait perdre les écoutes qu'un export plus récent contenait aussi, puisque le dédoublonnage n'en garde qu'un exemplaire). Au recalcul, une écoute reste tant qu'un de ses imports existe, puis la vue par défaut est recalculée dans le fuseau de l'utilisateur. Les anciennes stats restent affichées pendant ce temps.
 

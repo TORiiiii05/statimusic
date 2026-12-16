@@ -45,6 +45,8 @@ REGLES = {
     "images": (60, 60),                 # demandes /images : 60 par minute et par personne
     "envoi": (20, 3600),                # autorisations d'envoi : 20 par heure et par personne
     "recherche": (120, 60),             # recherche du header : 120 par minute et par personne
+    "amis": (60, 3600),                 # devenir amis, accepter, refuser, retirer : 60 par heure et par personne
+    "invitation_ip": (60, 600),         # pages d'invitation : 60 en 10 min par adresse IP
 }
 
 

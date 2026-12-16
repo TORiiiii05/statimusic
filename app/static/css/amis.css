@@ -1,0 +1,86 @@
+/* Amis (lot 7). Valeurs : docs/design_v2.md uniquement (« Pages courtes »). */
+
+/* Cadre « Invite tes amis » */
+.invite { border: var(--bordure); padding: var(--e-4); }
+.invite__titre { font-size: var(--t-section); line-height: 1; margin: 0 0 var(--e-3); }
+.invite__ligne { display: flex; gap: var(--e-2); }
+.invite__lien {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 var(--e-2);
+  border: var(--bordure);
+  border-radius: 0;
+  background: var(--fond);
+  color: var(--texte);
+  font-family: var(--police-texte);
+  font-size: var(--t-petit);
+  text-overflow: ellipsis;
+}
+.invite__lien:focus { outline: none; border-color: var(--rose); }
+.invite .bouton-petit { flex: none; min-width: 92px; justify-content: center; }
+.invite__note { margin: var(--e-3) 0 0; }
+
+/* Listes : une ligne par personne */
+.amis__nombre { color: var(--rose); }
+.amis { list-style: none; margin: 0; padding: 0; }
+.ami {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-3);
+  min-height: 64px;
+  padding: var(--e-2) 0;
+  border-bottom: 1px solid var(--texte-doux);
+}
+.ami__lien { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--e-3); text-decoration: none; }
+.ami__lien:hover .ami__nom { color: var(--rose); }
+.ami__texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ami__nom { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ami__depuis { font-size: var(--t-legende); color: var(--texte-doux); }
+.ami__actions { display: flex; gap: var(--e-2); }
+/* Téléphone : Accepter et Refuser sous le nom, qui garde toute la largeur */
+@media (max-width: 639px) { .ami > .ami__actions { flex-basis: 100%; margin: 0 0 var(--e-2); } }
+
+/* Menu « ⋯ » : la confirmation s'ouvre sous la ligne */
+.ami__menu > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  list-style: none;
+  font-size: var(--t-section);
+  line-height: 1;
+  cursor: pointer;
+}
+.ami__menu > summary::-webkit-details-marker { display: none; }
+.ami__menu > summary:hover { color: var(--rose); }
+.ami__menu[open] { flex-basis: 100%; }
+.ami__menu[open] > summary { position: absolute; top: 10px; right: 0; }
+.ami:has(.ami__menu[open]) .ami__lien { padding-right: 44px; }
+.ami__confirmation { padding: 0 0 var(--e-2); }
+.ami__confirmation p { margin: 0 0 var(--e-3); }
+
+/* Rond avec l'initiale */
+.rond-ami {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: var(--sur-couleur);
+  font-family: var(--police-titre);
+  font-size: var(--t-section);
+  line-height: 1;
+}
+.rond-ami--grand { width: 76px; height: 76px; font-size: var(--t-chiffre-l); }
+
+/* Haut du profil d'un ami : rond et prénom en Anton 44 px */
+.profil-ami { display: flex; align-items: center; gap: var(--e-3); margin: 0 0 var(--e-4); }
+/* Les raccourcis collés (stats.css) remontent de --e-5 contre le header : pas sous le prénom */
+.profil-ami + .raccourcis { margin-top: 0; }
+.profil-ami__nom { min-width: 0; font-size: 44px; line-height: 1; overflow-wrap: anywhere; }

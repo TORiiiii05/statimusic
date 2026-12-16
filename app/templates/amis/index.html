@@ -1,0 +1,86 @@
+{# Amis (design_v2.md, « Pages courtes ») : lien d'invitation, demandes reçues, liste d'amis. #}
+{% extends 'base.html' %}
+{% from 'partials/formulaires.html' import jeton, barre_retour %}
+{% from 'partials/amis.html' import rond %}
+{% set nav = 'amis' if a_historique else None %}
+
+{% block titre %}Amis – Statimusic{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ static_v('css/amis.css') }}">
+  <script src="{{ static_v('js/amis.js') }}" defer></script>
+{% endblock %}
+
+{% macro bouton(adresse, amitie, texte, classe='') -%}
+<form method="post" action="{{ adresse }}">
+  {{ jeton() }}
+  <input type="hidden" name="amitie" value="{{ amitie }}">
+  <button class="bouton-petit {{ classe }}" type="submit">{{ texte }}</button>
+</form>
+{%- endmacro %}
+
+{% block contenu %}
+  {% if a_historique %}{{ barre_retour(url_for('pages.stats'), 'Stats') }}
+  {% else %}{{ barre_retour(url_for('envoi.importer'), 'Importer') }}{% endif %}
+  <h1 class="titre-page">Amis</h1>
+
+  <section class="invite">
+    <h2 class="invite__titre">Invite tes amis</h2>
+    <div class="invite__ligne">
+      <input class="invite__lien" id="lien-invitation" type="text" value="{{ lien }}" readonly aria-label="Ton lien d'invitation">
+      <button class="bouton-petit" type="button" data-copier="lien-invitation">Copier</button>
+    </div>
+    <p class="legende invite__note">Toute personne qui a ce lien peut devenir ton ami et voir tes stats.
+      {%- if not g.utilisateur.partage_amis %} Pour l'instant, ton partage est coupé&nbsp;: personne ne les voit.{% endif %}</p>
+  </section>
+
+  {% if demandes %}
+    <section>
+      <h2 class="titre-section">Demandes reçues <span class="amis__nombre">{{ demandes|length }}</span></h2>
+      <p class="legende">En acceptant, vous verrez toutes les stats l'un de l'autre.</p>
+      <ul class="amis">
+        {% for d in demandes %}
+          <li class="ami">
+            {{ rond(d.nom, d.couleur) }}
+            <span class="ami__texte"><span class="ami__nom">{{ d.nom }}</span></span>
+            <div class="ami__actions">
+              {{ bouton(url_for('amis.accepter'), d.id, 'Accepter') }}
+              {{ bouton(url_for('amis.refuser'), d.id, 'Refuser', 'bouton-petit--secondaire') }}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <section>
+    <h2 class="titre-section">Tes amis{% if amis %} <span class="amis__nombre">{{ amis|length }}</span>{% endif %}</h2>
+    {% if amis %}
+      <ul class="amis">
+        {% for a in amis %}
+          <li class="ami">
+            <a class="ami__lien" href="{{ url_for('ami.stats', amitie=a.id) }}">
+              {{ rond(a.nom, a.couleur) }}
+              <span class="ami__texte">
+                <span class="ami__nom">{{ a.nom }}</span>
+                <span class="ami__depuis">{% if a.partage %}Amis depuis le {{ a.depuis }}{% else %}Stats non partagées{% endif %}</span>
+              </span>
+            </a>
+            <details class="ami__menu">
+              <summary aria-label="Options pour {{ a.nom }}">⋯</summary>
+              <div class="ami__confirmation">
+                <p>Retirer {{ a.nom }} de tes amis&nbsp;? Vous ne verrez plus les stats l'un de l'autre, et ton lien d'invitation changera.</p>
+                <div class="ami__actions">
+                  <button class="bouton-petit bouton-petit--secondaire" type="button" data-fermer>Annuler</button>
+                  {{ bouton(url_for('amis.retirer'), a.id, 'Retirer') }}
+                </div>
+              </div>
+            </details>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="message-info">Personne pour l'instant. Envoie ton lien, ça devrait s'arranger.</p>
+    {% endif %}
+  </section>
+{% endblock %}

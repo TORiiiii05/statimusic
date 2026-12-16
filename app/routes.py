@@ -5,10 +5,12 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as DelaiDepasse
+from functools import wraps
 
 from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_template, request, url_for
 
 from app import services
+from app.amis import regles as regles_amis
 from app.comptes.session import connexion_requise, limiteur, uid
 from app.images import recherche
 from app.stats import details, filtres, lecture, suggestions
@@ -16,6 +18,9 @@ from app.stats import details, filtres, lecture, suggestions
 journal = logging.getLogger(__name__)
 
 pages = Blueprint("pages", __name__)
+# Les mêmes pages de stats, pour un ami (lot 7). Adresse : le numéro au hasard de l'amitié,
+# jamais l'identifiant ni le nom d'une personne.
+ami = Blueprint("ami", __name__, url_prefix="/amis/<uuid:amitie>")
 
 # /images : au-delà, la page garde ses emplacements gris (limite des 30 s de Heroku).
 DELAI_IMAGES = 20
@@ -61,6 +66,47 @@ def cache_fiches() -> filtres.CacheFiltres:
     return cache
 
 
+def compte() -> dict:
+    """Compte dont on affiche les stats : l'ami regardé (vérifié par `_chez_un_ami`), sinon soi."""
+    return g.get("consulte") or g.utilisateur
+
+
+def _chez_un_ami(vue):
+    """Page de stats d'un ami. À chaque demande : l'amitié existe, le compte connecté en fait
+    partie, et l'ami partage ses stats. Sinon, rien de lui n'est lu ni affiché."""
+    @wraps(vue)
+    def protegee(amitie, **valeurs):
+        amitie = str(amitie)
+        trouvee = services.amis().amitie(uid(), amitie)
+        if trouvee is None or trouvee["statut"] != "ami":
+            abort(404)
+        personne = dict(trouvee["ami"], amitie=amitie, couleur=regles_amis.couleur(amitie))
+        ouvert = personne["partage_amis"] and source_stats().resume(personne["id"]) is not None
+        if not ouvert:
+            if vue.__name__.startswith("etat_"):
+                abort(403)
+            return render_template("amis/ferme.html", ami=personne, nav_stats=_nav_ami())
+        g.consulte = personne
+        return vue(**valeurs)
+    return protegee
+
+
+def page_stats(regle: str):
+    """Inscrit une page de stats deux fois : pour soi (/stats…) et pour un ami (/amis/<amitié>…)."""
+    def inscrire(vue):
+        pages.add_url_rule("/stats" + regle, vue.__name__, connexion_requise(vue))
+        ami.add_url_rule(regle, vue.__name__, connexion_requise(_chez_un_ami(vue)))
+        return vue
+    return inscrire
+
+
+def _nav_ami() -> str | None:
+    """Menu et barre du bas : seulement pour un compte qui a un historique, comme ailleurs."""
+    from app.publiques import _a_historique
+
+    return "amis" if _a_historique() else None
+
+
 def filtres_choisis(source: lecture.SourceStats | None = None) -> filtres.Filtres:
     """Filtres du compte, plateformes ramenées à celles encore importées."""
     choix = filtres.Filtres.depuis_json(g.utilisateur.get("filtres"))
@@ -69,7 +115,7 @@ def filtres_choisis(source: lecture.SourceStats | None = None) -> filtres.Filtre
 
 def plateformes_importees(source: lecture.SourceStats | None = None) -> list[str]:
     """Plateformes de l'historique (bloc « recaps » de la vue par défaut), dans l'ordre du site."""
-    bloc = (source or source_stats()).blocs(uid(), ["recaps"]).get("recaps") or {}
+    bloc = (source or source_stats()).blocs(compte()["id"], ["recaps"]).get("recaps") or {}
     return [p for p in filtres.PLATEFORMES if p in bloc.get("plateformes", [])]
 
 
@@ -83,19 +129,19 @@ def vue_stats(relancer: bool = False):
     choix = filtres_choisis(source)
     if choix.par_defaut:
         return source, choix, None
-    fuseau = g.utilisateur["fuseau"]
+    fuseau = compte()["fuseau"]
     jour = filtres.aujourdhui(fuseau)
     cle = choix.cle(jour)
     cache = cache_filtres()
-    contenu = cache.lire(uid(), cle)
+    contenu = cache.lire(compte()["id"], cle)
     if contenu is not None:
         return lecture.SourceFiltree(source, contenu), choix, None
-    travail = (uid(), cle)
+    travail = (compte()["id"], cle)
     etat = filtres.CALCULS.etat(travail)
     if etat is None or (etat == "erreur" and relancer):
-        compte, stockage, magasin = uid(), services.stockage(), services.magasin()
+        proprietaire, stockage, magasin = compte()["id"], services.stockage(), services.magasin()
         filtres.CALCULS.lancer(travail, lambda: filtres.calculer_et_ranger(
-            compte, fuseau, choix, jour, stockage, magasin, cache))
+            proprietaire, fuseau, choix, jour, stockage, magasin, cache))
         etat = "en_cours"
     return None, choix, etat
 
@@ -160,19 +206,28 @@ def rechercher():
     if not limiteur("recherche").essayer(uid()):
         abort(429)
     texte = (request.get_json(silent=True) or {}).get("texte")
-    resultats = suggestions.suggerer(source_stats(), uid(), texte if isinstance(texte, str) else "", _lien)
+    resultats = suggestions.suggerer(source_stats(), uid(), texte if isinstance(texte, str) else "", lien_stats)
     reponse = jsonify({"resultats": resultats})
     reponse.headers["Cache-Control"] = "no-store"
     return reponse
 
 
-def _lien(nom: str, **valeurs) -> str:
+def lien_stats(nom: str, **valeurs) -> str:
+    """Adresse d'une page de stats, chez le compte regardé. Aussi dans les gabarits."""
+    if g.get("consulte"):
+        return url_for(f"ami.{nom}", amitie=g.consulte["amitie"], **valeurs)
     return url_for(f"pages.{nom}", **valeurs)
+
+
+def titre_stats(titre: str) -> str:
+    """« Top complet », ou « Top complet de Léa » chez un ami."""
+    return f"{titre} {regles_amis.de(g.consulte['nom'])}" if g.get("consulte") else titre
 
 
 def _rendu(gabarit: str, **valeurs):
     """Pages de stats : images Deezer seulement si l'appel à Deezer est permis."""
-    return render_template(gabarit, deezer=bool(current_app.config.get("IMAGES_DEEZER")), **valeurs)
+    nav = _nav_ami() if g.get("consulte") else "stats"
+    return render_template(gabarit, deezer=bool(current_app.config.get("IMAGES_DEEZER")), nav_stats=nav, **valeurs)
 
 
 def _rendu_filtre(gabarit: str, choix: filtres.Filtres, attente: str | None = None, **valeurs):
@@ -184,22 +239,20 @@ def _relancer() -> bool:
     return request.args.get("relancer") == "1"
 
 
-@pages.route("/stats")
-@connexion_requise
+@page_stats("")
 def stats():
     debut = time.perf_counter()
     source, choix, attente = vue_stats(_relancer())
-    page = lecture.lire(source, uid(), _lien, choix.unite) if source else None
+    page = lecture.lire(source, compte()["id"], lien_stats, choix.unite) if source else None
     duree = time.perf_counter() - debut
-    if page is None and not attente and not services.base().imports_utilisateur(uid()):
+    if page is None and not attente and not g.get("consulte") and not services.base().imports_utilisateur(uid()):
         # Compte sans aucun import : sa page d'arrivée est Importer (arborescence_v2.md).
         return redirect(url_for("envoi.importer"))
     return _rendu_filtre("stats.html", choix, attente, page=page,
                          duree_lecture=duree if current_app.config.get("OUTILS_DEV") else None)
 
 
-@pages.route("/stats/filtre/etat")
-@connexion_requise
+@page_stats("/filtre/etat")
 def etat_filtre():
     """Lu toutes les secondes par la page d'attente : « pret », « en_cours » ou « erreur ».
     Rien dans l'adresse : le filtre est celui du compte connecté."""
@@ -211,48 +264,44 @@ def etat_filtre():
 
 def _vide(source) -> bool:
     """Filtre sans aucune écoute : état vide (« Ay caramba »)."""
-    resume = source.resume(uid()) if source else None
+    resume = source.resume(compte()["id"]) if source else None
     return not (resume and resume.get("nb_ecoutes"))
 
 
-@pages.route("/stats/top/<any(artistes, sons, albums):categorie>")
-@connexion_requise
+@page_stats("/top/<any(artistes, sons, albums):categorie>")
 def top(categorie):
     source, choix, attente = vue_stats(_relancer())
-    page = (lecture.lire_top(source, uid(), lecture.PLURIELS[categorie], _lien, choix.unite) if source
+    page = (lecture.lire_top(source, compte()["id"], lecture.PLURIELS[categorie], lien_stats, choix.unite) if source
             else lecture.PageTop("Top complet", [], "carree", []))
-    return _rendu_filtre("top.html", choix, attente, page=page, retour=url_for("pages.stats"),
+    return _rendu_filtre("top.html", choix, attente, page=page, retour=lien_stats("stats"),
                          vide=bool(source) and not choix.par_defaut and _vide(source))
 
 
-@pages.route("/stats/mix")
-@connexion_requise
+@page_stats("/mix")
 def mix():
     source, choix, attente = vue_stats(_relancer())
-    page = (lecture.lire_mix(source, uid(), choix.unite) if source
+    page = (lecture.lire_mix(source, compte()["id"], choix.unite) if source
             else lecture.PageTop("Mix les plus écoutés", [], "carree", []))
-    return _rendu_filtre("top.html", choix, attente, page=page, retour=url_for("pages.stats"),
+    return _rendu_filtre("top.html", choix, attente, page=page, retour=lien_stats("stats"),
                          vide=bool(source) and not choix.par_defaut and _vide(source))
 
 
-@pages.route("/stats/skips")
-@connexion_requise
+@page_stats("/skips")
 def skips_defaut():
-    return redirect(url_for("pages.skips", categorie="artistes"))
+    return redirect(lien_stats("skips", categorie="artistes"))
 
 
-@pages.route("/stats/skips/<any(artistes, sons):categorie>")
-@connexion_requise
+@page_stats("/skips/<any(artistes, sons):categorie>")
 def skips(categorie):
     source, choix, attente = vue_stats(_relancer())
     vide = bool(source) and not choix.par_defaut and _vide(source)
     if attente or vide:
         page = lecture.PageTop("Les plus skippés", [], "carree", [])
     else:
-        page = lecture.lire_skips(source, uid(), lecture.PLURIELS[categorie], _lien)
+        page = lecture.lire_skips(source, compte()["id"], lecture.PLURIELS[categorie], lien_stats)
         if page is None:
             abort(404)
-    return _rendu_filtre("top.html", choix, attente, page=page, retour=url_for("pages.stats"), skips=True,
+    return _rendu_filtre("top.html", choix, attente, page=page, retour=lien_stats("stats"), skips=True,
                          vide=vide)
 
 
@@ -290,48 +339,46 @@ def vue_recap(periode: str, relancer: bool = False):
     source = source_stats()
     choix = filtres_choisis(source).pour_recap()
     if choix.par_defaut:
-        bloc = lecture.bloc_recap(source, uid(), periode)
+        bloc = lecture.bloc_recap(source, compte()["id"], periode)
         if bloc is None:
             abort(404)
         return source, bloc, choix, None
     # Relecture du lot 5d : pas de calcul (3 s, mémoire) pour une période sans écoute.
     # Aucune écoute, toutes plateformes confondues : 404 comme sans filtre.
-    if periode not in _periodes(source.blocs(uid(), ["recaps"]).get("recaps")):
+    if periode not in _periodes(source.blocs(compte()["id"], ["recaps"]).get("recaps")):
         abort(404)
-    fuseau = g.utilisateur["fuseau"]
+    fuseau = compte()["fuseau"]
     jour = filtres.aujourdhui(fuseau)
     # Liste des récaps du filtre déjà calculée, sans cette période : état vide tout de suite.
-    contenu_filtre = cache_filtres().lire(uid(), filtres_choisis(source).cle(jour))
+    contenu_filtre = cache_filtres().lire(compte()["id"], filtres_choisis(source).cle(jour))
     if contenu_filtre and contenu_filtre.get("recaps") and periode not in _periodes(contenu_filtre["recaps"]):
         return source, None, choix, None
     cle = filtres.cle_recap(periode, choix, jour)
     cache = cache_recaps()
-    contenu = cache.lire(uid(), cle)
+    contenu = cache.lire(compte()["id"], cle)
     if contenu is not None:
         return source, contenu.get("recap"), choix, None
-    travail = (uid(), filtres.PREFIXE_RECAP + cle)
+    travail = (compte()["id"], filtres.PREFIXE_RECAP + cle)
     etat = filtres.CALCULS.etat(travail)
     if etat is None or (etat == "erreur" and relancer):
-        compte, stockage, magasin = uid(), services.stockage(), services.magasin()
+        proprietaire, stockage, magasin = compte()["id"], services.stockage(), services.magasin()
         filtres.CALCULS.lancer(travail, lambda: filtres.calculer_et_ranger_recap(
-            compte, fuseau, choix, periode, jour, stockage, magasin, cache))
+            proprietaire, fuseau, choix, periode, jour, stockage, magasin, cache))
         etat = "en_cours"
     return source, None, choix, etat
 
 
-@pages.route("/stats/recap/<periode>")
-@connexion_requise
+@page_stats("/recap/<periode>")
 def recap(periode):
     _periode_valide(periode)
     source, bloc, choix, attente = vue_recap(periode, _relancer())
-    page = (lecture.lire_recap(source, bloc, periode, _lien, choix.unite) if bloc
+    page = (lecture.lire_recap(source, bloc, periode, lien_stats, choix.unite) if bloc
             else lecture.page_recap_vide(periode))
     return _rendu("recap.html", page=page, attente=attente, vide=not attente and bloc is None,
-                  etat=url_for("pages.etat_recap", periode=periode))
+                  etat=lien_stats("etat_recap", periode=periode))
 
 
-@pages.route("/stats/recap/<periode>/etat")
-@connexion_requise
+@page_stats("/recap/<periode>/etat")
 def etat_recap(periode):
     """Lu toutes les secondes par la page d'attente d'un récap : « pret », « en_cours » ou « erreur »."""
     _periode_valide(periode)
@@ -341,16 +388,15 @@ def etat_recap(periode):
     return reponse
 
 
-@pages.route("/stats/recap/<periode>/top/<any(artistes, sons, albums):categorie>")
-@connexion_requise
+@page_stats("/recap/<periode>/top/<any(artistes, sons, albums):categorie>")
 def recap_top(periode, categorie):
     _periode_valide(periode)
     source, bloc, choix, attente = vue_recap(periode, _relancer())
-    page = (lecture.lire_recap_top(source, bloc, periode, lecture.PLURIELS[categorie], _lien, choix.unite) if bloc
+    page = (lecture.lire_recap_top(source, bloc, periode, lecture.PLURIELS[categorie], lien_stats, choix.unite) if bloc
             else lecture.PageTop(f"Top {lecture.libelle_periode(periode)}", [], "carree", []))
-    return _rendu("top.html", page=page, retour=url_for("pages.recap", periode=periode), recap=True,
+    return _rendu("top.html", page=page, retour=lien_stats("recap", periode=periode), recap=True,
                   attente=attente, vide=not attente and bloc is None,
-                  etat=url_for("pages.etat_recap", periode=periode))
+                  etat=lien_stats("etat_recap", periode=periode))
 
 
 # --- Pages détail artiste, album, son (lot 5c) ----------------------------------------
@@ -365,40 +411,40 @@ def fiche_detail(type_: str, element: int, complete: bool = False, relancer: boo
     arrière-plan (`attente` : « en_cours » ou « erreur »), comme un filtre. `fiche` None et pas
     d'attente : rien d'écouté sur la période (état vide)."""
     source = source_stats()
-    ligne = source.ligne_element(uid(), type_, element)
+    ligne = source.ligne_element(compte()["id"], type_, element)
     if ligne is None:
         abort(404)
     choix = filtres_choisis(source)
     if choix.par_defaut and not complete:
         bloc = details.bloc_precalcule(type_, element)
-        fiche = source.blocs(uid(), [bloc]).get(bloc)
+        fiche = source.blocs(compte()["id"], [bloc]).get(bloc)
         if fiche is not None:
             return source, ligne, fiche, choix, None
-    fuseau = g.utilisateur["fuseau"]
+    fuseau = compte()["fuseau"]
     jour = filtres.aujourdhui(fuseau)
     cle = details.cle_demande(choix.cle(jour), type_, element)
     cache = cache_fiches()
-    contenu = cache.lire(uid(), cle)
+    contenu = cache.lire(compte()["id"], cle)
     if contenu is not None:
         return source, ligne, contenu["fiche"], choix, None
-    travail = (uid(), details.PREFIXE_DEMANDE + cle)
+    travail = (compte()["id"], details.PREFIXE_DEMANDE + cle)
     etat = filtres.CALCULS.etat(travail)
     if etat is None or (etat == "erreur" and relancer):
-        compte, stockage, magasin = uid(), services.stockage(), services.magasin()
+        proprietaire, stockage, magasin = compte()["id"], services.stockage(), services.magasin()
         filtres.CALCULS.lancer(travail, lambda: details.calculer_et_ranger(
-            compte, fuseau, choix, jour, type_, element, ligne["cle"], stockage, magasin, cache))
+            proprietaire, fuseau, choix, jour, type_, element, ligne["cle"], stockage, magasin, cache))
         etat = "en_cours"
     return source, ligne, None, choix, etat
 
 
-_DETAIL = "/stats/<any(artiste, album, son):type_>/<int:element>"
+_DETAIL = "/<any(artiste, album, son):type_>/<int:element>"
 
 
-@pages.route(_DETAIL)
-@connexion_requise
+@page_stats(_DETAIL)
 def detail(type_, element):
     source, ligne, fiche, choix, attente = fiche_detail(type_, element, relancer=_relancer())
-    page = (lecture.lire_detail(source, fiche, _lien, choix.unite, g.utilisateur["fuseau"]) if fiche
+    page = (lecture.lire_detail(source, fiche, lien_stats, choix.unite, compte()["fuseau"],
+                                de_qui=titre_stats("").strip()) if fiche
             else None)
     haut = page.image if page else lecture.element_de_ligne(source, type_, dict(ligne, element=element))
     return _rendu("detail.html", page=page, type_=type_, element=element, attente=attente,
@@ -406,8 +452,7 @@ def detail(type_, element):
                   periode=choix.periode_courte())
 
 
-@pages.route(_DETAIL + "/etat")
-@connexion_requise
+@page_stats(_DETAIL + "/etat")
 def etat_detail(type_, element):
     """Lu toutes les secondes par la page d'attente d'une fiche calculée à la demande."""
     _, _, _, _, attente = fiche_detail(type_, element, complete=request.args.get("complete") == "1")
@@ -416,18 +461,17 @@ def etat_detail(type_, element):
     return reponse
 
 
-@pages.route("/stats/artiste/<int:element>/top/<any(sons, albums):categorie>")
-@connexion_requise
+@page_stats("/artiste/<int:element>/top/<any(sons, albums):categorie>")
 def detail_top(element, categorie):
     """« Tout voir » d'un artiste : Top complet filtré sur lui (fiche avec les listes de 50)."""
     source, ligne, fiche, choix, attente = fiche_detail("artiste", element, complete=True, relancer=_relancer())
     if fiche:
-        page = lecture.lire_detail_top(source, fiche, lecture.PLURIELS[categorie], _lien, choix.unite)
+        page = lecture.lire_detail_top(source, fiche, lecture.PLURIELS[categorie], lien_stats, choix.unite)
     else:
         page = lecture.PageTop(f"Top {ligne['nom']}", [], "carree", [])
     return _rendu_filtre("top.html", choix, attente, page=page, vide=not attente and not fiche,
-                         retour=url_for("pages.detail", type_="artiste", element=element), retour_texte=ligne["nom"],
-                         etat=url_for("pages.etat_detail", type_="artiste", element=element) + "?complete=1")
+                         retour=lien_stats("detail", type_="artiste", element=element), retour_texte=ligne["nom"],
+                         etat=lien_stats("etat_detail", type_="artiste", element=element) + "?complete=1")
 
 
 @pages.route("/posters")

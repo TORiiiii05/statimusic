@@ -1,0 +1,23 @@
+{# Profil d'un ami sans rien à montrer : partage coupé, ou rien d'importé. #}
+{% extends 'base.html' %}
+{% from 'partials/formulaires.html' import barre_retour %}
+{% from 'partials/amis.html' import rond %}
+{% set nav = nav_stats %}
+
+{% block titre %}{{ ami.nom }} – Statimusic{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ static_v('css/stats.css') }}">
+  <link rel="stylesheet" href="{{ static_v('css/amis.css') }}">
+{% endblock %}
+
+{% block contenu %}
+  {{ barre_retour(url_for('amis.index'), 'Amis') }}
+  <header class="profil-ami">{{ rond(ami.nom, ami.couleur, 'rond-ami--grand') }}<h1 class="profil-ami__nom">{{ ami.nom }}</h1></header>
+  <div class="vide">
+    {% with classe_logo = 'vide__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
+    <h2 class="vide__titre">{{ 'Rien à voir ici' if not ami.partage_amis else 'Ça vient' }}</h2>
+    <p class="vide__texte">{% if not ami.partage_amis %}{{ ami.nom }} garde ses stats pour soi.{% else %}{{ ami.nom }} n'a encore rien importé.{% endif %}</p>
+    <a class="bouton bouton--secondaire" href="{{ url_for('amis.index') }}">Retour à Amis</a>
+  </div>
+{% endblock %}

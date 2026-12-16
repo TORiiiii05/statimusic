@@ -15,7 +15,7 @@
 {% macro lien_detail(e) -%}
   {%- if e.element -%}
     {%- set morceaux = e.element.split(':') -%}
-    {%- if morceaux[0] in ('artiste', 'album', 'son') -%}{{ url_for('pages.detail', type_=morceaux[0], element=morceaux[1]|int) }}{%- endif -%}
+    {%- if morceaux[0] in ('artiste', 'album', 'son') -%}{{ lien_stats('detail', type_=morceaux[0], element=morceaux[1]|int) }}{%- endif -%}
   {%- endif -%}
 {%- endmacro %}
 
@@ -173,11 +173,11 @@
   <div class="vide" role="alert">
     {% with classe_logo = 'vide__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
     <h2 class="vide__titre">Ça a calé</h2>
-    <p class="vide__texte">Le calcul de tes stats s'est pris les pieds dans le tapis.</p>
+    <p class="vide__texte">Le calcul {{ titre_stats('des stats') if g.get('consulte') else 'de tes stats' }} s'est pris les pieds dans le tapis.</p>
     <a class="bouton bouton--secondaire" href="?relancer=1">Réessayer</a>
   </div>
 {% else %}
-  <div class="vide attente" data-attente="{{ adresse or url_for('pages.etat_filtre') }}" role="status">
+  <div class="vide attente" data-attente="{{ adresse or lien_stats('etat_filtre') }}" role="status">
     {% with classe_logo = 'attente__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
     <h2 class="vide__titre">On recompte tout ça…</h2>
     <p class="vide__texte">Quelques secondes, le temps de refaire les maths.</p>
@@ -186,11 +186,11 @@
 {%- endmacro %}
 
 {# Filtre sans aucune écoute (maquette « État vide ») #}
-{% macro vide_filtre(texte='Pas assez de données sur la période. Élargis-la pour voir tes stats.') -%}
+{% macro vide_filtre(texte=None) -%}
 <div class="vide">
   {% with classe_logo = 'vide__logo' %}{% include 'partials/logo.svg' %}{% endwith %}
   <h2 class="vide__titre">Ay caramba</h2>
-  <p class="vide__texte">{{ texte }}</p>
+  <p class="vide__texte">{{ texte or ('Pas assez de données sur la période. Élargis-la pour voir ' ~ ('ses' if g.get('consulte') else 'tes') ~ ' stats.') }}</p>
   <a class="bouton bouton--secondaire" href="{{ url_for('parametres.filtres', retour=request.path) }}">Changer les filtres</a>
 </div>
 {%- endmacro %}

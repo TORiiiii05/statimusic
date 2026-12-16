@@ -14,6 +14,7 @@
 
 {% block header_droite %}
   <nav class="header__droite">
+    <a class="header__icone" href="{{ url_for('amis.index') }}" aria-label="Amis">{{ icone('amis') }}</a>
     <a class="header__icone" href="{{ url_for('parametres.index') }}" aria-label="Paramètres">{{ icone('parametres') }}</a>
   </nav>
 {% endblock %}

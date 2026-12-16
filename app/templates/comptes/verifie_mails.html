@@ -10,6 +10,9 @@
   {% else %}
     <p class="intro">On t'a envoyé un lien pour confirmer ton adresse. Clique dessus et c'est parti.</p>
   {% endif %}
+  {% if valeurs.invitation %}
+    <p class="message-info">Pour l'invitation de ton ami : si tu confirmes ton adresse depuis un autre navigateur, rouvre ensuite son lien.</p>
+  {% endif %}
   <p class="mention">Rien reçu ? Regarde dans les spams, ou redemande un lien.</p>
   {{ erreur_generale(erreur) }}
   <form class="formulaire" method="post" action="{{ url_for('comptes.verifie_tes_mails') }}" novalidate>

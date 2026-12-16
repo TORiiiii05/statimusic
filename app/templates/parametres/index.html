@@ -26,7 +26,7 @@
     {{ barre_retour(url_for('pages.stats'), 'Stats') }}
   {% else %}
     {{ barre_retour(url_for('envoi.importer'), 'Importer') }}
-    <p class="mise-a-jour">Les filtres, tes imports et le partage avec tes amis arrivent après ton premier import.</p>
+    <p class="mise-a-jour">Les filtres et tes imports arrivent après ton premier import.</p>
   {% endif %}
   <h1 class="titre-page">Paramètres</h1>
 
@@ -52,7 +52,19 @@
   <section class="reglages__section">
     <h2 class="reglages__titre">Confidentialité</h2>
     <ul class="reglages__liste">
-      {{ ligne('Partage avec les amis', grise=True, note=note_import or 'Bientôt – tout ou rien') }}
+      {# Interrupteur : un bouton qui envoie l'autre valeur. Actif même sans historique : on peut
+         couper son partage avant son premier import (décidé à la relecture du lot 7). #}
+      {% set partage = g.utilisateur.partage_amis %}
+      <li>
+        <form method="post" action="{{ url_for('parametres.partage') }}">
+          {{ jeton() }}
+          <input type="hidden" name="partage" value="{{ '0' if partage else '1' }}">
+          <button class="reglage reglage--bouton" type="submit" role="switch" aria-checked="{{ 'true' if partage else 'false' }}">
+            <span class="reglage__libelle">Partage avec les amis<span class="reglage__note">Tout ou rien : tes amis voient toutes tes stats, ou aucune.</span></span>
+            <span class="interrupteur" aria-hidden="true"></span>
+          </button>
+        </form>
+      </li>
     </ul>
   </section>
 

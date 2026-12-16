@@ -1,0 +1,4 @@
+{# Rond d'un ami : son initiale (pas de photo de profil sur le site), toujours de la même couleur. #}
+{% macro rond(nom, couleur, classe='') -%}
+<span class="rond-ami {{ classe }}" style="background: var(--{{ couleur }})" aria-hidden="true">{{ nom[:1]|upper }}</span>
+{%- endmacro %}

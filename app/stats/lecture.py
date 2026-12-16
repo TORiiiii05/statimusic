@@ -376,8 +376,7 @@ def lire_recap_top(source: SourceStats, bloc: dict | None, cle: str, categorie: 
 TAILLE_DETAIL = 5         # Top titres, Top albums : 5 lignes, puis « Tout voir »
 TAILLE_DISCOGRAPHIE = 10  # albums de l'historique, du plus récent au plus ancien
 TABLES = {"artiste": "artistes", "album": "albums", "son": "sons"}
-LIBELLES_RANG = {"artiste": ("de tes artistes", "des artistes de"), "album": ("de tes albums", "des albums de"),
-                 "son": ("de tes sons", "des sons de")}
+LIBELLES_RANG = {"artiste": "artistes", "album": "albums", "son": "sons"}
 PAS_DE_RECOS = "Pas encore assez d'écoutes pour te proposer quelque chose."
 RECOS_VIDES = "Rien ne ressort vraiment à la même période."
 
@@ -436,8 +435,9 @@ def _quantite_fiche(fiche: dict, unite: str) -> str:
 
 
 def lire_detail(source: SourceStats, fiche: dict, liens, unite: str = TEMPS,
-                fuseau: str = "Europe/Paris") -> PageDetail:
+                fuseau: str = "Europe/Paris", de_qui: str = "") -> PageDetail:
     """Ce qu'affiche la page détail, à partir de sa fiche (app/stats/details.py).
+    `de_qui` : « de Léa » sur le profil d'un ami (« #1 des artistes de Léa »), vide pour soi.
     `liens` : fonction (nom, **valeurs) → adresse, comme pour lire()."""
     type_ = fiche["type"]
     forme = CATEGORIES[type_][4]
@@ -461,11 +461,12 @@ def lire_detail(source: SourceStats, fiche: dict, liens, unite: str = TEMPS,
         return liens("detail", type_=element["type"], element=element["element"])
 
     # Rang : « #3 de tes albums – #1 des albums de Vald – 88 h »
-    tes, des = LIBELLES_RANG[type_]
+    tous = LIBELLES_RANG[type_]
+    tes = f"des {tous} {de_qui}" if de_qui else f"de tes {tous}"
     page.rang = [Segment(f"#{fiche['rang']}", True), Segment(f" {tes}")]
     if fiche.get("rang_artiste") and fiche.get("artistes"):
         page.rang += [Segment(" – "), Segment(f"#{fiche['rang_artiste']}", True),
-                      Segment(f" {des} {fiche['artistes'][0]}")]
+                      Segment(f" des {tous} de {fiche['artistes'][0]}")]
     if type_ != "son":
         page.rang.append(Segment(f" – {_quantite_fiche(fiche, unite)}"))
     else:

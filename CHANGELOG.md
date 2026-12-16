@@ -1,5 +1,18 @@
 # Journal des changements
 
+## Lot 7 – Amis (16/12/2026)
+
+- Page Amis (icône dans le header) : lien d'invitation permanent à copier, demandes reçues (elles arriveront du salon, lot 8), liste d'amis, retrait avec confirmation.
+- Lien d'invitation `/invitation/<code>` : amis tout de suite, après un clic sur « Devenir amis » (ouvrir le lien ne crée rien). Sans compte : connexion ou inscription, puis retour à l'invitation. Le lien change tout seul quand on retire un ami.
+- Profil d'un ami `/amis/<numéro de l'amitié>` : toutes ses pages de stats (tops, skips, mix, récaps, pages détail), selon les filtres de la personne qui regarde. Même code que ses propres stats (`page_stats` dans `app/routes.py`) ; amitié et partage vérifiés à chaque demande.
+- Paramètres > Confidentialité : interrupteur « Partage avec les amis », activé au départ, effet immédiat.
+- `supabase/migrations/0012_lot7.sql` : tables amis et invitations avec leurs règles d'accès, colonne partage_amis. Règles des tables de stats inchangées.
+- Suppression du compte : amitiés et lien effacés.
+- Une page d'attente de calcul se recharge si l'accès est perdu entre-temps (`attente.js`).
+- `scripts/verifier_rls.py` : amis et invitations, avec un troisième compte.
+- Tests : `tests/test_amis.py`.
+- Corrections après relecture : le partage se coupe même avant le premier import ; une déconnexion pendant une page d'attente mène à la connexion, puis aux stats ; « Vérifie tes mails » rappelle de rouvrir l'invitation si l'adresse est confirmée dans un autre navigateur ; test de deux amis avec des fuseaux et des historiques différents.
+
 ## Lot 6 – Pages publiques et import (15/12/2026)
 
 - Accueil public (`accueil.html`) à la place de la page provisoire : aperçus dessinés en code avec des chiffres inventés, course des artistes animée une fois quand elle arrive à l'écran. Un compte connecté va toujours sur ses stats.

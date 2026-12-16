@@ -1,9 +1,10 @@
 """Données d'un utilisateur : retrait d'un import, suppression du compte, ménage.
 
 Suppression d'un compte (architecture_v2.md, « Suppression d'un compte (RGPD) ») :
-fichier d'historique, exports envoyés, fichiers de travail, imports, résultats ; puis
+fichier d'historique, exports envoyés, fichiers de travail, imports, résultats, amitiés et
+lien d'invitation ; puis
 le compte Supabase Auth, qui emporte sa ligne utilisateurs (cascade). Le catalogue
-commun reste. Au lot 7 et au lot 8, ajouter ici les amitiés, invitations et jeux.
+commun reste. Au lot 8, ajouter ici les jeux.
 
 Fonctions écrites pour une « base » et un « stockage » : Supabase sur le site,
 simulations en mémoire dans les tests.
@@ -32,7 +33,8 @@ class BaseDonnees(Protocol):
     def demander_recalcul(self, utilisateur_id: str) -> None: ...
 
     def effacer_tables(self, utilisateur_id: str) -> None:
-        """Imports (d'abord : l'import en cours s'arrête), résumé, classements et blocs de résultats."""
+        """Imports (d'abord : l'import en cours s'arrête), résumé, classements, blocs de
+        résultats, amitiés et lien d'invitation."""
 
     def chemins_exports_attendus(self) -> set[str]:
         """Exports des imports en attente ou en cours (à ne pas effacer)."""

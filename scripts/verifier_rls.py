@@ -11,6 +11,9 @@ Lancer depuis la racine du projet : python scripts\\verifier_rls.py
    un import, un résumé, un bloc de résultats et un fichier. Connecté comme l'un, on ne lit que ses
    propres lignes, aucun fichier, et on n'écrit rien. Les deux comptes et leurs
    données sont ensuite effacés.
+4. Amis (lot 7) : ces deux comptes sont amis ; ils ne lisent toujours pas les stats l'un de
+   l'autre directement, et un troisième compte ne voit pas leur amitié. Les actions de la
+   page Amis (lien, demande, retrait) sont essayées sur la vraie base.
 N'affiche jamais les clés ni le contenu des tables.
 """
 
@@ -31,10 +34,12 @@ TABLES = [
     "file_catalogue", "cache_spotify",   # lot 2b
     "utilisateurs",                      # lot 3
     "resultats",                         # lot 5a
+    "amis", "invitations",               # lot 7
 ]
 # Tables où chacun lit seulement ses lignes (colonne qui désigne le compte).
 TABLES_PERSONNELLES = {"utilisateurs": "id", "imports": "utilisateur_id", "resumes": "utilisateur_id",
-                       "classements": "utilisateur_id", "resultats": "utilisateur_id"}
+                       "classements": "utilisateur_id", "resultats": "utilisateur_id",
+                       "invitations": "utilisateur_id"}
 ESPACES = ["exports", "historiques"]
 REFUS = {"42501", "PGRST301", "401", "403"}  # droits refusés
 
@@ -101,14 +106,59 @@ def _creer_compte(serveur, nom):
     return uid, email, mdp
 
 
+def _essayer_amis(serveur, a, b, c, problemes):
+    """Actions de la page Amis sur la vraie base (app/amis/supabase.py). Laisse a et b amis."""
+    from app.amis.supabase import AmisSupabase
+
+    amis = AmisSupabase(serveur)
+    def attendu(vrai, quoi):
+        if not vrai:
+            problemes.append(f"amis : {quoi}")
+
+    codes = {uid: amis.code(uid) for uid in (a, b, c)}
+    attendu(amis.code(a) == codes[a], "le lien change tout seul")
+    attendu((amis.invitant(codes[a]) or {}).get("id") == a, "un lien ne retrouve pas son compte")
+    amis.devenir_amis(b, a)
+    amis.devenir_amis(a, b)
+    attendu(len(amis.amities(a)) == len(amis.amities(b)) == 1, "deux amis en double, ou absents")
+    amitie = amis.avec(a, b)
+    attendu(amitie and amitie["statut"] == "ami" and amis.amitie(c, amitie["id"]) is None, "amitié visible par un autre")
+    attendu(not amis.retirer(c, amitie["id"]), "amitié retirée par un autre")
+    attendu(amis.retirer(a, amitie["id"]) and amis.avec(b, a) is None, "amitié pas retirée")
+    amis.changer_code(a)
+    attendu(amis.invitant(codes[a]) is None and amis.code(a) != codes[a], "l'ancien lien marche encore")
+
+    demande = serveur.table("amis").insert({"demandeur": a, "destinataire": b, "statut": "demande"}).execute().data[0]
+    attendu(not amis.accepter(a, demande["id"]), "demande acceptée par son auteur")
+    attendu(amis.refuser(b, demande["id"]), "demande pas refusée")
+    serveur.table("amis").insert({"demandeur": a, "destinataire": b, "statut": "demande"}).execute()
+    amis.devenir_amis(b, a)
+    attendu(amis.avec(a, b)["statut"] == "ami", "demande en attente pas devenue amitié")
+
+
 def verifier_entre_comptes(problemes):
     from app.comptes.donnees import vider_utilisateur
 
     serveur = create_client(Config.SUPABASE_URL, Config.SUPABASE_SECRET_KEY)
     comptes = []
     try:
-        comptes = [_creer_compte(serveur, "a"), _creer_compte(serveur, "b")]
-        a, b = comptes
+        for nom in "abc":
+            comptes.append(_creer_compte(serveur, nom))
+        a, b, c = comptes
+        _essayer_amis(serveur, a[0], b[0], c[0], problemes)
+        for (uid, email, mdp), nombre in ((a, 1), (b, 1), (c, 0)):
+            client = create_client(Config.SUPABASE_URL, Config.SUPABASE_PUBLISHABLE_KEY)
+            client.auth.sign_in_with_password({"email": email, "password": mdp})
+            lignes = client.table("amis").select("demandeur,destinataire").execute().data
+            if len(lignes) != nombre or any(uid not in ligne.values() for ligne in lignes):
+                problemes.append("amis : un compte ne lit pas exactement ses amitiés")
+            try:
+                client.table("amis").insert({"demandeur": uid, "destinataire": c[0] if uid != c[0] else a[0],
+                                             "statut": "ami"}).execute()
+                problemes.append("amis : un compte ÉCRIT une amitié")
+            except APIError as erreur:
+                if str(erreur.code) not in REFUS:
+                    problemes.append(f"amis : écriture refusée pour une raison inattendue ({erreur.code})")
         for (uid, email, mdp), (autre, _, _) in ((a, b), (b, a)):
             client = create_client(Config.SUPABASE_URL, Config.SUPABASE_PUBLISHABLE_KEY)
             client.auth.sign_in_with_password({"email": email, "password": mdp})
@@ -162,6 +212,7 @@ def main():
         return 1
     print(f"OK : {len(TABLES)} tables et {len(ESPACES)} espaces de stockage.")
     print("Avec la clé publique seule : aucune lecture, aucune écriture.")
+    print("Amis : les actions marchent, un troisième compte ne voit rien, un ami ne lit pas les stats directement.")
     print("Entre deux comptes : chacun lit seulement ses lignes, aucun fichier, aucune écriture.")
     return 0
 

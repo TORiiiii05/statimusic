@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
 {% from 'partials/stats.html' import liste, rappel_filtres, attente_filtre, vide_filtre %}
 {% from 'partials/icones.html' import icone %}
-{% set nav = 'stats' %}
+{% set nav = nav_stats %}
+{% set ami = g.get('consulte') %}
 
-{% block titre %}{{ page.titre }} – Statimusic{% endblock %}
+{% block titre %}{{ titre_stats(page.titre) }} – Statimusic{% endblock %}
 
 {% block head %}
   <link rel="stylesheet" href="{{ static_v('css/stats.css') }}">
@@ -14,15 +15,15 @@
 {% endblock %}
 
 {% block contenu %}
-  <a class="barre-retour" href="{{ retour }}">{{ icone('retour') }}<span>{{ retour_texte or ('Récap' if recap else 'Stats') }}</span></a>
-  <h1 class="titre-page">{{ page.titre }}</h1>
+  <a class="barre-retour" href="{{ retour }}">{{ icone('retour') }}<span>{{ retour_texte or ('Récap' if recap else (ami.nom if ami else 'Stats')) }}</span></a>
+  <h1 class="titre-page">{{ titre_stats(page.titre) }}</h1>
   {# Récap : pas de rappel des filtres (il ne suit pas la période) #}
   {% if not recap %}{{ rappel_filtres(rappel) }}{% endif %}
 
   {% if attente %}
     {{ attente_filtre(attente, etat) }}
   {% elif vide %}
-    {{ vide_filtre("Rien d'écouté sur ces plateformes à cette période. Coches-en d'autres pour voir ton récap.") if recap else vide_filtre() }}
+    {{ vide_filtre("Rien d'écouté sur ces plateformes à cette période. Coches-en d'autres pour voir " ~ ('son' if ami else 'ton') ~ " récap.") if recap else vide_filtre() }}
   {% else %}
     {% if page.onglets %}
       <nav class="onglets" aria-label="Catégories">

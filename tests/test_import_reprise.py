@@ -70,7 +70,7 @@ class BaseMemoire:
     @staticmethod
     def nouvel_utilisateur(uid, nom, fuseau="Europe/Paris"):
         return {"id": uid, "nom": nom, "fuseau": fuseau, "version_session": 1,
-                "recalcul_demande": None}
+                "recalcul_demande": None, "partage_amis": True}
 
     def _maintenant(self):
         self.horloge += 1
@@ -152,6 +152,8 @@ class BaseMemoire:
         self.resumes.pop(utilisateur_id, None)
         self.classements.pop(utilisateur_id, None)
         self.blocs.pop(utilisateur_id, None)
+        if hasattr(self, "faux_amis"):
+            self.faux_amis.effacer(utilisateur_id)
 
     def chemins_exports_attendus(self):
         return {i["chemin_export"] for i in self.imports.values()

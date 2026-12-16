@@ -1,12 +1,16 @@
 {% extends 'base.html' %}
 {% from 'partials/icones.html' import icone %}
+{% from 'partials/formulaires.html' import barre_retour %}
+{% from 'partials/amis.html' import rond %}
 {% from 'partials/stats.html' import podium, resume, titre, image, course, barres, rappel_filtres, tout_voir, attente_filtre, vide_filtre, plateformes, cliquable %}
-{% set nav = 'stats' %}
+{% set nav = nav_stats %}
+{% set ami = g.get('consulte') %}
 
-{% block titre %}Stats – Statimusic{% endblock %}
+{% block titre %}{{ titre_stats('Stats') }} – Statimusic{% endblock %}
 
 {% block head %}
   <link rel="stylesheet" href="{{ static_v('css/stats.css') }}">
+  {% if g.get('consulte') %}<link rel="stylesheet" href="{{ static_v('css/amis.css') }}">{% endif %}
   <script src="{{ static_v('js/images.js') }}" defer
           data-adresse="{{ url_for('pages.images') }}"
           {% if deezer %}data-cadre-deezer="{{ static_v('deezer/cadre.html') }}"{% endif %}></script>
@@ -17,7 +21,12 @@
 {% block contenu_classe %}contenu--large{% endblock %}
 
 {% block contenu %}
-  <h1 class="visuellement-cache">Tes stats</h1>
+  {% if ami %}
+    {{ barre_retour(url_for('amis.index'), 'Amis') }}
+    <header class="profil-ami">{{ rond(ami.nom, ami.couleur, 'rond-ami--grand') }}<h1 class="profil-ami__nom">{{ ami.nom }}</h1></header>
+  {% else %}
+    <h1 class="visuellement-cache">Tes stats</h1>
+  {% endif %}
   {# Raccourcis collés en haut (téléphone) : un appui fait défiler jusqu'à la section #}
   <nav class="raccourcis" aria-label="Sections">
     <a class="raccourcis__lien" href="#resume" aria-current="true">Résumé</a>
@@ -88,7 +97,7 @@
               </svg>
               <p class="horloge__centre" aria-live="polite">
                 <span class="horloge__valeur" data-valeur="{{ h.ton_heure }}">{{ h.ton_heure }}</span>
-                <span class="horloge__legende" data-legende="ton heure">ton heure</span>
+                <span class="horloge__legende" data-legende="{{ 'son heure' if ami else 'ton heure' }}">{{ 'son heure' if ami else 'ton heure' }}</span>
               </p>
             </div>
           </section>
@@ -97,8 +106,8 @@
 
       <div class="stats__ligne{% if page.mix %} stats__ligne--3{% endif %}">
         {% for liste, titre_skips, lien, forme in (
-              (page.skips_artistes, 'Artistes les plus skippés', url_for('pages.skips', categorie='artistes'), 'ronde'),
-              (page.skips_sons, 'Sons les plus skippés', url_for('pages.skips', categorie='sons'), 'carree')) %}
+              (page.skips_artistes, 'Artistes les plus skippés', lien_stats('skips', categorie='artistes'), 'ronde'),
+              (page.skips_sons, 'Sons les plus skippés', lien_stats('skips', categorie='sons'), 'carree')) %}
           {% if liste %}
             <section class="bloc">
               {{ titre(titre_skips, lien) }}
@@ -133,7 +142,7 @@
                 <ol class="recaps__liste">
                   {% for p in periodes %}
                     <li{% if loop.index > 5 %} hidden{% endif %}>
-                      <a class="recaps__lien{% if loop.first %} recaps__lien--recent{% endif %}" href="{{ url_for('pages.recap', periode=p.cle) }}">{{ p.libelle }}</a>
+                      <a class="recaps__lien{% if loop.first %} recaps__lien--recent{% endif %}" href="{{ lien_stats('recap', periode=p.cle) }}">{{ p.libelle }}</a>
                     </li>
                   {% endfor %}
                 </ol>

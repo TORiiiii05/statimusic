@@ -103,8 +103,10 @@ class BaseSupabase:
         return lignes[0] if lignes else None
 
     def effacer_tables(self, utilisateur_id: str) -> None:
-        for table in ("imports", "classements", "resumes", "resultats"):
+        for table in ("imports", "classements", "resumes", "resultats", "invitations"):
             self.client.table(table).delete().eq("utilisateur_id", utilisateur_id).execute()
+        (self.client.table("amis").delete()
+         .or_(f"demandeur.eq.{utilisateur_id},destinataire.eq.{utilisateur_id}").execute())
 
     def chemins_exports_attendus(self) -> set[str]:
         lignes = (self.client.table("imports").select("chemin_export")

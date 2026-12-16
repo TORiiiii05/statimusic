@@ -92,8 +92,9 @@ Seul un compte avec historique peut rejoindre une partie.
 
 | Page | Contenu | Mène à |
 |---|---|---|
-| **Amis** | Liste d'amis, demandes reçues ; lien d'invitation à partager. Ajout aussi depuis le salon. Retirer un ami : seulement depuis cette liste | Profil d'un ami |
-| **Profil d'un ami** | Ses stats, avec la même mise en page que Stats générales (« Comparer avec moi » en V3) | Pages détail |
+| **Amis** `/amis` | Lien d'invitation à copier, demandes reçues (envoyées depuis le salon), liste d'amis. Ajout aussi depuis le salon. Retirer un ami : seulement depuis cette liste ; le lien d'invitation change alors tout seul | Profil d'un ami |
+| **Invitation** `/invitation/…` | Lien d'un ami, lisible sans compte : « Léa t'invite », « Devenir amis ». Non connecté : « J'ai un compte » / « Pas encore de compte », puis retour à l'invitation | Amis ; Connexion ; Inscription |
+| **Profil d'un ami** `/amis/…` | Ses stats, avec la même mise en page que Stats générales, selon les filtres de la personne qui regarde (« Comparer avec moi » en V3). Adresse : un numéro au hasard, rien de personnel. Ouvert aussi à un compte sans historique | Ses tops, skips, mix, récaps et pages détail, toujours avec ses données |
 
 Confidentialité V2 : tout ou rien.
 
@@ -106,7 +107,7 @@ Confidentialité V2 : tout ou rien.
 - **Apparence** : thème (mode sombre par défaut, mode clair à décider à l'étape 7).
 - Liens légaux et « Comment on compte tes écoutes ».
 - Déconnexion ; Supprimer mon compte et mes données.
-- **Sans historique importé** (Paramètres ouverts depuis Importer) : Filtres, Mes imports et le partage avec les amis sont grisés, avec « Après ton premier import ».
+- **Sans historique importé** (Paramètres ouverts depuis Importer) : Filtres et Mes imports sont grisés, avec « Après ton premier import ». Le partage avec les amis reste actif : on peut le couper avant d'importer (décidé le 16/12/2026).
 
 ## Reporté en V3
 
