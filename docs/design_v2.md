@@ -206,8 +206,8 @@ Canvas : https://claude.ai/artifact/5T3GeWCkGe36GiANksjytf. Aperçu sur téléph
   - *État vide* : raccourcis et rappel des filtres gardés ; logo estompé, « Ay caramba » en Anton, phrase d'explication, « Changer les filtres » en bouton secondaire.
 - **Pages courtes (téléphone)** :
   - *Jeux* : titre, « Créer une partie » (principal) et « Rejoindre avec un code » (secondaire), puis une carte encadrée par jeu (décidé le 05/12/2026), sobre : nom du jeu en Anton et description, sans image ni aplat de couleur ; « D'autres jeux arrivent bientôt. » centré dessous.
-  - *Amis* : cadre « Invite tes amis » avec le lien et un petit bouton « Copier » ; « Demandes reçues 1 » avec « Accepter » (petit principal) et « Refuser » (petit secondaire) ; « Tes amis 3 » en lignes avec photo ronde et menu « ⋯ ». Petit bouton : 40 px de haut, Archivo 800 14 px en capitales.
-  - *Profil d'un ami* : flèche retour « Amis », photo ronde et prénom en Anton 44 px, puis la page Stats générales avec ses données.
+  - *Amis* : cadre « Invite tes amis » avec le lien et un petit bouton « Copier » ; « Demandes reçues 1 » avec « Accepter » (petit principal) et « Refuser » (petit secondaire) ; « Tes amis 3 » en lignes avec rond à l'initiale et menu « ⋯ ». Petit bouton : 40 px de haut, Archivo 800 14 px en capitales.
+  - *Profil d'un ami* : flèche retour « Amis », rond de 76 px avec l'initiale en Anton (pas de photo de profil sur le site ; couleur tirée de la palette, toujours la même pour un ami ; 48 px dans les listes ; lot 7) et prénom en Anton 44 px, puis la page Stats générales avec ses données.
   - *Posters* : grille penchée de 9 aplats de couleur, « Les posters arrivent », phrase d'attente.
   - *404* : « 4 », le logo avec une rayure sombre, « 4 » en Anton 170 px ; au chargement, le logo fait son « tour et retour » et accroche sur la rayure ; « Ce titre n'existe pas dans ton historique » en Anton, « Retour à mes stats » en bouton principal.
   - *Comment on compte tes écoutes* : liste numérotée 01 à 08 (numéro rose en Anton, titre en gras, une ou deux phrases en gris), séparée par des traits.

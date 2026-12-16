@@ -119,13 +119,17 @@ def create_app(reglages=None):
             # En local (flask run), l'ouvrier des imports démarre à la première page ouverte.
             ouvrier.demarrer()
 
+    from app.amis.routes import amis
     from app.comptes.parametres import parametres
     from app.comptes.routes import comptes
     from app.envoi import envoi
     from app.publiques import page_introuvable, publiques
-    from app.routes import pages
+    from app.routes import ami, lien_stats, pages, titre_stats
 
-    for blueprint in (pages, comptes, parametres, envoi, publiques):
+    # Gabarits des stats, partagés avec les pages d'un ami : liens et titres selon le compte regardé.
+    app.jinja_env.globals.update(lien_stats=lien_stats, titre_stats=titre_stats)
+
+    for blueprint in (pages, ami, amis, comptes, parametres, envoi, publiques):
         app.register_blueprint(blueprint)
     app.register_error_handler(404, page_introuvable)
     return app

@@ -108,8 +108,9 @@ Rangée « Autres pages » du canvas. Contenu repris de l'arborescence ; les tex
 - **Mot de passe oublié** : e-mail, « Envoyer le lien » (C).
 - **Inscription** : prénom ou pseudo (affiché sur le site, pas unique, jamais utilisé pour se connecter ; décidé le 10/12/2026), e-mail, mot de passe, fuseau horaire (Europe/Paris), ligne « En créant ton compte, tu acceptes la politique de confidentialité » (C), « Créer mon compte » → Importer.
 - **Jeux** : « Créer une partie », « Rejoindre avec un code », puis une carte par jeu (son roulette : image, description courte (C)) et « D'autres jeux arrivent bientôt » (C).
-- **Amis** : bloc « Invite tes amis » avec le lien et « Copier » ; demandes reçues (Accepter / Refuser) ; liste d'amis, retrait par le menu « ⋯ ».
-- **Profil d'un ami** : son prénom en titre, puis la mise en page de Stats générales avec ses données.
+- **Amis** : bloc « Invite tes amis » avec le lien et « Copier » ; demandes reçues (Accepter / Refuser) ; liste d'amis, retrait par le menu « ⋯ ». Sous le lien : « Toute personne qui a ce lien peut devenir ton ami et voir tes stats. » Sans ami : « Personne pour l'instant. Envoie ton lien, ça devrait s'arranger. » (lot 7)
+- **Invitation** (lot 7) : « [Léa] t'invite », « En devenant amis, vous verrez toutes les stats l'un de l'autre. Tu peux couper ton partage quand tu veux dans Paramètres. », « Devenir amis » (sans compte : « J'ai un compte » / « Pas encore de compte »). Lien mort : « Cette invitation n'existe plus. Demande un nouveau lien. »
+- **Profil d'un ami** : son prénom en titre, puis la mise en page de Stats générales avec ses données. Les textes parlent de l'ami : « #1 des artistes de Léa », « son heure », « Le récap de Léa ». Partage coupé : « [Léa] garde ses stats pour soi. » Rien d'importé : « [Léa] n'a encore rien importé. » (lot 7)
 - **Paramètres** : Compte, Stats (Filtres, Mes imports), Confidentialité (partage avec les amis, tout ou rien), Apparence (thème), À propos (Comment on compte tes écoutes, mentions légales, confidentialité), Se déconnecter, Supprimer mon compte et mes données (en rouge).
 - **Comment on compte tes écoutes** : les règles du cadrage en phrases simples (10 s, skips, temps réellement écouté, mix YouTube, versions, featurings, doublons, fuseau horaire).
 - **Top complet** : onglets Artistes / Sons / Albums, liste numérotée avec durée.

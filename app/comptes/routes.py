@@ -149,7 +149,11 @@ def confirmer():
         return redirect(url_for("parametres.index") if g.get("utilisateur") else url_for("comptes.connexion"))
     if uid is None:
         return _page("comptes/confirmer.html", ErreurCompte("lien_invalide"))
+    # Arrivé par un lien d'invitation (lot 7) : retour à l'invitation, sinon Importer.
+    apres = regles.page_sure(session.get("apres_connexion"))
     connecter(uid)   # vide aussi la session, donc l'adresse retenue à l'inscription
+    if apres and apres.startswith("/invitation/"):
+        return redirect(apres)
     return redirect(url_for("envoi.importer"))
 
 

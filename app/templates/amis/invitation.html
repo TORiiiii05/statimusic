@@ -1,0 +1,39 @@
+{# Lien d'invitation : lisible sans compte. Rien n'est créé avant le clic sur « Devenir amis ». #}
+{% extends 'comptes/page.html' %}
+{% from 'partials/formulaires.html' import jeton %}
+
+{% block titre %}Invitation – Statimusic{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <meta name="robots" content="noindex">
+{% endblock %}
+
+{% block contenu %}
+  {% if not nom %}
+    <h1 class="titre-page">Lien périmé</h1>
+    <p class="intro">Cette invitation n'existe plus. Demande un nouveau lien.</p>
+    <a class="bouton bouton--principal" href="{{ url_for('pages.accueil') }}">Aller à l'accueil</a>
+  {% elif soi %}
+    <h1 class="titre-page">C'est ton propre lien</h1>
+    <p class="intro">Être son propre ami, c'est bien. L'envoyer aux autres, c'est mieux.</p>
+    <a class="bouton bouton--principal" href="{{ url_for('amis.index') }}">Retour à Amis</a>
+  {% elif deja %}
+    <h1 class="titre-page">Vous êtes déjà amis</h1>
+    <p class="intro">{{ nom }} est dans ta liste.</p>
+    <a class="bouton bouton--principal" href="{{ url_for('ami.stats', amitie=deja) }}">Voir ses stats</a>
+    <a class="bouton bouton--secondaire" href="{{ url_for('amis.index') }}">Mes amis</a>
+  {% else %}
+    <h1 class="titre-page">{{ nom }} t'invite</h1>
+    <p class="intro">En devenant amis, vous verrez toutes les stats l'un de l'autre. Tu peux couper ton partage quand tu veux dans Paramètres.</p>
+    {% if g.utilisateur %}
+      <form method="post" action="{{ request.path }}">
+        {{ jeton() }}
+        <button class="bouton bouton--principal" type="submit">Devenir amis</button>
+      </form>
+    {% else %}
+      <a class="bouton bouton--principal" href="{{ url_for('comptes.connexion') }}">J'ai un compte</a>
+      <a class="bouton bouton--secondaire" href="{{ url_for('comptes.inscription') }}">Pas encore de compte</a>
+    {% endif %}
+  {% endif %}
+{% endblock %}

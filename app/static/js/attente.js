@@ -10,7 +10,11 @@
 
   function verifier() {
     fetch(adresse, { credentials: "same-origin", cache: "no-store" })
-      .then((reponse) => (reponse.ok ? reponse.json() : { etat: "en_cours" }))
+      .then((reponse) => {
+        if (reponse.ok) return reponse.json();
+        // Plus d'accès (ami qui a coupé son partage, déconnexion) : la page rechargée l'explique.
+        return { etat: [401, 403, 404].includes(reponse.status) ? "ferme" : "en_cours" };
+      })
       .then((donnees) => {
         if (donnees.etat === "en_cours") window.setTimeout(verifier, 1000);
         else window.location.reload();

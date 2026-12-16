@@ -9,6 +9,7 @@ import copy
 import itertools
 
 from app import create_app
+from app.amis.regles import nouveau_code
 from app.comptes.regles import ErreurCompte
 from test_import_reprise import Site
 
@@ -132,6 +133,79 @@ class FauxComptes:
         self.base.effacer_tables(uid)
 
 
+class FauxAmis:
+    """Tables amis et invitations, en mémoire : mêmes règles que app/amis/supabase.py."""
+
+    def __init__(self, base):
+        self.base = base
+        self.codes = {}                   # uid → code du lien
+        self.lignes = {}                  # amitie_id → {id, demandeur, destinataire, statut, amis_depuis}
+        self._numeros = itertools.count(1)
+        base.faux_amis = self             # effacés avec le compte (BaseMemoire.effacer_tables)
+
+    def code(self, uid):
+        return self.codes.setdefault(uid, nouveau_code())
+
+    def changer_code(self, uid):
+        self.codes[uid] = nouveau_code()
+
+    def _compte(self, uid):
+        return {k: self.base.utilisateurs[uid][k] for k in ("id", "nom", "fuseau", "partage_amis")}
+
+    def invitant(self, code):
+        return next((self._compte(u) for u, c in self.codes.items() if c == code), None)
+
+    def _vue(self, uid, l):
+        autre = l["destinataire"] if l["demandeur"] == uid else l["demandeur"]
+        return {"id": l["id"], "statut": l["statut"], "recue": l["destinataire"] == uid,
+                "amis_depuis": l["amis_depuis"], "ami": self._compte(autre)}
+
+    def amities(self, uid):
+        lignes = [l for l in self.lignes.values() if uid in (l["demandeur"], l["destinataire"])]
+        return [self._vue(uid, l) for l in sorted(lignes, key=lambda l: l["amis_depuis"] or "~", reverse=True)]
+
+    def amitie(self, uid, amitie_id):
+        return next((a for a in self.amities(uid) if a["id"] == amitie_id), None)
+
+    def avec(self, uid, autre):
+        return next((a for a in self.amities(uid) if a["ami"]["id"] == autre), None)
+
+    def _ajouter(self, demandeur, destinataire, statut):
+        amitie_id = f"{next(self._numeros):08x}-0000-4000-9000-000000000000"
+        self.lignes[amitie_id] = {"id": amitie_id, "demandeur": demandeur, "destinataire": destinataire,
+                                  "statut": statut,
+                                  "amis_depuis": self.base._maintenant() if statut == "ami" else None}
+        return amitie_id
+
+    def devenir_amis(self, uid, invitant):
+        existante = self.avec(uid, invitant)
+        if existante is None:
+            self._ajouter(uid, invitant, "ami")
+        elif existante["statut"] == "demande":
+            self.lignes[existante["id"]].update(statut="ami", amis_depuis=self.base._maintenant())
+
+    def _demande_recue(self, uid, amitie_id):
+        l = self.lignes.get(amitie_id)
+        return l if l and l["destinataire"] == uid and l["statut"] == "demande" else None
+
+    def accepter(self, uid, amitie_id):
+        l = self._demande_recue(uid, amitie_id)
+        if l:
+            l.update(statut="ami", amis_depuis=self.base._maintenant())
+        return bool(l)
+
+    def refuser(self, uid, amitie_id):
+        return bool(self._demande_recue(uid, amitie_id) and self.lignes.pop(amitie_id))
+
+    def retirer(self, uid, amitie_id):
+        a = self.amitie(uid, amitie_id)
+        return bool(a and a["statut"] == "ami" and self.lignes.pop(amitie_id))
+
+    def effacer(self, uid):
+        self.codes.pop(uid, None)
+        self.lignes = {i: l for i, l in self.lignes.items() if uid not in (l["demandeur"], l["destinataire"])}
+
+
 class FauxStockageSupabase:
     """Autorisations d'envoi seulement (create_signed_upload_url)."""
 
@@ -154,7 +228,7 @@ def creer_site(site=None, **reglages):
     comptes = FauxComptes(site.base)
     app = create_app({"TESTING": True, "SECRET_KEY": "cle-de-test", "WTF_CSRF_ENABLED": False, **reglages})
     autorisations = FauxStockageSupabase()
-    app.extensions.update(comptes=comptes, base=site.base, stockage=site.stockage, magasin=site.magasin,
+    app.extensions.update(comptes=comptes, amis=FauxAmis(site.base), base=site.base, stockage=site.stockage, magasin=site.magasin,
                           supabase_envoi=autorisations)
     return app, site, comptes, autorisations
 

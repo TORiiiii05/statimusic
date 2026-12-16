@@ -70,7 +70,8 @@ def index():
 # Page d'où l'on vient (pastille ou rappel des filtres) : seulement une page de stats du site,
 # pour qu'un lien piégé ne puisse pas renvoyer ailleurs. Rien de personnel dedans : les pages
 # détail sont désignées par l'identifiant du catalogue commun.
-_RETOUR = re.compile(r"/stats(/[a-z0-9_-]+)*")
+# Les pages de stats d'un ami (lot 7) sont désignées par le numéro au hasard de l'amitié.
+_RETOUR = re.compile(r"(/stats|/amis/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})(/[a-z0-9_-]+)*")
 
 
 def _retour(adresse: str | None) -> str:
@@ -115,6 +116,17 @@ def filtres():
                            premier_jour=filtres_stats.PREMIER_JOUR.isoformat(),
                            aujourdhui=filtres_stats.aujourdhui(g.utilisateur["fuseau"]).isoformat(),
                            plateformes=[(p, filtres_stats.PLATEFORMES[p]) for p in disponibles]), (400 if erreur else 200)
+
+
+@parametres.post("/partage")
+@connexion_requise
+def partage():
+    """Partage des stats avec les amis : tout ou rien. Effet immédiat (vérifié à chaque page)."""
+    actif = request.form.get("partage") == "1"
+    services.comptes().modifier(uid(), {"partage_amis": actif})
+    flash("Partage activé : tes amis voient toutes tes stats." if actif
+          else "Partage coupé : tes amis ne voient plus tes stats.")
+    return redirect(url_for("parametres.index"))
 
 
 @parametres.route("/nom", methods=["GET", "POST"])

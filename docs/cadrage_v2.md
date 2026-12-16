@@ -36,6 +36,9 @@ Toutes ses écoutes, sur les principales plateformes, depuis toujours, gratuitem
 ## Social
 
 - Système d'amis en V2. Ajout par lien d'invitation ou depuis le salon.
+- Lien d'invitation (décidé le 15/12/2026) : un lien permanent par compte ; qui l'ouvre et clique sur « Devenir amis » est ami tout de suite, sans demande à accepter. Le lien change tout seul quand on retire un ami (sinon la personne retirée pourrait revenir). Les demandes à accepter servent à l'ajout depuis le salon.
+- Partage activé au départ, annoncé avant de devenir amis. Pas de donnant-donnant : couper son partage n'empêche pas de voir les stats de ses amis (décidé le 15/12/2026).
+- Le profil d'un ami suit les filtres de la personne qui regarde ; le calcul se lance à l'ouverture du profil (décidé le 15/12/2026). Aucune plateforme en commun : toutes celles de l'ami.
 - Confidentialité V2 : tout ou rien (un ami voit toutes les stats).
 - V3 : partage par catégorie (chiffres globaux, top artistes, top sons, top albums) ; idée à garder : masquer des éléments précis, avec un réglage « Exclure aussi des jeux » activé par défaut.
 

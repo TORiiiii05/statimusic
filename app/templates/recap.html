@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
 {% from 'partials/stats.html' import podium, resume, titre, course, attente_filtre, vide_filtre %}
 {% from 'partials/icones.html' import icone %}
-{% set nav = 'stats' %}
+{% set nav = nav_stats %}
+{% set ami = g.get('consulte') %}
 
-{% block titre %}Récap {{ page.periode.libelle }} – Statimusic{% endblock %}
+{% block titre %}{{ titre_stats('Récap ' ~ page.periode.libelle) }} – Statimusic{% endblock %}
 
 {% block head %}
   <link rel="stylesheet" href="{{ static_v('css/stats.css') }}">
@@ -15,11 +16,11 @@
 {% endblock %}
 
 {% block contenu %}
-  <a class="barre-retour" href="{{ url_for('pages.stats') }}#recap">{{ icone('retour') }}<span>Stats</span></a>
+  <a class="barre-retour" href="{{ lien_stats('stats') }}#recap">{{ icone('retour') }}<span>{{ ami.nom if ami else 'Stats' }}</span></a>
 
   {# Haut de page en bloc bleu plein, les trois chiffres encadrés en crème dans le bloc #}
   <section class="recap-haut">
-    <p class="recap-haut__surtitre">Ton récap</p>
+    <p class="recap-haut__surtitre">{{ titre_stats('Le récap') if ami else 'Ton récap' }}</p>
     <h1 class="recap-haut__titre">
       {% if page.mois %}<span class="recap-haut__mois">{{ page.mois }}</span>{% endif %}
       <span class="recap-haut__annee">{{ page.annee }}</span>
@@ -31,7 +32,7 @@
   {% if attente %}
     {{ attente_filtre(attente, etat) }}
   {% elif vide %}
-    {{ vide_filtre("Rien d'écouté sur ces plateformes à cette période. Coches-en d'autres pour voir ton récap.") }}
+    {{ vide_filtre("Rien d'écouté sur ces plateformes à cette période. Coches-en d'autres pour voir " ~ ('son' if ami else 'ton') ~ " récap.") }}
   {% else %}
     {% for p in page.podiums %}{{ podium(p) }}{% endfor %}
 

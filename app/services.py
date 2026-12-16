@@ -42,6 +42,12 @@ def magasin():
     return _ou_supabase("magasin", MagasinSupabase)
 
 
+def amis():
+    from app.amis.supabase import AmisSupabase
+
+    return _ou_supabase("amis", AmisSupabase)
+
+
 def client_stockage():
     """Client Supabase brut, pour les autorisations d'envoi (tests : « supabase_envoi »)."""
     client = current_app.extensions.get("supabase_envoi")

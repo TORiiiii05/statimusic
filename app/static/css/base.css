@@ -237,7 +237,7 @@ a { color: inherit; }
 }
 .header__lien:hover { color: var(--rose); }
 .header__icone { display: block; padding: var(--e-1); text-decoration: none; }
-.header__icone:hover { color: var(--rose); }
+.header__icone:hover, .header__icone[aria-current="page"] { color: var(--rose); }
 
 /* Petit bouton : 40 px de haut, Archivo 800 14 px en capitales */
 .bouton-petit {

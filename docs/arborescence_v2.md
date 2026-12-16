@@ -92,8 +92,9 @@ Seul un compte avec historique peut rejoindre une partie.
 
 | Page | Contenu | Mène à |
 |---|---|---|
-| **Amis** | Liste d'amis, demandes reçues ; lien d'invitation à partager. Ajout aussi depuis le salon. Retirer un ami : seulement depuis cette liste | Profil d'un ami |
-| **Profil d'un ami** | Ses stats, avec la même mise en page que Stats générales (« Comparer avec moi » en V3) | Pages détail |
+| **Amis** `/amis` | Lien d'invitation à copier, demandes reçues (envoyées depuis le salon), liste d'amis. Ajout aussi depuis le salon. Retirer un ami : seulement depuis cette liste ; le lien d'invitation change alors tout seul | Profil d'un ami |
+| **Invitation** `/invitation/…` | Lien d'un ami, lisible sans compte : « Léa t'invite », « Devenir amis ». Non connecté : « J'ai un compte » / « Pas encore de compte », puis retour à l'invitation | Amis ; Connexion ; Inscription |
+| **Profil d'un ami** `/amis/…` | Ses stats, avec la même mise en page que Stats générales, selon les filtres de la personne qui regarde (« Comparer avec moi » en V3). Adresse : un numéro au hasard, rien de personnel. Ouvert aussi à un compte sans historique | Ses tops, skips, mix, récaps et pages détail, toujours avec ses données |
 
 Confidentialité V2 : tout ou rien.
 

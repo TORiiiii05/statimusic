@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
 {% from 'partials/stats.html' import image, titre, liste, attente_filtre, plateformes, grille_elements, resume %}
 {% from 'partials/icones.html' import icone %}
-{% set nav = 'stats' %}
+{% set nav = nav_stats %}
+{% set ami = g.get('consulte') %}
 
-{% block titre %}{{ nom }} – Statimusic{% endblock %}
+{% block titre %}{{ nom }}{% if g.get('consulte') %} – {{ titre_stats('stats') }}{% endif %} – Statimusic{% endblock %}
 
 {% block head %}
   <link rel="stylesheet" href="{{ static_v('css/stats.css') }}">
@@ -29,7 +30,7 @@
   {% set ecoutes = page and page.unite == 'ecoutes' %}
   <div class="detail-barre">
     {# Flèche retour : la page d'avant (js/retour.js), sinon Stats #}
-    <a class="detail-barre__retour" href="{{ url_for('pages.stats') }}" data-retour aria-label="Retour">{{ icone('retour') }}</a>
+    <a class="detail-barre__retour" href="{{ lien_stats('stats') }}" data-retour aria-label="Retour">{{ icone('retour') }}</a>
     <a class="pastille-periode" href="{{ url_for('parametres.filtres', retour=request.path) }}">{{ periode }}{{ icone('chevron', 'pastille-periode__chevron') }}</a>
   </div>
 
@@ -43,7 +44,7 @@
   </header>
 
   {% if attente %}
-    {{ attente_filtre(attente, url_for('pages.etat_detail', type_=type_, element=element)) }}
+    {{ attente_filtre(attente, lien_stats('etat_detail', type_=type_, element=element)) }}
   {% elif not page %}
     {# Rien d'écouté sur la période choisie #}
     <div class="vide">
@@ -72,15 +73,15 @@
                 <button type="button" class="onglets-bascule__bouton" role="tab" aria-selected="true" aria-controls="top-sons tout-voir-sons">Top titres</button>
                 <button type="button" class="onglets-bascule__bouton" role="tab" aria-selected="false" aria-controls="top-albums tout-voir-albums">Top albums</button>
               </div>
-              <a class="tout-voir" id="tout-voir-sons" href="{{ url_for('pages.detail_top', element=element, categorie='sons') }}">Tout voir{{ icone('chevron') }}</a>
-              <a class="tout-voir" id="tout-voir-albums" href="{{ url_for('pages.detail_top', element=element, categorie='albums') }}" hidden>Tout voir{{ icone('chevron') }}</a>
+              <a class="tout-voir" id="tout-voir-sons" href="{{ lien_stats('detail_top', element=element, categorie='sons') }}">Tout voir{{ icone('chevron') }}</a>
+              <a class="tout-voir" id="tout-voir-albums" href="{{ lien_stats('detail_top', element=element, categorie='albums') }}" hidden>Tout voir{{ icone('chevron') }}</a>
             </div>
             <div id="top-sons" role="tabpanel">{{ liste(page.sons, 'carree') }}</div>
             <div id="top-albums" role="tabpanel" hidden>{{ liste(page.albums, 'carree') }}</div>
           </section>
         {% elif page.type == 'album' and page.sons %}
           <section class="bloc">
-            {{ titre('Tes plus écoutés') }}
+            {{ titre('Ses plus écoutés' if ami else 'Tes plus écoutés') }}
             {{ liste(page.sons, 'carree') }}
           </section>
         {% endif %}
@@ -88,7 +89,7 @@
         {% if page.decouverte %}
           <section class="bloc decouverte">
             <p class="decouverte__phrase">{{ segments(page.decouverte) }}</p>
-            <p class="legende">Depuis le début de ton historique.</p>
+            <p class="legende">Depuis le début de {{ 'son' if ami else 'ton' }} historique.</p>
           </section>
         {% endif %}
       </div>
@@ -110,7 +111,7 @@
         <section class="bloc">
           {{ titre('À la même période') }}
           {% if page.recos is none %}
-            <p class="message-info">Pas encore assez d'écoutes pour te proposer quelque chose.</p>
+            <p class="message-info">Pas encore assez d'écoutes pour {{ '' if ami else 'te ' }}proposer quelque chose.</p>
           {% elif not page.recos %}
             <p class="message-info">Rien ne ressort vraiment à la même période.</p>
           {% else %}
@@ -125,7 +126,7 @@
 
     {# Photos des artistes d'un son, demandées tout de suite : déjà là en arrivant sur leur page #}
     {% if page.type == 'son' %}
-      {% for s in page.sous_titre if s.lien and '/stats/artiste/' in s.lien %}
+      {% for s in page.sous_titre if s.lien and '/artiste/' in s.lien %}
         <span data-image="artiste:{{ s.lien.rsplit('/', 1)[1] }}" data-precharger hidden></span>
       {% endfor %}
     {% endif %}
